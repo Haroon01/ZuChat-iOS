@@ -46,7 +46,7 @@ enum Retry {
 }
 
 /// Asks the model, runs the tools it calls, and repeats until it has nothing left to call
-struct Agent {
+struct Agent: Sendable {
     enum Ending { case finished, awaitingApproval, paused, stepLimit }
 
     var client: Client
@@ -57,9 +57,9 @@ struct Agent {
     /// Changes to newly received parts; true once they are complete
     var polish: @Sendable ([Part], Bool) async -> [Part] = { parts, _ in parts }
     var record: @Sendable (Usage) async -> Void = { _ in }
-    var shouldPause: (Message) async -> Bool = { _ in false }
-    var status: (String?) async -> Void = { _ in }
-    var update: (Message) async -> Void
+    var shouldPause: @Sendable (Message) async -> Bool = { _ in false }
+    var status: @Sendable (String?) async -> Void = { _ in }
+    var update: @Sendable (Message) async -> Void
 
     func run(_ history: [Message]) async throws -> (Message, Ending) {
         var message: Message
@@ -99,7 +99,11 @@ struct Agent {
         let request = try await prepare(base.parts.isEmpty ? earlier : earlier + [base])
         let reply = try await Retry.run(status) {
             // A retry starts again from the message as it was before this step
-            try await client.reply(to: request, parameters) { reply in
+            var shownAt = ContinuousClock.now - .seconds(1)
+            return try await client.reply(to: request, parameters) { reply in
+                // Drawing every token of a fast model would keep the phone busy for nothing
+                guard reply.isFinished || ContinuousClock.now - shownAt > .milliseconds(40) else { return }
+                shownAt = .now
                 await status(nil)
                 var shown = base
                 shown.parts += await polish(reply.parts, false)

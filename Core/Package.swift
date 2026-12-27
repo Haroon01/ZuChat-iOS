@@ -11,7 +11,7 @@ dependencies.append("CSQLite")
 #endif
 
 targets += [
-    .target(name: "ZuChatCore", dependencies: dependencies),
+    .target(name: "ZuChatCore", dependencies: dependencies, resources: [.process("Resources")]),
     .testTarget(name: "ZuChatCoreTests", dependencies: ["ZuChatCore"]),
 ]
 

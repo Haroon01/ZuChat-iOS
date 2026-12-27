@@ -148,3 +148,71 @@ extension Optional where Wrapped == Int {
 extension Optional where Wrapped == Double {
     public var json: JSON { map(JSON.double) ?? .null }
 }
+
+// MARK: - Structures kept as JSON
+
+/// Types that can be a field of a `JSONBacked` structure
+public protocol JSONField {
+    init?(field: JSON)
+    var field: JSON { get }
+}
+
+extension Bool: JSONField {
+    public init?(field: JSON) { guard let v = field.bool else { return nil }; self = v }
+    public var field: JSON { .bool(self) }
+}
+extension Int: JSONField {
+    public init?(field: JSON) { guard let v = field.int else { return nil }; self = v }
+    public var field: JSON { .int(self) }
+}
+extension Double: JSONField {
+    public init?(field: JSON) { guard let v = field.double else { return nil }; self = v }
+    public var field: JSON { .double(self) }
+}
+extension String: JSONField {
+    public init?(field: JSON) { guard let v = field.string else { return nil }; self = v }
+    public var field: JSON { .string(self) }
+}
+extension Array: JSONField where Element: JSONField {
+    public init?(field: JSON) { guard let v = field.array else { return nil }; self = v.compactMap(Element.init(field:)) }
+    public var field: JSON { .array(map(\.field)) }
+}
+extension JSONField where Self: RawRepresentable, RawValue == String {
+    public init?(field: JSON) { self.init(rawValue: field.string ?? "") }
+    public var field: JSON { .string(rawValue) }
+}
+extension JSONField where Self: JSONConvertible {
+    public init?(field: JSON) { guard !field.isNull else { return nil }; self.init(json: field) }
+    public var field: JSON { json }
+}
+extension Message: JSONField {}
+
+extension JSON {
+    public subscript<T: JSONField>(key: String, default value: @autoclosure () -> T) -> T {
+        get { T(field: self[key]) ?? value() }
+        set { set(key, newValue.field) }
+    }
+
+    public subscript<T: JSONField>(key: String, as type: T.Type) -> T? {
+        get { T(field: self[key]) }
+        set { set(key, newValue?.field) }
+    }
+
+    public mutating func set(_ key: String, _ value: JSON?) {
+        var object = object ?? [:]
+        object[key] = value
+        self = .object(object)
+    }
+}
+
+/// A structure whose fields live in the JSON it was read from. Fields this app does not know stay in place,
+/// so settings from an Android backup survive being saved here and exported again.
+public protocol JSONBacked: JSONConvertible, JSONField, Hashable {
+    var raw: JSON { get set }
+    init(raw: JSON)
+}
+
+extension JSONBacked {
+    public init(json: JSON) { self.init(raw: json) }
+    public var json: JSON { raw }
+}

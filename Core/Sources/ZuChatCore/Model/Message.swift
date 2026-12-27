@@ -32,10 +32,13 @@ public struct Reasoning: Sendable, Hashable {
     public var text: String
     public var createdAt: Date
     public var finishedAt: Date?
-    public init(_ text: String, createdAt: Date = .now, finishedAt: Date? = nil) {
+    /// A summary written by the provider instead of the thinking itself
+    public var isSummary: Bool
+    public init(_ text: String, createdAt: Date = .now, finishedAt: Date? = nil, isSummary: Bool = false) {
         self.text = text
         self.createdAt = createdAt
         self.finishedAt = finishedAt
+        self.isSummary = isSummary
     }
 }
 
@@ -161,7 +164,8 @@ extension Part: JSONConvertible {
             kind = .reasoning(Reasoning(
                 json["reasoning"].string ?? "",
                 createdAt: DateText.parse(json["createdAt"].string) ?? .distantPast,
-                finishedAt: DateText.parse(json["finishedAt"].string)
+                finishedAt: DateText.parse(json["finishedAt"].string),
+                isSummary: json["reasoningType"].string == "summary_text"
             ))
         case "tool", "tool_call":
             var tool = ToolCall(
@@ -204,6 +208,7 @@ extension Part: JSONConvertible {
                 "createdAt": .string(DateText.moment(r.createdAt)),
                 // Written even when empty: on Android a missing value means finished
                 "finishedAt": r.finishedAt.map { .string(DateText.moment($0)) } ?? .null,
+                "reasoningType": .string(r.isSummary ? "summary_text" : "reasoning_text"),
             ]
         case .tool(let t):
             fields = [

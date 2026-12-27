@@ -1,0 +1,404 @@
+import Foundation
+
+public enum Avatar: Sendable, Hashable, JSONConvertible, JSONField {
+    case none
+    case emoji(String)
+    case image(String)
+
+    // Android keeps the names of the original app here so that old backups still load
+    private static let prefix = "me.rerere.rikkahub.data.model.Avatar."
+
+    public init(json: JSON) {
+        switch json["type"].string?.split(separator: ".").last {
+        case "Emoji": self = .emoji(json["content"].string ?? "")
+        case "Image": self = .image(json["url"].string ?? "")
+        default: self = .none
+        }
+    }
+
+    public var json: JSON {
+        switch self {
+        case .none: ["type": .string(Self.prefix + "Dummy")]
+        case .emoji(let e): ["type": .string(Self.prefix + "Emoji"), "content": .string(e)]
+        case .image(let u): ["type": .string(Self.prefix + "Image"), "url": .string(u)]
+        }
+    }
+}
+
+public struct Tag: JSONBacked, Identifiable {
+    public var raw: JSON
+    public init(raw: JSON) { self.raw = raw }
+    public init(name: String) { raw = ["id": .string(newID()), "name": .string(name)] }
+    public var id: ID { raw["id", default: ""] }
+    public var name: String { get { raw["name", default: ""] } set { raw["name", default: ""] = newValue } }
+}
+
+public enum LocalTool: String, Sendable, CaseIterable, JSONField {
+    case javascript = "javascript_engine", time = "time_info", clipboard, askUser = "ask_user"
+    case calendar, chart = "chart_display"
+    public init?(field: JSON) { self.init(rawValue: field["type"].string ?? "") }
+    public var field: JSON { ["type": .string(rawValue)] }
+}
+
+public enum RegexScope: String, Sendable, CaseIterable, JSONField { case user = "USER", assistant = "ASSISTANT" }
+
+public struct RegexRule: JSONBacked, Identifiable {
+    public var raw: JSON
+    public init(raw: JSON) { self.raw = raw }
+    public init() { raw = ["id": .string(newID())] }
+    public var id: ID { raw["id", default: ""] }
+    public var name: String { get { raw["name", default: ""] } set { raw["name", default: ""] = newValue } }
+    public var enabled: Bool { get { raw["enabled", default: true] } set { raw["enabled", default: true] = newValue } }
+    public var find: String { get { raw["findRegex", default: ""] } set { raw["findRegex", default: ""] = newValue } }
+    public var replacement: String {
+        get { raw["replaceString", default: ""] } set { raw["replaceString", default: ""] = newValue }
+    }
+    public var scopes: [RegexScope] {
+        get { raw["affectingScope", default: []] } set { raw["affectingScope", default: []] = newValue }
+    }
+    public var visualOnly: Bool {
+        get { raw["visualOnly", default: false] } set { raw["visualOnly", default: false] = newValue }
+    }
+}
+
+public struct Assistant: JSONBacked, Identifiable {
+    public var raw: JSON
+    public init(raw: JSON) { self.raw = raw }
+    public init(name: String = "", id: ID = newID()) { raw = ["id": .string(id), "name": .string(name)] }
+
+    public var id: ID { get { raw["id", default: ""] } set { raw["id", default: ""] = newValue } }
+    /// nil follows the default chat model
+    public var modelID: ID? {
+        get { raw["chatModelId", as: ID.self] } set { raw["chatModelId", as: ID.self] = newValue }
+    }
+    public var name: String { get { raw["name", default: ""] } set { raw["name", default: ""] = newValue } }
+    public var title: String { name.nonBlank ?? "Default Assistant" }
+    public var avatar: Avatar { get { raw["avatar", default: .none] } set { raw["avatar", default: .none] = newValue } }
+    public var usesOwnAvatar: Bool {
+        get { raw["useAssistantAvatar", default: false] } set { raw["useAssistantAvatar", default: false] = newValue }
+    }
+    public var tags: [ID] { get { raw["tags", default: []] } set { raw["tags", default: []] = newValue } }
+    public var systemPrompt: String {
+        get { raw["systemPrompt", default: ""] } set { raw["systemPrompt", default: ""] = newValue }
+    }
+    public var temperature: Double? {
+        get { raw["temperature", as: Double.self] } set { raw["temperature", as: Double.self] = newValue }
+    }
+    public var topP: Double? { get { raw["topP", as: Double.self] } set { raw["topP", as: Double.self] = newValue } }
+    /// 0 is no limit
+    public var contextLimit: Int {
+        get { raw["contextMessageLimit", default: 0] } set { raw["contextMessageLimit", default: 0] = newValue }
+    }
+    public var maxTokens: Int? { get { raw["maxTokens", as: Int.self] } set { raw["maxTokens", as: Int.self] = newValue } }
+    public var streams: Bool {
+        get { raw["streamOutput", default: true] } set { raw["streamOutput", default: true] = newValue }
+    }
+    public var memory: Bool {
+        get { raw["enableMemory", default: false] } set { raw["enableMemory", default: false] = newValue }
+    }
+    public var sharedMemory: Bool {
+        get { raw["useGlobalMemory", default: false] } set { raw["useGlobalMemory", default: false] = newValue }
+    }
+    public var autoMemory: Bool {
+        get { raw["autoConsolidateMemory", default: true] }
+        set { raw["autoConsolidateMemory", default: true] = newValue }
+    }
+    public var recentChats: Bool {
+        get { raw["enableRecentChatsReference", default: false] }
+        set { raw["enableRecentChatsReference", default: false] = newValue }
+    }
+    public var template: String {
+        get { raw["messageTemplate", default: "{{ message }}"] } set { raw["messageTemplate", default: ""] = newValue }
+    }
+    public var presets: [Message] {
+        get { raw["presetMessages", default: []] } set { raw["presetMessages", default: []] = newValue }
+    }
+    public var regexes: [RegexRule] { get { raw["regexes", default: []] } set { raw["regexes", default: []] = newValue } }
+    public var reasoning: ReasoningLevel {
+        get { raw["reasoningLevel", default: .auto] } set { raw["reasoningLevel", default: .auto] = newValue }
+    }
+    public var localTools: [LocalTool] {
+        get { raw["localTools", default: [.time]] } set { raw["localTools", default: []] = newValue }
+    }
+    public var background: String? {
+        get { raw["background", as: String.self] } set { raw["background", as: String.self] = newValue }
+    }
+    public var backgroundOpacity: Double {
+        get { raw["backgroundOpacity", default: 1] } set { raw["backgroundOpacity", default: 1] = newValue }
+    }
+    public var gradient: Bool {
+        get { raw["useGradientBackground", default: false] }
+        set { raw["useGradientBackground", default: false] = newValue }
+    }
+    public var timeReminder: Bool {
+        get { raw["enableTimeReminder", default: false] } set { raw["enableTimeReminder", default: false] = newValue }
+    }
+    public var timeReminderMinutes: Int {
+        get { raw["timeReminderIntervalMinutes", default: 60] }
+        set { raw["timeReminderIntervalMinutes", default: 60] = newValue }
+    }
+    public var allowsChatPrompt: Bool {
+        get { raw["allowConversationSystemPrompt", default: false] }
+        set { raw["allowConversationSystemPrompt", default: false] = newValue }
+    }
+
+    public static let sharedMemoryID = "__global__"
+    /// Which memory store this assistant uses
+    public var memoryID: ID { sharedMemory ? Self.sharedMemoryID : id }
+
+    public static let defaultID: ID = "0950e2dc-9bd5-4801-afa3-aa887aa36b4e"
+    public static let builtIn: [Assistant] = [
+        Assistant(name: "", id: defaultID),
+        {
+            var assistant = Assistant(name: "Sample Assistant", id: "3d47790c-c415-4b90-9388-751128adb0a0")
+            assistant.systemPrompt = """
+                You are a helpful assistant, called {{char}}, based on model {{model_name}}.
+
+                ## Info
+                - Date: {{cur_date}}
+                - Locale: {{locale}}
+                - Timezone: {{timezone}}
+                - Device Info: {{device_info}}
+                - System Version: {{system_version}}
+                - User Nickname: {{user}}
+
+                ## Hint
+                - If the user does not specify a language, reply in the user's primary language.
+                - Remember to use Markdown syntax for formatting, and use latex for mathematical expressions.
+                """
+            return assistant
+        }(),
+    ]
+}
+
+public enum ChatFont: String, Sendable, CaseIterable, JSONField { case system = "default", serif, monospace, custom }
+public enum ChatSort: String, Sendable, CaseIterable, JSONField { case updated = "update_time", created = "create_time" }
+public enum ScrollMode: String, Sendable, CaseIterable, JSONField { case pin = "pin_message", follow = "follow_reply" }
+public enum ThinkingStyle: String, Sendable, CaseIterable, JSONField { case card, text }
+public enum ColorMode: String, Sendable, CaseIterable, JSONField { case system, light, dark }
+
+public struct Display: JSONBacked {
+    public var raw: JSON
+    public init(raw: JSON) { self.raw = raw }
+
+    public var avatar: Avatar {
+        get { raw["userAvatar", default: .none] } set { raw["userAvatar", default: .none] = newValue }
+    }
+    public var nickname: String {
+        get { raw["userNickname", default: ""] } set { raw["userNickname", default: ""] = newValue }
+    }
+    public var showsUserAvatar: Bool {
+        get { raw["showUserAvatar", default: true] } set { raw["showUserAvatar", default: true] = newValue }
+    }
+    public var replyBubble: Bool {
+        get { raw["showAssistantBubble", default: false] } set { raw["showAssistantBubble", default: false] = newValue }
+    }
+    public var bubbleOpacity: Double {
+        get { raw["bubbleOpacity", default: 1] } set { raw["bubbleOpacity", default: 1] = newValue }
+    }
+    public var showsModelIcon: Bool {
+        get { raw["showModelIcon", default: false] } set { raw["showModelIcon", default: false] = newValue }
+    }
+    public var showsModelName: Bool {
+        get { raw["showModelName", default: false] } set { raw["showModelName", default: false] = newValue }
+    }
+    public var showsTime: Bool {
+        get { raw["showDateTimeInMessage", default: false] }
+        set { raw["showDateTimeInMessage", default: false] = newValue }
+    }
+    public var showsTokens: Bool {
+        get { raw["showTokenUsage", default: true] } set { raw["showTokenUsage", default: true] = newValue }
+    }
+    public var showsThinking: Bool {
+        get { raw["showThinkingContent", default: true] } set { raw["showThinkingContent", default: true] = newValue }
+    }
+    public var closesThinking: Bool {
+        get { raw["autoCloseThinking", default: true] } set { raw["autoCloseThinking", default: true] = newValue }
+    }
+    public var thinkingStyle: ThinkingStyle {
+        get { raw["chainOfThoughtStyle", default: .card] } set { raw["chainOfThoughtStyle", default: .card] = newValue }
+    }
+    public var showsJumper: Bool {
+        get { raw["showMessageJumper", default: true] } set { raw["showMessageJumper", default: true] = newValue }
+    }
+    public var jumperOnLeft: Bool {
+        get { raw["messageJumperOnLeft", default: false] } set { raw["messageJumperOnLeft", default: false] = newValue }
+    }
+    public var fontScale: Double {
+        get { raw["fontSizeRatio", default: 1] } set { raw["fontSizeRatio", default: 1] = newValue }
+    }
+    public var haptics: Bool {
+        get { raw["enableMessageGenerationHapticEffect", default: false] }
+        set { raw["enableMessageGenerationHapticEffect", default: false] = newValue }
+    }
+    public var notifies: Bool {
+        get { raw["enableNotificationOnMessageGeneration", default: false] }
+        set { raw["enableNotificationOnMessageGeneration", default: false] = newValue }
+    }
+    public var codeWraps: Bool {
+        get { raw["codeBlockAutoWrap", default: false] } set { raw["codeBlockAutoWrap", default: false] = newValue }
+    }
+    public var codeCollapses: Bool {
+        get { raw["codeBlockAutoCollapse", default: false] }
+        set { raw["codeBlockAutoCollapse", default: false] = newValue }
+    }
+    public var codeLineNumbers: Bool {
+        get { raw["showLineNumbers", default: false] } set { raw["showLineNumbers", default: false] = newValue }
+    }
+    public var pastesAsFile: Bool {
+        get { raw["pasteLongTextAsFile", default: false] } set { raw["pasteLongTextAsFile", default: false] = newValue }
+    }
+    public var pasteThreshold: Int {
+        get { raw["pasteLongTextThreshold", default: 1000] }
+        set { raw["pasteLongTextThreshold", default: 1000] = newValue }
+    }
+    public var sendsOnReturn: Bool {
+        get { raw["sendOnEnter", default: false] } set { raw["sendOnEnter", default: false] = newValue }
+    }
+    public var scrollMode: ScrollMode {
+        get { raw["chatScrollMode", default: .follow] } set { raw["chatScrollMode", default: .follow] = newValue }
+    }
+    public var maths: Bool {
+        get { raw["enableLatexRendering", default: true] } set { raw["enableLatexRendering", default: true] = newValue }
+    }
+    public var font: ChatFont {
+        get { raw["chatFontFamily", default: .system] } set { raw["chatFontFamily", default: .system] = newValue }
+    }
+    public var fontPath: String {
+        get { raw["chatCustomFontPath", default: ""] } set { raw["chatCustomFontPath", default: ""] = newValue }
+    }
+    public var fontName: String {
+        get { raw["chatCustomFontName", default: ""] } set { raw["chatCustomFontName", default: ""] = newValue }
+    }
+    public var sort: ChatSort {
+        get { raw["conversationSortOrder", default: .updated] }
+        set { raw["conversationSortOrder", default: .updated] = newValue }
+    }
+}
+
+public struct BackupReminder: JSONBacked {
+    public var raw: JSON
+    public init(raw: JSON) { self.raw = raw }
+    public var enabled: Bool { get { raw["enabled", default: false] } set { raw["enabled", default: false] = newValue } }
+    public var days: Int { get { raw["intervalDays", default: 7] } set { raw["intervalDays", default: 7] = newValue } }
+    public var lastBackup: Int {
+        get { raw["lastBackupTime", default: 0] } set { raw["lastBackupTime", default: 0] = newValue }
+    }
+}
+
+/// Colours that are only used by the iOS app; nil follows the accent colour
+public struct Palette: JSONBacked {
+    public var raw: JSON
+    public init(raw: JSON) { self.raw = raw }
+    public var accentDark: Int? { get { raw["accentDark", as: Int.self] } set { raw["accentDark", as: Int.self] = newValue } }
+    public var bubble: Int? { get { raw["bubble", as: Int.self] } set { raw["bubble", as: Int.self] = newValue } }
+    public var bubbleText: Int? { get { raw["bubbleText", as: Int.self] } set { raw["bubbleText", as: Int.self] = newValue } }
+    public var background: Int? { get { raw["background", as: Int.self] } set { raw["background", as: Int.self] = newValue } }
+    public var pureBlack: Bool { get { raw["pureBlack", default: false] } set { raw["pureBlack", default: false] = newValue } }
+    public var tintsGlass: Bool { get { raw["tintsGlass", default: false] } set { raw["tintsGlass", default: false] = newValue } }
+}
+
+public struct Settings: JSONBacked {
+    public var raw: JSON
+    public init(raw: JSON) { self.raw = raw }
+    public init() { self = Settings(raw: [:]).normalized() }
+
+    public static let defaultAccent = 0xFF42_4242
+    public static let compressRange = 0.5...0.95
+
+    public var accent: Int {
+        get { raw["accentColorArgb", default: Self.defaultAccent] } set { raw["accentColorArgb", default: 0] = newValue }
+    }
+    public var palette: Palette {
+        get { raw["iosPalette", default: Palette(raw: [:])] } set { raw["iosPalette", default: newValue] = newValue }
+    }
+    public var colorMode: ColorMode {
+        get { raw["iosColorMode", default: .system] } set { raw["iosColorMode", default: .system] = newValue }
+    }
+    public var display: Display {
+        get { raw["displaySetting", default: Display(raw: [:])] } set { raw["displaySetting", default: newValue] = newValue }
+    }
+    public var favourites: [ID] {
+        get { raw["favoriteModels", default: []] } set { raw["favoriteModels", default: []] = newValue }
+    }
+    public var chatModelID: ID { get { raw["chatModelId", default: ""] } set { raw["chatModelId", default: ""] = newValue } }
+    public var fastModelID: ID { get { raw["fastModelId", default: ""] } set { raw["fastModelId", default: ""] = newValue } }
+    public var fastReasoning: ReasoningLevel {
+        get { raw["fastModelReasoningLevel", default: .auto] }
+        set { raw["fastModelReasoningLevel", default: .auto] = newValue }
+    }
+    public var memoryModelID: ID? {
+        get { raw["memoryModelId", as: ID.self] } set { raw["memoryModelId", as: ID.self] = newValue }
+    }
+    public var memoryReasoning: ReasoningLevel {
+        get { raw["memoryModelReasoningLevel", default: .auto] }
+        set { raw["memoryModelReasoningLevel", default: .auto] = newValue }
+    }
+    public var autoTitle: Bool {
+        get { raw["enableAutoTitle", default: true] } set { raw["enableAutoTitle", default: true] = newValue }
+    }
+    public var titlePrompt: String {
+        get { raw["titlePrompt", default: Prompts.title] } set { raw["titlePrompt", default: ""] = newValue }
+    }
+    public var autoCompress: Bool {
+        get { raw["enableAutoCompress", default: true] } set { raw["enableAutoCompress", default: true] = newValue }
+    }
+    public var compressThreshold: Double {
+        get { raw["autoCompressThreshold", default: 0.8] } set { raw["autoCompressThreshold", default: 0.8] = newValue }
+    }
+    public var assistantID: ID {
+        get { raw["assistantId", default: Assistant.defaultID] } set { raw["assistantId", default: ""] = newValue }
+    }
+    public var providers: [Provider] {
+        get { raw["providers", default: []] } set { raw["providers", default: []] = newValue }
+    }
+    public var assistants: [Assistant] {
+        get { raw["assistants", default: []] } set { raw["assistants", default: []] = newValue }
+    }
+    public var tags: [Tag] { get { raw["assistantTags", default: []] } set { raw["assistantTags", default: []] = newValue } }
+    public var backupReminder: BackupReminder {
+        get { raw["backupReminderConfig", default: BackupReminder(raw: [:])] }
+        set { raw["backupReminderConfig", default: newValue] = newValue }
+    }
+
+    // MARK: Lookups
+
+    public var assistant: Assistant { assistants.first { $0.id == assistantID } ?? assistants.first ?? Assistant.builtIn[0] }
+    public func assistant(_ id: ID) -> Assistant { assistants.first { $0.id == id } ?? assistant }
+
+    public func model(_ id: ID?) -> Model? {
+        guard let id, !id.isEmpty else { return nil }
+        return providers.lazy.flatMap(\.models).first { $0.id == id }
+    }
+
+    public func provider(of model: Model) -> Provider? {
+        providers.first { provider in provider.models.contains { $0.id == model.id } }
+    }
+
+    public var hasModels: Bool { providers.contains { !$0.models.isEmpty } }
+
+    public mutating func update(_ assistant: Assistant) {
+        assistants = assistants.map { $0.id == assistant.id ? assistant : $0 }
+    }
+
+    public mutating func update(_ provider: Provider) {
+        providers = providers.map { $0.id == provider.id ? provider : $0 }
+    }
+
+    /// Fills in what is missing and drops duplicates and references to deleted things
+    public func normalized() -> Settings {
+        var s = self
+        var known = Set<ID>()
+        var providers = self.providers.filter { known.insert($0.id).inserted }
+        providers += Provider.builtIn.filter { !known.contains($0.id) }
+        s.providers = providers
+        known = []
+        let assistants = self.assistants.filter { known.insert($0.id).inserted }
+        s.assistants = assistants.isEmpty ? Assistant.builtIn : assistants
+        if !s.assistants.contains(where: { $0.id == s.assistantID }) { s.assistantID = s.assistants[0].id }
+        let models = Set(providers.flatMap(\.models).map(\.id))
+        s.favourites = favourites.filter(models.contains)
+        s.compressThreshold = min(max(compressThreshold, Self.compressRange.lowerBound), Self.compressRange.upperBound)
+        return s
+    }
+}

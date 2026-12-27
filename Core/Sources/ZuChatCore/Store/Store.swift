@@ -311,6 +311,9 @@ extension [Node] {
             } else if node.message.role == .assistant, message.role == .assistant,
                       message.tools.contains(where: \.isExecuted) {
                 message.parts += node.message.parts
+                message.usage = [message.usage, node.message.usage].compactMap { $0 }.reduce(nil) { ($0 ?? Usage()) + $1 }
+                message.lastUsage = node.message.lastUsage ?? node.message.usage
+                message.finishedAt = node.message.finishedAt
             } else {
                 result.append(node)
                 continue

@@ -7,7 +7,8 @@ var targets: [Target] = []
 
 #if os(Linux)
 targets.append(.systemLibrary(name: "CSQLite", path: "Sources/CSQLite", providers: [.apt(["libsqlite3-dev"])]))
-dependencies.append("CSQLite")
+targets.append(.systemLibrary(name: "CZlib", path: "Sources/CZlib", providers: [.apt(["zlib1g-dev"])]))
+dependencies += ["CSQLite", "CZlib"]
 #endif
 
 targets += [

@@ -6,21 +6,18 @@ public struct Tool: Sendable {
     public var description: String
     /// JSON schema of the arguments
     public var schema: JSON
-    public var prompt: @Sendable ([Message]) -> String
+    /// Waits for the user to allow the call
     public var needsApproval: @Sendable (JSON) -> Bool
     public var run: @Sendable (JSON) async throws -> [Part]
 
     public init(
-        _ name: String, _ description: String, properties: [String: JSON] = [:], required: [String] = [],
-        prompt: @escaping @Sendable ([Message]) -> String = { _ in "" },
+        name: String, description: String, schema: JSON,
         needsApproval: @escaping @Sendable (JSON) -> Bool = { _ in false },
         run: @escaping @Sendable (JSON) async throws -> [Part]
     ) {
         self.name = name
         self.description = description
-        schema = ["type": "object", "properties": .object(properties)]
-        if !required.isEmpty { schema.set("required", required.field) }
-        self.prompt = prompt
+        self.schema = schema
         self.needsApproval = needsApproval
         self.run = run
     }

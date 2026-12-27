@@ -1,0 +1,206 @@
+#if DEBUG
+import SwiftUI
+import ZuChatCore
+
+/// Made-up data and a pretend provider for the tests on the simulator. Not part of the released app.
+enum Demo {
+    static func start() throws -> AppModel? {
+        let arguments = CommandLine.arguments
+        guard arguments.contains("--demo") else { return nil }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "demo")
+        if !arguments.contains("--keep") { try? FileManager.default.removeItem(at: folder) }
+        let store = try Store(folder)
+        if try store.count("ConversationEntity") == 0 {
+            UserDefaults.standard.removeObject(forKey: "collapsedProviders")
+            UserDefaults.standard.set(41, forKey: "launches")
+            try fill(store, isDark: arguments.contains("--dark"))
+        }
+        return AppModel(try Engine(store: store, device: .phone, transport: DemoTransport()))
+    }
+
+    private static func fill(_ store: Store, isDark: Bool) throws {
+        var settings = try store.loadSettings()
+        settings.colorMode = isDark ? .dark : .light
+        settings.display.nickname = "Sam"
+        settings.display.showsModelIcon = true
+        settings.display.showsModelName = true
+        settings.backupReminder.enabled = true
+        var provider = settings.providers[0]
+        provider.enabled = true
+        provider.apiKey = "demo-key"
+        provider.quota.enabled = true
+        provider.models = [("anthropic/claude-sonnet", "Claude Sonnet"), ("openai/gpt-5", "GPT-5"), ("google/gemini-pro", "Gemini Pro"), ("deepseek/deepseek-chat", "DeepSeek Chat")].map {
+            var model = Model(slug: $0.0, name: $0.1)
+            model.input = [.text, .image]
+            model.abilities = [.tool, .reasoning]
+            model.contextLength = 200_000
+            return model
+        }
+        settings.update(provider)
+        let model = provider.models[0]
+        settings.chatModelID = model.id
+        settings.fastModelID = model.id
+        settings.favourites = [provider.models[2].id]
+        let tags = [Tag(name: "Work"), Tag(name: "Home")]
+        settings.tags = tags
+        var cook = Assistant(name: "Cook")
+        cook.avatar = .emoji("🍳")
+        cook.systemPrompt = "You help with recipes. Use metric units and UK ingredients."
+        cook.tags = [tags[1].id]
+        cook.memory = true
+        cook.gradient = true
+        settings.assistants.append(cook)
+        var main = settings.assistants[0]
+        main.memory = true
+        main.localTools = [.time, .chart, .askUser, .javascript]
+        settings.update(main)
+        try store.save(settings)
+
+        func reply(_ parts: [Part], usage: Usage = Usage(prompt: 1840, completion: 412, cached: 1200)) -> Message {
+            var message = Message(role: .assistant, parts: parts, createdAt: .now.addingTimeInterval(-40), modelID: model.id)
+            message.modelSlug = model.slug
+            message.modelName = model.name
+            message.finishedAt = .now.addingTimeInterval(-30)
+            message.usage = usage
+            message.lastUsage = usage
+            return message
+        }
+        func save(_ title: String, _ nodes: [Node], days: Double, folder: ID? = nil, pinned: Bool = false, assistant: ID? = nil) throws {
+            var chat = Chat(assistantID: assistant ?? main.id, title: title, nodes: nodes, folderID: folder)
+            chat.isPinned = pinned
+            chat.createdAt = .now.addingTimeInterval(-days * 86400)
+            chat.updatedAt = chat.createdAt
+            chat.config = ChatConfig()
+            chat.config?.modelID = model.id
+            chat.config?.reasoning = .medium
+            try store.save(chat)
+        }
+
+        let trips = try store.addFolder("Trips", to: main.id)
+        try save("Weekend in Bath", [Node(.user("Plan a weekend in Bath")), Node(reply([.text("Day one: the Roman Baths, then the Royal Crescent.")]))], days: 3, folder: trips.id)
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 600)).jpegData(withCompressionQuality: 0.8) { context in
+            for (index, color) in [UIColor.systemTeal, .systemIndigo, .systemOrange].enumerated() {
+                color.setFill()
+                context.fill(CGRect(x: 0, y: index * 200, width: 900, height: 200))
+            }
+        }
+        let photo = try store.files.save(picture, extension: "jpg")
+        let notes = try store.files.save(Data("Some notes".utf8), extension: "txt")
+        try save("Photo of a flag", [
+            Node(Message(role: .user, parts: [.text("What is this?"), .image(photo), Part(.document(url: notes, name: "notes.txt", mime: "text/plain"))])),
+            Node(reply([.text("Three horizontal bands: teal, indigo and orange.")])),
+        ], days: 0.2)
+
+        let thinking = Part(.reasoning(Reasoning("**Checking the formula**\nThe quadratic formula covers both roots.", createdAt: .now.addingTimeInterval(-9), finishedAt: .now.addingTimeInterval(-4.6))))
+        var time = ToolCall(id: "a", name: "get_time_info", input: "{}", output: [.text(#"{"time":"10:30"}"#)])
+        time.startedAt = .now.addingTimeInterval(-4)
+        time.finishedAt = .now.addingTimeInterval(-3.7)
+        let versions = Node(messages: [reply([.text("A shorter first answer.")]), reply([thinking, Part(.tool(time)), .text(markdown)])], selected: 1)
+        try save("Everything Markdown can do", [Node(.user("Show me *everything* you can format")), versions], days: 0.1, pinned: true)
+
+        let chart = ToolCall(id: "b", name: LocalTools.chart, input: #"{"type":"bar","title":"Rainfall in mm","x_axis":{"labels":["Jan","Feb","Mar","Apr","May"]},"y_axis":{"title":"mm"},"series":[{"name":"Leeds","data":[72,55,58,60,54]},{"name":"London","data":[55,41,42,44,49]}]}"#, output: [.text("ok")])
+        try save("Rainfall chart", [Node(.user("Chart the rainfall in Leeds and London")), Node(reply([Part(.tool(chart)), .text("Leeds is wetter in every month.")]))], days: 1)
+        let asks = ToolCall(id: "c", name: LocalTools.askUser, input: #"{"questions":[{"id":"q1","question":"Which budget do you have in mind?","options":["Under £500","£500 to £1,000","More"],"selection_type":"single"}]}"#, approval: .pending)
+        try save("Choosing a laptop", [Node(.user("Help me choose a laptop")), Node(reply([Part(.tool(asks))]))], days: 1.1)
+        try save("Pancakes for four", [Node(.user("Pancakes for four people")), Node(reply([.text("200 g plain flour, 4 eggs, 500 ml milk and a pinch of salt.")]))], days: 0.5, assistant: cook.id)
+        for (index, title) in ["Fixing a dripping tap", "Notes on Rust lifetimes", "Birthday ideas", "Reading list", "Explain compound interest", "Email to the landlord"].enumerated() {
+            try save(title, [Node(.user(title)), Node(reply([.text("Here is a made-up reply about this.")]))], days: Double(index * 3 + 2))
+        }
+
+        for day in 0..<200 where day % 7 != 3 {
+            for request in 0...(day * 7 % 5) {
+                let other = provider.models[(day + request) % 4]
+                try store.record(
+                    Usage(prompt: 900 + day * 37 % 2400, completion: 150 + request * 210, cached: day * 13 % 800), for: request == 3 ? .title : .chat,
+                    at: .now.addingTimeInterval(-Double(day) * 86400), provider: provider.id, modelID: other.id, modelName: other.name, assistantID: main.id
+                )
+            }
+        }
+        for (path, title, summary, body) in [
+            ("/profile.md", "Profile", "Who Sam is", "- [stated] Lives in Leeds\n- Works as a teacher"),
+            ("/topics/cooking.md", "Cooking", "What Sam cooks", "- Vegetarian on weekdays"),
+            ("/people/alex.md", "Alex", "Sam's friend", "- [stated] Plays the cello"),
+        ] {
+            try store.writeMemory(main.id, path, MemoryFile(path: path, content: "").editing(title: title, description: summary, aliases: [], body: body))
+        }
+    }
+
+    private static let markdown = #"""
+        ## Heading
+
+        Some **bold**, *italic*, ~~struck~~ and `code`, a [link](https://example.com) and a colour `#FF8800`.
+
+        1. First step
+        2. Second step
+           - A nested point
+        - [x] Done
+        - [ ] Not done
+
+        > A quote over
+        > two lines
+
+        Inline maths such as $x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$ sits in the text.
+
+        $$\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}$$
+
+        | City | People | Area |
+        |:-----|-------:|:----:|
+        | Leeds | 812,000 | 552 km² |
+        | York | 202,800 | 272 km² |
+
+        ```swift
+        func greet(_ name: String) -> String {
+            // Says hello
+            return "Hello, \(name)!"
+        }
+        ```
+
+        ```mermaid
+        graph LR
+            A[Question] --> B{Clear?}
+            B -->|Yes| C[Answer]
+            B -->|No| D[Ask again]
+            D --> A
+        ```
+        """#
+}
+
+/// Replies word by word, a bit like a real provider
+private struct DemoTransport: Transport {
+    func send(_ request: HTTPRequest) async throws -> (Data, HTTPResponse) {
+        try await Task.sleep(for: .milliseconds(200))
+        if request.url.hasSuffix("/credits") { return (Data(#"{"data":{"total_credits":20,"total_usage":7.58}}"#.utf8), HTTPResponse(status: 200)) }
+        if request.url.hasSuffix("/models") {
+            let models = ["anthropic/claude-sonnet", "mistralai/mistral-large", "qwen/qwen-max"].map {
+                #"{"id":"\#($0)","name":"\#($0)","context_length":128000,"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"supported_parameters":["tools","reasoning"]}"#
+            }
+            return (Data(#"{"data":[\#(models.joined(separator: ","))]}"#.utf8), HTTPResponse(status: 200))
+        }
+        return (Data(#"{"choices":[{"message":{"role":"assistant","content":"Demo title"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":3}}"#.utf8), HTTPResponse(status: 200))
+    }
+
+    func lines(_ request: HTTPRequest) async throws -> (AsyncThrowingStream<String, Error>, HTTPResponse) {
+        if request.body?.text.contains("fail please") == true { return (AsyncThrowingStream { $0.yield(#"{"error":{"message":"The demo was asked to fail"}}"#); $0.finish() }, HTTPResponse(status: 400)) }
+        let (stream, output) = AsyncThrowingStream.makeStream(of: String.self)
+        let task = Task {
+            func delta(_ json: String) { output.yield("data: {\"choices\":[{\"delta\":\(json)}]}"); output.yield("") }
+            for word in "Thinking about what was asked before answering it.".split(separator: " ") {
+                delta(#"{"reasoning":"\#(word) "}"#)
+                try await Task.sleep(for: .milliseconds(40))
+            }
+            for line in 1...12 {
+                for word in "This is line \(line) of a made-up reply that arrives one word at a time.\\n\\n".split(separator: " ") {
+                    delta(#"{"content":"\#(word) "}"#)
+                    try await Task.sleep(for: .milliseconds(12))
+                }
+            }
+            output.yield(#"data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":640,"completion_tokens":180}}"#)
+            output.yield("")
+            output.yield("data: [DONE]")
+            output.finish()
+        }
+        output.onTermination = { _ in task.cancel() }
+        return (stream, HTTPResponse(status: 200))
+    }
+}
+#endif

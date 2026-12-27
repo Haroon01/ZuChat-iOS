@@ -65,7 +65,6 @@ struct PreferencesPage: View {
 }
 
 struct NotificationsPage: View {
-    @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
@@ -79,7 +78,7 @@ struct NotificationsPage: View {
                     "Enable notification after message generated", "Show a notification when a message is generated if the app is not in the foreground",
                     isOn: Binding { engine.settings.display.notifies } set: { on in
                         engine.settings.display.notifies = on
-                        if on { Task { isRefused = await !app.askForNotifications() } }
+                        if on { Task { isRefused = await !BackgroundReplies.askForNotifications() } }
                     }
                 )
                 if isRefused, engine.settings.display.notifies {

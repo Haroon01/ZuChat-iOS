@@ -39,10 +39,10 @@ struct FilesPage: View {
             .buttonStyle(.plain)
             .listRowBackground(theme.card)
         }
-        .overlay { if let files { if files.isEmpty { ContentUnavailableView("No files", systemImage: "folder") } } else { ProgressView() } }
+        .overlay { if let files { if files.isEmpty { ContentUnavailableView("No Files", systemImage: "folder") } } else { ProgressView() } }
         .scrollContentBackground(.hidden)
         .background(theme.page.ignoresSafeArea())
-        .navigationTitle("Storage Management")
+        .navigationTitle("File Management")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Clean files", systemImage: "trash.slash") { cleans = true }.disabled(files?.isEmpty != false) } }
         .task { await load() }
         .sheet(item: $opened) { QuickLook(url: $0.url, name: $0.url.lastPathComponent).ignoresSafeArea() }

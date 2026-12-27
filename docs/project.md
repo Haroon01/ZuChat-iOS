@@ -1,0 +1,29 @@
+# How the app is put together
+
+ZuChat for iPhone is a SwiftUI app for iOS 27. It keeps the layout, wording and data format of ZuChat for Android and leaves out
+what is not needed: no extensions, web server, MCP, web search services, skills, workspaces, prompt injections or cloud backups.
+
+- `Core/` is a Swift package without any interface: chats, providers, tools, memories, the database and backups. It also builds on Linux.
+  - `Model/` settings and messages. Fields the app does not know are kept, so backups survive a round trip.
+  - `Provider/` OpenAI-style, Claude and Gemini requests and streams.
+  - `Chat/Engine.swift` is what the interface talks to.
+  - `Store/` uses the same tables as the Android app, so its backups can be imported.
+- `ZuChat/` is the app.
+  - `App/` start, navigation, crash reports, background replies and what only an iPhone can do.
+  - `Chat/`, `Drawer/`, `Pages/`, `Settings/`, `Assistants/` one file per page or part.
+  - `Text/` Markdown, formulas, code, diagrams and charts.
+  - `Look/` colours, avatars and shared controls. `Theme` makes every colour from the accent and the user's changes.
+- `ZuChatUITests/` walks through every page. `--demo` starts a debug build with made-up data and a pretend provider.
+
+## Rules
+
+- The bundle id stays `com.hrn.zuchat`: a new version then installs over the old one and keeps its data.
+- The IPA must not contain extensions. The build fails if it does.
+- Work on a branch, commit small steps, merge into `master` with `--no-ff` and push every commit.
+- This repository is public: no keys and no real chats, also not in tests.
+- New files in `ZuChat/` belong to the app by themselves; the project file does not list them.
+
+## Building
+
+GitHub builds every push on two kinds of Mac and attaches `ZuChat.ipa`, the log and pictures of every page to a pre-release named
+after the branch. The IPA is unsigned; SideStore signs it. `swift test --package-path Core` tests the core on a Mac or on Linux.

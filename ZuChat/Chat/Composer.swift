@@ -1,0 +1,339 @@
+import SwiftUI
+import ZuChatCore
+
+/// The message box: text on top, and below it the model, thinking, attachments and send buttons
+struct Composer: View {
+    @Environment(AppModel.self) private var app
+    @Environment(Engine.self) private var engine
+    @Environment(\.theme) private var theme
+    @Bindable var session: Session
+    @State private var isFocused = false
+    @State private var isFullScreen = false
+    @State private var editsReasoning = false
+    @State private var picksModel = false
+    @State private var picksReasoning = false
+    @State private var showsMore = false
+    @State private var attaching: AttachmentSource?
+
+    var body: some View {
+        let model = engine.settings.model(of: session.chat)
+        VStack(spacing: 0) {
+            if !session.attachments.isEmpty { attachments }
+            if app.editing != nil { editingBar }
+            ZStack(alignment: .topLeading) {
+                if session.draft.isEmpty {
+                    Text("Chat with AI").foregroundStyle(.tertiary).padding(.leading, 18).padding(.top, 14).allowsHitTesting(false).accessibilityHidden(true)
+                }
+                InputBox(text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, onPaste: paste) { send(reply: true) }
+                    .padding(.trailing, isFocused ? 34 : 0)
+            }
+            .overlay(alignment: .topTrailing) {
+                if isFocused {
+                    icon("Full screen", "arrow.up.left.and.arrow.down.right") { isFullScreen = true }.font(.footnote).padding(.top, 3)
+                }
+            }
+            HStack(spacing: 0) {
+                Button { picksModel = true } label: {
+                    Group {
+                        if let model { ModelIcon(name: model.slug, size: 22) } else { Image(systemName: "cpu") }
+                    }
+                    .frame(width: 42, height: 42)
+                    .contentShape(.circle)
+                }
+                .accessibilityLabel(model.map { "Chat Model: \($0.title)" } ?? "Select Model")
+                if model?.can(.reasoning) == true {
+                    let level = engine.settings.assistant(of: session.chat).reasoning
+                    Button { picksReasoning = true } label: {
+                        Image(systemName: level.symbol)
+                            .foregroundStyle(level == .off ? AnyShapeStyle(.secondary) : AnyShapeStyle(theme.accent))
+                            .frame(width: 36, height: 36)
+                            .background(level == .off ? AnyShapeStyle(.clear) : AnyShapeStyle(theme.bubble), in: .circle)
+                            .frame(width: 42, height: 42)
+                            .contentShape(.circle)
+                    }
+                    .accessibilityLabel("Reasoning: \(level.title)")
+                }
+                Spacer()
+                icon("More options", "plus") { showsMore = true }.font(.title3)
+                sendButton
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 6)
+            .padding(.bottom, 6)
+        }
+        .glassEffect(theme.glass, in: .rect(cornerRadius: 28))
+        .padding(.horizontal, 10)
+        .padding(.bottom, isFocused ? 8 : 2)
+        .sheet(isPresented: $picksModel) {
+            ModelPicker(selected: model?.id) { engine.setModel($0.id, in: session) }
+        }
+        .sheet(isPresented: $picksReasoning) {
+            ReasoningPicker(level: engine.settings.assistant(of: session.chat).reasoning) { engine.setReasoning($0, in: session) }
+        }
+        .sheet(isPresented: $showsMore) {
+            MoreSheet(session: session) { source in
+                showsMore = false
+                // Another sheet can only open once this one is gone
+                Task {
+                    try? await Task.sleep(for: .milliseconds(450))
+                    attaching = source
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $isFullScreen) { FullScreenEditor(text: $session.draft, prompt: "Chat with AI") }
+        .fullScreenCover(isPresented: $editsReasoning) {
+            FullScreenEditor(text: Binding { app.editedReasoning ?? "" } set: { app.editedReasoning = $0 }, prompt: "Reasoning content")
+        }
+        .modifier(AttachmentPickers(source: $attaching, onPick: add))
+        .onChange(of: app.editing?.id) { if app.editing != nil { isFocused = true } }
+        .onChange(of: session.isRunning, initial: true) { UIApplication.shared.isIdleTimerDisabled = session.isRunning }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    private func icon(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: action).labelStyle(.iconOnly).frame(width: 42, height: 42).contentShape(.rect).buttonStyle(.plain)
+    }
+
+    private var isEmpty: Bool { session.draft.isBlank && session.attachments.isEmpty }
+
+    private var sendButton: some View {
+        let stops = session.isRunning && app.editing == nil
+        return Image(systemName: stops ? "stop.fill" : "arrow.up")
+            .font(.system(size: stops ? 15 : 18, weight: .bold))
+            .contentTransition(.symbolEffect(.replace))
+            .foregroundStyle(stops ? .red : isEmpty ? Color.secondary : theme.onAccent)
+            .frame(width: 40, height: 40)
+            .background(stops ? AnyShapeStyle(.red.opacity(0.18)) : isEmpty ? AnyShapeStyle(.quaternary) : AnyShapeStyle(theme.accent), in: .rect(cornerRadius: stops ? 13 : 20))
+            .scaleEffect(stops || !isEmpty ? 1 : 0.92)
+            .animation(.snappy, value: isEmpty)
+            .animation(.snappy, value: stops)
+            .contentShape(.rect)
+            .onTapGesture { if stops { engine.stop(session) } else { send(reply: true) } }
+            .onLongPressGesture {
+                // Adds the message without asking for a reply
+                guard !stops, !isEmpty else { return }
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                send(reply: false)
+            }
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(stops ? "Stop" : "Send")
+            .accessibilityAction { if stops { engine.stop(session) } else { send(reply: true) } }
+            .accessibilityAction(named: "Send without a reply") { send(reply: false) }
+    }
+
+    private var editingBar: some View {
+        HStack {
+            Text("Editing").font(.subheadline.weight(.semibold))
+            Spacer()
+            if app.editedReasoning != nil { Button("Edit reasoning") { editsReasoning = true }.font(.subheadline) }
+            icon("Cancel Edit", "xmark") { app.endEditing() }.font(.footnote.weight(.semibold))
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 4)
+        .background(theme.bubble.opacity(0.6), in: .rect(topLeadingRadius: 28, bottomLeadingRadius: 8, bottomTrailingRadius: 8, topTrailingRadius: 28))
+    }
+
+    private var attachments: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(session.attachments, id: \.self) { part in
+                    Group {
+                        if let url = part.imageURL { PictureTile(url: url, side: 64) } else {
+                            VStack(spacing: 6) {
+                                Image(systemName: FileChip.symbol(part)).font(.title3)
+                                Text(FileChip.name(part)).font(.caption2).lineLimit(1).truncationMode(.middle)
+                            }
+                            .padding(8)
+                            .frame(width: 96, height: 64)
+                            .background(theme.bubble, in: .rect(cornerRadius: 18))
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        Button("Remove", systemImage: "xmark") { withAnimation(.snappy) { app.detach(part) } }
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 10, weight: .bold))
+                            .frame(width: 22, height: 22)
+                            .background(.regularMaterial, in: .circle)
+                            .buttonStyle(.plain)
+                            .offset(x: 6, y: -6)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
+        }
+    }
+
+    private func send(reply: Bool) {
+        guard !isEmpty, !session.isRunning || app.editing != nil else { return }
+        isFocused = false
+        app.send(reply: reply)
+    }
+
+    private func add(_ parts: [Part]) { withAnimation(.snappy) { session.attachments += parts } }
+
+    /// Pictures and long text become attachments
+    private func paste() -> Bool {
+        let board = UIPasteboard.general, files = engine.store.files, display = engine.settings.display
+        if board.hasImages, !board.hasStrings {
+            add((board.images ?? []).compactMap { image in
+                image.jpegData(compressionQuality: 0.9).flatMap { try? files.save($0, extension: "jpg") }.map(Part.image)
+            })
+            return true
+        }
+        guard display.pastesAsFile, let text = board.string, text.count > display.pasteThreshold, let url = try? files.save(Data(text.utf8), extension: "txt") else { return false }
+        add([Part(.document(url: url, name: "pasted_text.txt", mime: "text/plain"))])
+        return true
+    }
+}
+
+struct FullScreenEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var text: String
+    let prompt: String
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $text)
+                .focused($isFocused)
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty { Text(prompt).foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5).allowsHitTesting(false) }
+                }
+                .padding(.horizontal, 14)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Save", systemImage: "checkmark") { dismiss() } } }
+                .onAppear { isFocused = true }
+        }
+    }
+}
+
+/// A text field that grows to five lines and can take over pasting
+private struct InputBox: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var isFocused: Bool
+    let sendsOnReturn: Bool
+    let onPaste: () -> Bool
+    let onReturn: () -> Void
+
+    final class Box: UITextView {
+        var onPaste: () -> Bool = { false }
+        override func paste(_ sender: Any?) { if !onPaste() { super.paste(sender) } }
+        override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+            action == #selector(paste(_:)) && UIPasteboard.general.hasImages || super.canPerformAction(action, withSender: sender)
+        }
+    }
+
+    func makeCoordinator() -> Writer { Writer(self) }
+
+    func makeUIView(context: Context) -> Box {
+        let view = Box()
+        view.delegate = context.coordinator
+        view.backgroundColor = .clear
+        view.font = .preferredFont(forTextStyle: .body)
+        view.adjustsFontForContentSizeCategory = true
+        view.textContainerInset = UIEdgeInsets(top: 14, left: 13, bottom: 6, right: 13)
+        view.showsVerticalScrollIndicator = false
+        view.accessibilityLabel = "Message"
+        view.accessibilityIdentifier = "message"
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return view
+    }
+
+    func updateUIView(_ view: Box, context: Context) {
+        context.coordinator.parent = self
+        view.onPaste = onPaste
+        if view.text != text { view.text = text }
+        let key = sendsOnReturn ? UIReturnKeyType.send : .default
+        if view.returnKeyType != key {
+            view.returnKeyType = key
+            view.reloadInputViews()
+        }
+        if isFocused != view.isFirstResponder {
+            let focus = isFocused
+            Task { _ = focus ? view.becomeFirstResponder() : view.resignFirstResponder() }
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView view: Box, context: Context) -> CGSize? {
+        let width = proposal.width ?? 300
+        guard width.isFinite, width > 0 else { return nil }
+        let line = view.font?.lineHeight ?? 20, edges = view.textContainerInset.top + view.textContainerInset.bottom
+        let wanted = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        return CGSize(width: width, height: min(max(wanted, line + edges), line * 5 + edges).rounded(.up))
+    }
+
+    final class Writer: NSObject, UITextViewDelegate {
+        var parent: InputBox
+        init(_ parent: InputBox) { self.parent = parent }
+
+        func textViewDidChange(_ view: UITextView) { parent.text = view.text }
+        func textViewDidBeginEditing(_ view: UITextView) { parent.isFocused = true }
+        func textViewDidEndEditing(_ view: UITextView) { parent.isFocused = false }
+
+        func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+            guard text == "\n", parent.sendsOnReturn else { return true }
+            parent.onReturn()
+            return false
+        }
+    }
+}
+
+extension ReasoningLevel {
+    var title: String {
+        switch self {
+        case .off: "Off"
+        case .auto: "Auto"
+        case .low: "Low"
+        case .medium: "Medium"
+        case .high: "High"
+        case .xhigh: "XHigh"
+        case .max: "Max"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .off: "lightbulb.slash"
+        case .auto: "lightbulb"
+        case .low: "gauge.with.dots.needle.0percent"
+        case .medium: "gauge.with.dots.needle.33percent"
+        case .high: "gauge.with.dots.needle.67percent"
+        case .xhigh, .max: "gauge.with.dots.needle.100percent"
+        }
+    }
+}
+
+struct ReasoningPicker: View {
+    @Environment(\.theme) private var theme
+    @State var level: ReasoningLevel
+    let onChange: (ReasoningLevel) -> Void
+
+    var body: some View {
+        let levels = ReasoningLevel.allCases
+        VStack(spacing: 18) {
+            Text("Adjust Thinking Depth").font(.headline)
+            Text(level.title).font(.largeTitle.bold()).contentTransition(.numericText()).animation(.snappy, value: level)
+            Image(systemName: level.symbol)
+                .font(.system(size: 40, weight: .medium))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(level == .off ? .secondary : theme.onAccent)
+                .frame(width: 96, height: 96)
+                .background(level == .off ? AnyShapeStyle(.quaternary) : AnyShapeStyle(theme.accent.opacity(0.55 + 0.45 * Double(levels.firstIndex(of: level)!) / 6)), in: .circle)
+            Slider(value: Binding { Double(levels.firstIndex(of: level)!) } set: { value in
+                let new = levels[Int(value.rounded())]
+                if new != level {
+                    level = new
+                    onChange(new)
+                }
+            }, in: 0...Double(levels.count - 1), step: 1) { Text("Thinking depth") }
+                .sensoryFeedback(.selection, trigger: level)
+                .accessibilityValue(level.title)
+            Text("Not all models support depth adjustment. Refer to the model and provider documentation.")
+                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .padding(24)
+        .presentationDetents([.height(400)])
+        .presentationDragIndicator(.visible)
+    }
+}

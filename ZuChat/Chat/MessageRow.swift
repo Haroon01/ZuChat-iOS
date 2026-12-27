@@ -202,9 +202,7 @@ struct MessageRow: View {
 
     private func edit() {
         guard !session.isRunning else { return }
-        session.draft = node.message.text
-        session.attachments = node.message.parts.filter { $0.url != nil }
-        app.editing = node.message.id
+        app.edit(node.message)
     }
 
     private func delete() {

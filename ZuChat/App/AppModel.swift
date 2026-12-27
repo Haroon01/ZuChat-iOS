@@ -21,7 +21,8 @@ enum Route: Hashable {
     /// The message to show when the chat opens, from a search
     var target: ID?
     /// The message being edited in the message box
-    var editing: ID?
+    private(set) var editing: Message?
+    var editedReasoning: String?
     var toast: String?
     @ObservationIgnored private let background: BackgroundReplies
 
@@ -33,7 +34,6 @@ enum Route: Hashable {
         background.onOpen = { [weak self] id in Task { await self?.open(id) } }
         if !newChatOnLaunch, let last = engine.chats.max(by: { $0.updatedAt < $1.updatedAt }) { Task { await open(last.id) } }
         Task {
-            // Pictures dropped by a crash or an unsent draft
             await engine.memory.resume()
         }
     }
@@ -53,12 +53,52 @@ enum Route: Hashable {
     }
 
     func show(_ session: Session) {
-        editing = nil
+        if editing != nil { endEditing() }
         path = []
         withAnimation(.smooth(duration: 0.3)) { isDrawerOpen = false }
         self.session = session
         engine.close(except: session.id)
     }
+
+    // MARK: The message box
+
+    func edit(_ message: Message) {
+        editing = message
+        editedReasoning = message.editableReasoning
+        session.draft = message.editableText
+        session.attachments = message.attachments
+    }
+
+    func endEditing() {
+        editing = nil
+        editedReasoning = nil
+        session.draft = ""
+        session.attachments = []
+    }
+
+    func send(reply: Bool) {
+        let session = session
+        if let editing {
+            engine.edit(editing.id, editing.edited(text: session.draft, attachments: session.attachments, reasoning: editedReasoning), in: session)
+            return endEditing()
+        }
+        guard engine.settings.model(of: session.chat) != nil else { return say("Please select a model first") }
+        let text = session.draft.nonBlank.map { [Part.text($0)] } ?? []
+        let parts = text + session.attachments
+        guard !parts.isEmpty else { return }
+        session.draft = ""
+        session.attachments = []
+        engine.send(parts, in: session, reply: reply)
+    }
+
+    /// Takes a file out of the message box, and deletes it unless a message still has it
+    func detach(_ part: Part) {
+        session.attachments.removeAll { $0 == part }
+        guard let url = part.url, editing?.attachments.contains(part) != true else { return }
+        engine.store.files.delete(url)
+    }
+
+    // MARK: Chats
 
     func select(assistant id: ID) {
         engine.settings.assistantID = id

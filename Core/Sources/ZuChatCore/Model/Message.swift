@@ -369,3 +369,44 @@ public struct Message: Sendable, Hashable, Identifiable, JSONConvertible {
         }
     }
 }
+
+// MARK: - Editing
+
+extension Message {
+    /// The text shown for editing: the last one, as parts before it may belong to earlier steps
+    public var editableText: String { parts.last { $0.text != nil }?.text ?? "" }
+
+    public var attachments: [Part] { parts.filter { $0.url != nil } }
+
+    /// Thinking can only be changed in simple messages and without a signature, which would no longer match
+    public var editableReasoning: String? {
+        guard parts.allSatisfy({ $0.text != nil || $0.reasoning != nil }) else { return nil }
+        let found = parts.filter { $0.reasoning != nil }
+        return found.count == 1 && found[0].metadata?.isEmpty != false ? found[0].reasoning?.text : nil
+    }
+
+    /// The parts after editing. What cannot be edited keeps its place, new attachments go last.
+    public func edited(text: String, attachments: [Part], reasoning: String? = nil) -> [Part] {
+        let last = parts.lastIndex { $0.text != nil }
+        var rest = attachments
+        var result: [Part] = []
+        for (index, part) in parts.enumerated() {
+            if index == last {
+                var part = part
+                part.kind = .text(text)
+                if !text.isBlank { result.append(part) }
+            } else if part.url != nil {
+                if let kept = rest.firstIndex(of: part) { result.append(rest.remove(at: kept)) }
+            } else if var thought = part.reasoning, editableReasoning != nil, let reasoning {
+                var part = part
+                thought.text = reasoning
+                part.kind = .reasoning(thought)
+                if !reasoning.isBlank { result.append(part) }
+            } else if part.text?.isBlank != true {
+                result.append(part)
+            }
+        }
+        if last == nil, !text.isBlank { result.insert(.text(text), at: 0) }
+        return result + rest
+    }
+}

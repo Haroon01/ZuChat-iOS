@@ -81,3 +81,26 @@ struct MarkdownTests {
         #expect(kinds("let 1", "plaintext").isEmpty)
     }
 }
+
+@Suite struct EditingTests {
+    @Test func keepsWhatCannotBeEdited() {
+        let picture = Part.image("file:///a.png"), other = Part.image("file:///b.png"), added = Part.image("file:///c.png")
+        let tool = Part(.tool(ToolCall(id: "1", name: "x", output: [.text("ok")])))
+        let message = Message(role: .assistant, parts: [.text("First"), tool, picture, other, .text("Last")])
+        #expect(message.editableText == "Last")
+        #expect(message.editableReasoning == nil)
+        #expect(message.edited(text: "New", attachments: [other, added]) == [.text("First"), tool, other, .text("New"), added])
+        #expect(Message(role: .user, parts: [picture]).edited(text: "Hi", attachments: []) == [.text("Hi")])
+    }
+
+    @Test func editsThinking() {
+        let thought = Part(.reasoning(Reasoning("Old", finishedAt: .now)))
+        let message = Message(role: .assistant, parts: [thought, .text("Reply")])
+        #expect(message.editableReasoning == "Old")
+        #expect(message.edited(text: "Reply", attachments: [], reasoning: "New").first?.reasoning?.text == "New")
+        #expect(message.edited(text: "Reply", attachments: [], reasoning: "") == [.text("Reply")])
+        var signed = thought
+        signed.metadata = ["signature": "x"]
+        #expect(Message(role: .assistant, parts: [signed, .text("Reply")]).editableReasoning == nil)
+    }
+}

@@ -104,3 +104,27 @@ struct MarkdownTests {
         #expect(Message(role: .assistant, parts: [signed, .text("Reply")]).editableReasoning == nil)
     }
 }
+
+@Suite struct CharacterCardTests {
+    static let json = #"{"spec":"chara_card_v2","data":{"name":"Ada","description":"A mathematician","first_mes":"Hello!"}}"#
+
+    @Test func readsJSON() throws {
+        let assistant = try Assistant(characterCard: Data(Self.json.utf8))
+        #expect(assistant.name == "Ada")
+        #expect(assistant.systemPrompt == "You are roleplaying as Ada.\n\n## Description of the character\nA mathematician\n\n## Personality of the character\nEmpty\n\n## Scenario\nEmpty")
+        #expect(assistant.presets.first?.text == "Hello!")
+        #expect(throws: APIError.self) { try Assistant(characterCard: Data(#"{"spec":"other"}"#.utf8)) }
+    }
+
+    @Test func readsPictures() throws {
+        func chunk(_ type: String, _ content: Data) -> Data {
+            let length = UInt32(content.count)
+            return Data([24, 16, 8, 0].map { UInt8(truncatingIfNeeded: length >> $0) }) + Data(type.utf8) + content + Data(count: 4)
+        }
+        let picture = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + chunk("IHDR", Data(count: 13))
+        let card = chunk("tEXt", Data("chara\0".utf8) + Data(Data(Self.json.utf8).base64EncodedString().utf8))
+        #expect(try Assistant(characterCard: picture + card).name == "Ada")
+        #expect(throws: APIError.self) { try Assistant(characterCard: picture) }
+        #expect(throws: APIError.self) { try Assistant(characterCard: (picture + card).prefix(60)) }
+    }
+}

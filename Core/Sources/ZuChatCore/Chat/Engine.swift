@@ -508,14 +508,14 @@ public struct Failure: Identifiable, Sendable, Hashable {
         reload()
     }
 
-    /// A copy with the same settings and memories, without the chats
-    public func copyAssistant(_ id: ID) {
+    /// A copy with the same settings, without the chats
+    public func copyAssistant(_ id: ID, memories: Bool = true) {
         guard let index = settings.assistants.firstIndex(where: { $0.id == id }) else { return }
         let original = settings.assistants[index]
         var copy = original
         copy.id = newID()
         copy.name = original.title + " (Copy)"
-        attempt("Failed to copy the memories") { try store.copyMemories(from: original.id, to: copy.id) }
+        if memories { attempt("Failed to copy the memories") { try store.copyMemories(from: original.id, to: copy.id) } }
         settings.assistants.insert(copy, at: index + 1)
     }
 

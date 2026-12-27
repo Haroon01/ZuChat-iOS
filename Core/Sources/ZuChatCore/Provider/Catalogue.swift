@@ -28,10 +28,19 @@ extension Client {
 
     private var isOpenRouter: Bool { provider.host == "openrouter.ai" }
 
+    public enum Check: Sendable, CaseIterable { case whole, streaming, tool }
+
     /// Sends one short message to check the key and model
-    public func test(_ model: Model) async throws -> String {
-        let parameters = Parameters(model: model, streams: false)
-        return try await reply(to: [.user("Say hello in one short sentence.")], parameters).text
+    public func test(_ model: Model, _ check: Check = .whole) async throws -> String {
+        guard check == .tool else {
+            return try await reply(to: [.user("Say hello in one short sentence.")], Parameters(model: model, streams: check == .streaming)).text
+        }
+        var model = model
+        if !model.can(.tool) { model.abilities.append(.tool) }
+        let tool = Tool(name: "get_weather", description: "Get the weather of a city", schema: .input(["city": .field("string", "Name of the city")], required: ["city"])) { _ in [] }
+        let reply = try await reply(to: [.user("What is the weather in London? Use the get_weather tool.")], Parameters(model: model, tools: [tool]))
+        guard let call = reply.tools.first else { return "Tool not called, response: \(reply.text)" }
+        return "Called: \(call.name)  Args: \(call.input)"
     }
 
     /// The balance, or nil when no query is set up

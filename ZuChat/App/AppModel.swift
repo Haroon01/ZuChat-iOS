@@ -113,6 +113,12 @@ enum Route: Hashable {
         if id == session.id { show(engine.newChat(folder: folder)) }
     }
 
+    /// Deletes a chat from a list, which stays open
+    func remove(_ id: ID) {
+        engine.deleteChat(id)
+        if id == session.id { session = engine.newChat(folder: folder) }
+    }
+
     func say(_ text: String) {
         withAnimation { toast = text }
         Task {

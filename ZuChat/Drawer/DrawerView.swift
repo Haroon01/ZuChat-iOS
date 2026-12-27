@@ -243,7 +243,7 @@ struct DrawerView: View {
                 moving = chat
                 movesToFolder = true
             }
-            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { app.deleteChat(chat.id) } }
+            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { app.remove(chat.id) } }
         }
     }
 

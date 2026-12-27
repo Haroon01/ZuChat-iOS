@@ -1,0 +1,83 @@
+import Foundation
+import Testing
+@testable import ZuChatCore
+
+struct MarkdownTests {
+    private func blocks(_ text: String, quotes: Bool = false) -> [Block] { Markdown(text, quotes: quotes).blocks }
+
+    @Test func inlineStyles() {
+        #expect(blocks("Hi **bold _both_** `a*b` ~~no~~ [site](https://a.b) H<sub>2</sub>O<br>next") == [.paragraph([
+            Run("Hi "), Run("bold ", style: .bold), Run("both", style: [.bold, .italic]), Run(" "), Run("a*b", style: .code),
+            Run(" "), Run("no", style: .strike), Run(" "), Run("site", link: "https://a.b"), Run(" H"), Run("2", style: .sub), Run("O"),
+            Run("\n"), Run("next"),
+        ])])
+    }
+
+    @Test func formulas() {
+        #expect(blocks(#"Area \(a_1 * b_1\) and $x^2$, for $5 or $10."#) == [.paragraph([
+            Run("Area "), Run("a_1 * b_1", isMath: true), Run(" and "), Run("x^2", isMath: true), Run(", for $5 or $10."),
+        ])])
+        #expect(blocks("So:\n$$\n\\frac{a}{b}\n$$\ndone") == [.paragraph([Run("So:")]), .math(#"\frac{a}{b}"#), .paragraph([Run("done")])])
+        #expect(blocks("\\[x\n= y\\]") == [.math("x\n= y")])
+        #expect(blocks("`$a$` and ``b ` $c$``") == [.paragraph([Run("$a$", style: .code), Run(" and "), Run("b ` $c$", style: .code)])])
+        #expect(blocks("```\n$$x$$\n```\n$y$") == [.code(language: "", text: "$$x$$", isClosed: true), .paragraph([Run("y", isMath: true)])])
+        #expect(blocks("being written $$x +") == [.paragraph([Run("being written $$x +")])])
+        #expect(Markdown("$a$", maths: false).blocks == [.paragraph([Run("$a$")])])
+    }
+
+    @Test func codeBlocks() {
+        #expect(blocks("```swift\nlet a = 1") == [.code(language: "swift", text: "let a = 1", isClosed: false)])
+        #expect(blocks("```swift") == [.code(language: "swift", text: "", isClosed: false)])
+        #expect(blocks("```swift\nlet a = 1\n```") == [.code(language: "swift", text: "let a = 1", isClosed: true)])
+        #expect(blocks("~~~\na\n~~~\n\nb") == [.code(language: "", text: "a", isClosed: true), .paragraph([Run("b")])])
+    }
+
+    @Test func listsAndTables() {
+        #expect(blocks("3. a\n4. b\n   - [x] c\n   - [ ] d") == [.list(start: 3, isTight: true, [
+            .init(blocks: [.paragraph([Run("a")])]),
+            .init(blocks: [.paragraph([Run("b")]), .list(start: nil, isTight: true, [
+                .init(blocks: [.paragraph([Run("c")])], done: true), .init(blocks: [.paragraph([Run("d")])], done: false),
+            ])]),
+        ])])
+        #expect(blocks("| a | b |\n|:-:|--:|\n| 1 | $x$ |") == [.table(.init(
+            alignments: [.center, .trailing], header: [[Run("a")], [Run("b")]], rows: [[[Run("1")], [Run("x", isMath: true)]]]
+        ))])
+        #expect(blocks("# T\n> q\n\n---\n![cat](https://a.b/c.png)") == [
+            .heading(1, [Run("T")]), .quote([.paragraph([Run("q")])]), .rule, .image(url: "https://a.b/c.png", title: "cat"),
+        ])
+    }
+
+    @Test func details() {
+        #expect(blocks("<details>\n<summary>More <b>here</b></summary>\n\n- a\n\n</details>\n\nend") == [
+            .details([Run("More here")], [.list(start: nil, isTight: true, [.init(blocks: [.paragraph([Run("a")])])])]),
+            .paragraph([Run("end")]),
+        ])
+        #expect(blocks("a <thing> b") == [.paragraph([Run("a "), Run("<thing>"), Run(" b")])])
+    }
+
+    @Test func quotesAndParagraphs() {
+        #expect(blocks(#"He said "go **now**" twice"#, quotes: true) == [.paragraph([
+            Run("He said "), Run("\"go ", style: .quoted), Run("now", style: [.bold, .quoted]), Run("\"", style: .quoted), Run(" twice"),
+        ])])
+        #expect(Markdown.paragraphs("a\nb\n\n- c\n- d\n\n```\ne\n\nf\n```") == ["a\nb", "- c\n- d", "```\ne\n\nf\n```"])
+    }
+
+    @Test func longTextIsFast() {
+        let text = String(repeating: "Some **text** with $x_1$ and `code`.\n\n- item\n\n", count: 2000)
+        let start = Date.now
+        #expect(blocks(text).count == 4000)
+        #expect(Date.now.timeIntervalSince(start) < 3)
+    }
+
+    @Test func highlighting() {
+        func kinds(_ code: String, _ language: String) -> [String] {
+            Highlighter.tokens(code, language: language).map { "\($0.kind):\(code[$0.range])" }
+        }
+        #expect(kinds("let a = \"x\\\"\" // hi 1", "swift") == ["keyword:let", "string:\"x\\\"\"", "comment:// hi 1"])
+        #expect(kinds("print(f'{x}', 3.5) # c", "python") == ["function:print", "string:f'{x}'", "number:3.5", "comment:# c"])
+        #expect(kinds("<a href=\"b\">c</a>", "html") == ["keyword:<a", "type:href", "string:\"b\"", "keyword:>", "keyword:</a", "keyword:>"])
+        #expect(kinds("{\"a\": true, \"b\": -1}", "json") == ["type:\"a\"", "keyword:true", "type:\"b\"", "number:-1"])
+        #expect(kinds("-- note\nSELECT 'a'", "sql") == ["comment:-- note", "keyword:SELECT", "string:'a'"])
+        #expect(kinds("let 1", "plaintext").isEmpty)
+    }
+}

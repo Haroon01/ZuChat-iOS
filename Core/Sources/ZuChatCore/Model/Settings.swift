@@ -196,6 +196,13 @@ public struct Display: JSONBacked {
     public var bubbleOpacity: Double {
         get { raw["bubbleOpacity", default: 1] } set { raw["bubbleOpacity", default: 1] = newValue }
     }
+    public var splitsBubbles: Bool {
+        get { raw["splitAssistantBubbleByParagraph", default: false] }
+        set { raw["splitAssistantBubbleByParagraph", default: false] = newValue }
+    }
+    public var highlightsQuotes: Bool {
+        get { raw["enableQuoteHighlight", default: false] } set { raw["enableQuoteHighlight", default: false] = newValue }
+    }
     public var showsModelIcon: Bool {
         get { raw["showModelIcon", default: false] } set { raw["showModelIcon", default: false] = newValue }
     }

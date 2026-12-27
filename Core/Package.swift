@@ -2,7 +2,10 @@
 import PackageDescription
 
 // Everything without a screen: messages, providers, storage and import. Builds and tests on Linux too.
-var dependencies: [Target.Dependency] = []
+var dependencies: [Target.Dependency] = [
+    .product(name: "cmark-gfm", package: "swift-cmark"),
+    .product(name: "cmark-gfm-extensions", package: "swift-cmark"),
+]
 var targets: [Target] = []
 
 #if os(Linux)
@@ -20,5 +23,7 @@ let package = Package(
     name: "Core",
     platforms: [.iOS("26.0"), .macOS("26.0")],
     products: [.library(name: "ZuChatCore", targets: ["ZuChatCore"])],
+    // Apple's Markdown parser
+    dependencies: [.package(url: "https://github.com/swiftlang/swift-cmark.git", exact: "0.9.0")],
     targets: targets
 )

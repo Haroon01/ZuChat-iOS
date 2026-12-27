@@ -1,0 +1,16 @@
+name: Runner check
+
+on:
+  push:
+    branches: [test-build]
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers && xcodebuild -version

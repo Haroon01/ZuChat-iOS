@@ -1,4 +1,5 @@
 import SwiftUI
+import ZuChatCore
 
 @main
 struct ZuChatApp: App {

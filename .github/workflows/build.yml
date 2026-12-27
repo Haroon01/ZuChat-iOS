@@ -51,19 +51,24 @@ jobs:
           zip -qry out/ZuChat.ipa Payload
           unzip -l out/ZuChat.ipa
 
-      - name: Take a screenshot in the simulator
+      - name: Test the core
+        if: always()
         run: |
           set -o pipefail
-          xcodebuild -project ZuChat.xcodeproj -scheme ZuChat -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 IPHONEOS_DEPLOYMENT_TARGET=${{ matrix.target }} build 2>&1 | tee -a out/build.log | grep -E 'error:|BUILD' || true
-          xcrun simctl list devices available | tee -a out/build.log | grep "$PHONE ("
-          ID=$(xcrun simctl list devices available | grep "$PHONE (" | tail -1 | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/ZuChat.app
-          xcrun simctl launch "$ID" com.hrn.zuchat
-          sleep 8
-          xcrun simctl io "$ID" screenshot out/screenshot.png
+          swift test --package-path Core 2>&1 | tee -a out/build.log | grep -E 'error|failed|Test run' || true
+
+      # Walks through every page with made-up chats and keeps a picture of each
+      - name: Test the app in the simulator
+        if: always()
+        run: |
+          xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination "platform=iOS Simulator,name=$PHONE" \
+            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=${{ matrix.target }} 2>&1 | tee -a out/build.log \
+            | grep -E 'error:|TEST|Test Case|Executed' || true
+          xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true
+          (cd shots && zip -qr ../out/screenshots.zip .) || true
+          rm -rf out/tests.xcresult
+          tail -400 out/build.log | grep -q 'TEST SUCCEEDED'
 
       # One pre-release per branch and machine, replaced by each build
       - name: Publish the results

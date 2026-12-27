@@ -1,0 +1,227 @@
+import Foundation
+import Testing
+@testable import ZuChatCore
+
+@MainActor struct ChatTests {
+    @Test func sendingAndSaving() async throws {
+        let transport = FakeTransport([say("Hello", " you")])
+        let engine = try testEngine(transport)
+        let session = engine.newChat()
+        #expect(engine.chats.isEmpty)
+        engine.send([.text("Hi")], in: session)
+        #expect(session.isRunning)
+        await finish(session)
+        #expect(session.chat.messages.map(\.text) == ["Hi", "Hello you"])
+        #expect(!session.isRunning)
+        #expect(engine.failures.isEmpty)
+        #expect(engine.chats.map(\.preview) == ["Hello you"])
+        let saved = try #require(try engine.store.chat(session.id))
+        #expect(saved.nodes.map(\.id) == session.chat.nodes.map(\.id))
+        #expect(saved.messages[1].usage == Usage(prompt: 10, completion: 5, cached: 4))
+        #expect(saved.messages[1].modelName == "Test Model")
+        #expect(saved.config?.modelID == engine.settings.chatModelID)
+        let usage = try engine.store.usage(.week, settings: engine.settings)
+        #expect(usage.total.total == 15)
+        #expect(usage.points.count == 7)
+        #expect(usage.models.map(\.name) == ["Test Model"])
+    }
+
+    @Test func versions() async throws {
+        let transport = FakeTransport([say("One"), say("Two"), say("Three")])
+        let engine = try testEngine(transport)
+        let session = engine.newChat()
+        engine.send([.text("Hi")], in: session)
+        await finish(session)
+        engine.regenerate(session.chat.messages[1].id, in: session)
+        await finish(session)
+        #expect(session.chat.nodes.count == 2)
+        #expect(session.chat.nodes[1].messages.map(\.text) == ["One", "Two"])
+        #expect(session.chat.messages[1].text == "Two")
+        engine.select(0, of: session.chat.nodes[1].id, in: session)
+        #expect(try engine.store.chat(session.id)?.messages[1].text == "One")
+        engine.edit(session.chat.messages[0].id, [.text("Hey")], in: session)
+        #expect(session.chat.nodes[0].messages.count == 2)
+        engine.regenerate(session.chat.messages[0].id, in: session)
+        await finish(session)
+        #expect(session.chat.messages.map(\.text) == ["Hey", "Three"])
+        engine.delete(session.chat.messages[1].id, in: session)
+        #expect(session.chat.nodes.count == 1)
+    }
+
+    @Test func forking() async throws {
+        let engine = try testEngine(FakeTransport([say("A"), say("B"), say("C")]))
+        let session = engine.newChat()
+        let file = try engine.store.files.save(Data("pixels".utf8), extension: "png")
+        engine.send([.text("1"), .image(file)], in: session)
+        await finish(session)
+        engine.send([.text("2")], in: session)
+        await finish(session)
+        engine.rename(session.id, "Plans")
+        let fork = try #require(engine.fork(session.chat.messages[1].id, in: session))
+        #expect(fork.chat.title == "Plans(1)")
+        #expect(fork.chat.messages.map(\.text) == ["1", "A"])
+        #expect(Set(fork.chat.nodes.map(\.id)).isDisjoint(with: session.chat.nodes.map(\.id)))
+        let copy = try #require(fork.chat.messages[0].parts[1].url)
+        #expect(copy != file)
+        let again = try #require(engine.fork(fork.chat.messages[0].id, in: fork))
+        #expect(again.chat.title == "Plans(2)")
+        // The original keeps its picture after the fork is deleted, and the other way round
+        engine.deleteChat(fork.id)
+        #expect(engine.store.files.locate(copy).map { FileManager.default.fileExists(atPath: $0.path) } == false)
+        #expect(engine.store.files.locate(file).map { FileManager.default.fileExists(atPath: $0.path) } == true)
+        engine.send([.text("3")], in: again)
+        await finish(again)
+        #expect(again.chat.messages.map(\.text) == ["1", "3", "C"])
+    }
+
+    @Test func toolsRunAndWaitForAnswers() async throws {
+        let transport = FakeTransport([
+            call("eval_javascript", ["code": "1+1"]), say("It is 2"),
+            call("ask_user", ["questions": [["id": "q", "question": "Which?"]]], id: "ask"), say("Blue it is"),
+        ])
+        var settings = testSettings()
+        var assistant = settings.assistant
+        assistant.localTools = [.javascript, .askUser]
+        settings.update(assistant)
+        var device = Device()
+        device.javaScript = { ["result": .string("ran \($0)")] }
+        let engine = try testEngine(transport, settings, device: device)
+        let session = engine.newChat()
+        engine.send([.text("Sum")], in: session)
+        await finish(session)
+        let reply = session.chat.messages[1]
+        #expect(reply.tools[0].outputText == #"{"result":"ran 1+1"}"#)
+        #expect(reply.text == "It is 2")
+        #expect(reply.stepCount == 2)
+        #expect(reply.usage?.prompt == 30)
+        #expect(reply.lastUsage?.prompt == 10)
+
+        engine.send([.text("Colour?")], in: session)
+        await finish(session)
+        #expect(session.chat.isAwaitingApproval)
+        #expect(transport.requests.count == 3)
+        engine.decide(.answered(#"{"q":"Blue"}"#), tool: "ask", in: session)
+        await finish(session)
+        #expect(session.chat.messages[3].text == "Blue it is")
+        #expect(session.chat.messages[3].tools[0].outputText == #"{"q":"Blue"}"#)
+    }
+
+    @Test func stoppingKeepsWhatArrived() async throws {
+        let engine = try testEngine(FakeTransport([.hang]))
+        let session = engine.newChat()
+        engine.send([.text("Hi")], in: session)
+        while session.chat.messages.last?.text != "Half" { try await Task.sleep(for: .milliseconds(5)) }
+        engine.stop(session)
+        await finish(session)
+        #expect(session.chat.messages.map(\.text) == ["Hi", "Half"])
+        #expect(engine.failures.isEmpty)
+        #expect(try engine.store.chat(session.id)?.messages.count == 2)
+    }
+
+    @Test func networkFailuresAreRetried() async throws {
+        let transport = FakeTransport([.failure(URLError(.networkConnectionLost)), say("Back")])
+        let engine = try testEngine(transport)
+        let session = engine.newChat()
+        engine.send([.text("Hi")], in: session)
+        await finish(session)
+        #expect(session.chat.messages.last?.text == "Back")
+        #expect(transport.requests.count == 2)
+
+        transport.add(.status(401, ["error": ["message": "Bad key"]], [:]))
+        engine.send([.text("Again")], in: session)
+        await finish(session)
+        #expect(engine.failures.map(\.message).first?.contains("Bad key") == true)
+        #expect(session.chat.messages.last?.role == .user)
+        #expect(transport.requests.count == 3)
+        #expect(Retry.delay(after: APIError("x", status: 429, retryAfter: 90, limitSource: "openrouter_admission_control"), attempt: 0) == 60)
+    }
+
+    @Test func compressing() async throws {
+        var model = testModel()
+        model.contextLength = 1000
+        var settings = testSettings(model)
+        settings.autoCompress = true
+        settings.compressThreshold = 0.8
+        let transport = FakeTransport([say("Long", prompt: 900, completion: 10), .json([
+            "choices": [["message": ["content": "<think>x</think>Summary"], "finish_reason": "stop"]],
+        ]), say("Next")])
+        let engine = try testEngine(transport, settings)
+        let session = engine.newChat()
+        engine.send([.text("Hi")], in: session)
+        await finish(session)
+        for _ in 0..<200 where session.chat.nodes.count < 3 { try await Task.sleep(for: .milliseconds(5)) }
+        await finish(session)
+        #expect(session.chat.messages.map(\.text) == ["Hi", "Long", "Summary"])
+        #expect(session.chat.messages[2].isCheckpoint)
+        engine.send([.text("Go on")], in: session)
+        await finish(session)
+        let sent = transport.requests[2].body?["messages"].array ?? []
+        #expect(sent.count == 2)
+        #expect(sent[0]["content"].string == "Summary")
+        #expect(transport.requests[1].body?["messages"].array?.last?["content"].string?.contains("$locale") == false)
+        #expect(engine.failures.isEmpty)
+    }
+
+    @Test func titles() async throws {
+        var settings = testSettings()
+        settings.autoTitle = true
+        let engine = try testEngine(FakeTransport([say("Hello"), .json(["choices": [["message": ["content": " Greetings "]]]])]), settings)
+        let session = engine.newChat()
+        engine.send([.text("Hi")], in: session)
+        await finish(session)
+        for _ in 0..<200 where session.chat.title.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(engine.chats.first?.title == "Greetings")
+    }
+
+    @Test func foldersAndMoves() async throws {
+        let engine = try testEngine(FakeTransport([say("A")]))
+        engine.addFolder("Work")
+        let folder = try #require(engine.folders.first)
+        let session = engine.newChat(folder: folder.id)
+        engine.send([.text("Hi")], in: session)
+        await finish(session)
+        #expect(engine.chats.first?.folderID == folder.id)
+        engine.pin(session.id, true)
+        #expect(engine.chats.first?.isPinned == true)
+        engine.deleteFolder(folder.id)
+        #expect(engine.chats.count == 1)
+        #expect(engine.chats.first?.folderID == nil)
+        let other = engine.settings.assistants[1]
+        engine.move(session.id, toAssistant: other.id)
+        #expect(engine.chats.isEmpty)
+        engine.settings.assistantID = other.id
+        #expect(engine.chats.count == 1)
+    }
+
+    @Test func searching() async throws {
+        let engine = try testEngine(FakeTransport([say("The capital is Lisbon, by the sea")]))
+        let session = engine.newChat()
+        engine.send([.text("Portugal?")], in: session)
+        await finish(session)
+        #expect(try engine.store.search("lisb sea").map(\.chatID) == [session.id])
+        #expect(try engine.store.search("lisb").first?.snippet.contains("[Lisbon]") == true)
+        #expect(try engine.store.search("\" OR x").isEmpty)
+        #expect(try engine.store.search("lisbon", assistants: ["other"]).isEmpty)
+        engine.delete(session.chat.messages[1].id, in: session)
+        #expect(try engine.store.search("lisbon").isEmpty)
+    }
+
+    @Test func choicesStayOnStartedChats() async throws {
+        let second = testModel("test/second")
+        var settings = testSettings()
+        settings.providers[0].models.append(second)
+        let engine = try testEngine(FakeTransport([say("A")]), settings)
+        let session = engine.newChat()
+        engine.send([.text("Hi")], in: session)
+        await finish(session)
+        engine.setModel(second.id, in: session)
+        engine.setReasoning(.high, in: session)
+        #expect(engine.settings.model(of: session.chat)?.slug == "test/second")
+        #expect(engine.settings.assistant.modelID == nil)
+        #expect(engine.settings.assistant.reasoning != .high)
+        let fresh = engine.newChat()
+        #expect(engine.settings.model(of: fresh.chat)?.slug == "test/model")
+        engine.setModel(second.id, in: fresh)
+        #expect(engine.settings.assistant.modelID == second.id)
+    }
+}

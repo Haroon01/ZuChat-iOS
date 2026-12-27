@@ -1,0 +1,285 @@
+import SwiftUI
+import ZuChatCore
+
+/// The frame of every settings page: a large title over grouped cards
+struct Page<Content: View>: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    @ViewBuilder var content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        Form {
+            Group { content }.listRowBackground(theme.card)
+        }
+        .scrollContentBackground(.hidden)
+        .background(theme.page.ignoresSafeArea())
+        .navigationTitle(title)
+        .scrollDismissesKeyboard(.interactively)
+    }
+}
+
+struct IconCircle: View {
+    @Environment(\.theme) private var theme
+    let symbol: String
+    var size = 36.0
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.44, weight: .medium))
+            .foregroundStyle(theme.accent)
+            .frame(width: size, height: size)
+            .background(theme.bubble.opacity(theme.isDark ? 1 : 0.8), in: .circle)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Icon, title and explanation, as in the Android app's cards
+struct RowLabel: View {
+    let title: String
+    var detail: String?
+    var symbol: String?
+
+    init(_ title: String, _ detail: String? = nil, symbol: String? = nil) {
+        self.title = title
+        self.detail = detail
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            if let symbol { IconCircle(symbol: symbol) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(.primary)
+                if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+struct SwitchRow: View {
+    let label: RowLabel
+    @Binding var isOn: Bool
+
+    init(_ title: String, _ detail: String? = nil, symbol: String? = nil, isOn: Binding<Bool>) {
+        label = RowLabel(title, detail, symbol: symbol)
+        _isOn = isOn
+    }
+
+    var body: some View { Toggle(isOn: $isOn) { label } }
+}
+
+/// A slider with its value shown on the right
+struct SliderRow: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    var detail: String?
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    var format: (Double) -> String = { "\(Int(($0 * 100).rounded()))%" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                RowLabel(title, detail)
+                Spacer()
+                Text(format(value))
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(theme.bubble, in: .capsule)
+            }
+            Slider(value: $value, in: range, step: step) { Text(title) }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// A label above a text field
+struct FieldRow: View {
+    let title: String
+    var prompt = ""
+    var axis = Axis.horizontal
+    @Binding var text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.footnote).foregroundStyle(.secondary)
+            TextField(prompt, text: $text, axis: axis).accessibilityLabel(title)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+struct Chip: View {
+    @Environment(\.theme) private var theme
+    let text: String
+    var symbol: String?
+    var isSelected = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let symbol { Image(systemName: symbol).font(.caption) }
+            Text(text).lineLimit(1)
+        }
+        .font(.subheadline.weight(.medium))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .foregroundStyle(isSelected ? theme.onAccent : .primary)
+        .background(isSelected ? AnyShapeStyle(theme.accent) : AnyShapeStyle(theme.bubble.opacity(0.7)), in: .capsule)
+    }
+}
+
+/// A small coloured label
+struct Badge: View {
+    let text: String
+    var symbol: String?
+    var color = Color.blue
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if let symbol { Image(systemName: symbol) }
+            if !text.isEmpty { Text(text) }
+        }
+        .font(.caption2.weight(.medium))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .foregroundStyle(color)
+        .background(color.opacity(0.15), in: .capsule)
+    }
+}
+
+/// Text that can be copied piece by piece, unlike SwiftUI's own
+struct SelectableText: UIViewRepresentable {
+    let text: String
+    var isMonospaced = false
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.isEditable = false
+        view.backgroundColor = .clear
+        view.adjustsFontForContentSizeCategory = true
+        view.textContainerInset = UIEdgeInsets(top: 16, left: 14, bottom: 32, right: 14)
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        let body = UIFont.preferredFont(forTextStyle: .body)
+        view.font = isMonospaced ? .monospacedSystemFont(ofSize: body.pointSize - 3, weight: .regular) : body
+        view.textColor = .label
+        if view.text != text { view.text = text }
+    }
+}
+
+struct ToastView: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.horizontal, 24)
+            .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
+/// Failed requests, over the message box
+struct FailureCards: View {
+    @Environment(Engine.self) private var engine
+    let chatID: ID?
+
+    var body: some View {
+        let failures = engine.failures.filter { $0.chatID == nil || $0.chatID == chatID }
+        if !failures.isEmpty {
+            VStack(spacing: 8) {
+                if failures.count > 1 {
+                    Button("Clear all") { withAnimation { failures.forEach(engine.dismiss) } }
+                        .buttonStyle(.glass)
+                        .controlSize(.small)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                ForEach(failures.suffix(3)) { FailureCard(failure: $0) }
+            }
+            .padding(.horizontal, 12)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
+private struct FailureCard: View {
+    @Environment(Engine.self) private var engine
+    let failure: Failure
+    @State private var isOpen = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(failure.title).font(.subheadline.weight(.semibold))
+                Text(failure.message).font(.footnote).foregroundStyle(.secondary).lineLimit(isOpen ? 12 : 3)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .onTapGesture { withAnimation(.snappy) { isOpen.toggle() } }
+            Button("Copy error message", systemImage: "doc.on.doc") { UIPasteboard.general.string = "\(failure.title)\n\(failure.message)" }
+            Button("Dismiss error", systemImage: "xmark") { withAnimation { engine.dismiss(failure) } }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .padding(14)
+        .glassEffect(.regular.tint(.red.opacity(0.12)), in: .rect(cornerRadius: 22))
+    }
+}
+
+extension Binding where Value: Sendable {
+    /// A text field for a number: empty means nil
+    static func number(_ value: Binding<Int?>) -> Binding<String> {
+        Binding<String> { value.wrappedValue.map(String.init) ?? "" } set: { value.wrappedValue = Int($0.filter(\.isNumber)) }
+    }
+}
+
+extension Int {
+    /// 1.2K, 3.4M
+    var short: String {
+        switch self {
+        case ..<1000: String(self)
+        case ..<1_000_000: Self.cut(Double(self) / 1000) + "K"
+        default: Self.cut(Double(self) / 1_000_000) + "M"
+        }
+    }
+
+    private static func cut(_ value: Double) -> String {
+        let text = String(format: value < 100 ? "%.1f" : "%.0f", value)
+        return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
+    }
+}
+
+extension View {
+    /// The question before something is deleted for good
+    func confirmation(
+        _ title: String, isPresented: Binding<Bool>, button: String = "Delete", role: ButtonRole? = .destructive,
+        message: String, action: @escaping () -> Void
+    ) -> some View {
+        alert(title, isPresented: isPresented) {
+            Button("Cancel", role: .cancel) {}
+            Button(button, role: role, action: action)
+        } message: { Text(message) }
+    }
+
+    /// Asks for one line of text
+    func textPrompt(_ title: String, isPresented: Binding<Bool>, text: Binding<String>, placeholder: String = "", action: @escaping (String) -> Void) -> some View {
+        alert(title, isPresented: isPresented) {
+            TextField(placeholder, text: text)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { action(text.wrappedValue) }
+        }
+    }
+}

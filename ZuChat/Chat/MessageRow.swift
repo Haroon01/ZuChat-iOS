@@ -52,7 +52,7 @@ struct MessageRow: View {
                         .animation(.spring(duration: 0.45, bounce: 0.24), value: waits)
                     }
                 }
-                .contentShape(.contextMenuPreview, .rect(cornerRadius: 18))
+                .contentShape(.contextMenuPreview, .rect(cornerRadius: Bubble.corner))
                 // A reply that is still growing would move under its own menu
                 .contextMenu { if !(isLast && session.isRunning) { menu(message) } }
                 .padding(isUser ? .leading : .trailing, isUser ? 56 : display.replyBubble ? 24 : 0)
@@ -181,8 +181,8 @@ struct MessageRow: View {
             .foregroundStyle(isUser ? theme.bubbleText : .primary)
             // Code and tables on the blue look as in the dark
             .modifier(Darkens(isActive: isUser && theme.bubbleText == .white))
-            .padding(.horizontal, Bubble.side)
-            .padding(.vertical, Bubble.top)
+            .padding(.horizontal, isTyping ? Bubble.typingSide : Bubble.side)
+            .padding(.vertical, isTyping ? Bubble.typingTop : Bubble.top)
             .background {
                 ZStack(alignment: .bottomLeading) {
                     BubbleShape(isSent: isUser, hasTail: hasTail && !isTyping)
@@ -279,7 +279,7 @@ nonisolated struct BubbleShape: Shape {
     var hasTail = true
 
     func path(in rect: CGRect) -> Path {
-        let r = min(18, rect.height / 2)
+        let r = min(Bubble.corner, rect.height / 2)
         guard hasTail, rect.height >= 30 else { return Path(roundedRect: rect, cornerRadius: r, style: .continuous) }
         // Drawn with the tail on the left, which is a received message; a sent one is its mirror image
         let w = rect.width, h = rect.height, k = r * 0.4477
@@ -306,8 +306,8 @@ struct TypingBubble: View {
 
     var body: some View {
         TypingDots()
-            .padding(.horizontal, Bubble.side)
-            .padding(.vertical, Bubble.top)
+            .padding(.horizontal, Bubble.typingSide)
+            .padding(.vertical, Bubble.typingTop)
             .background {
                 ZStack(alignment: .bottomLeading) {
                     Capsule()
@@ -323,7 +323,7 @@ struct TypingBubble: View {
 private struct TypingTail: View {
     var body: some View {
         ZStack {
-            Circle().frame(width: 12, height: 12).offset(x: 0, y: 1)
+            Circle().frame(width: 11.5, height: 11.5).offset(x: 0, y: 1)
             Circle().frame(width: 5.5, height: 5.5).offset(x: -8, y: 9)
         }
         .frame(width: 12, height: 12)
@@ -337,24 +337,32 @@ struct TypingDots: View {
     var body: some View {
         TimelineView(.animation(paused: isStill)) { time in
             let t = time.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 4.5) {
+            HStack(spacing: Bubble.dotGap) {
                 ForEach(0..<3) { index in
                     let phase: Double = t / 1.2 - Double(index) * 0.2
                     let wave: Double = isStill ? 0.5 : (1 + sin(phase * 2 * Double.pi)) / 2
-                    Circle().fill(Color(uiColor: .systemGray)).opacity(0.35 + wave * 0.65).frame(width: 9, height: 9)
+                    Circle().fill(Color(uiColor: .systemGray)).opacity(0.35 + wave * 0.65).frame(width: Bubble.dot, height: Bubble.dot)
                 }
             }
         }
-        // As tall as a line of text, so that the bubble only gets wider for the first words
-        .frame(height: 22)
+        .frame(height: 20)
         .accessibilityLabel("Generating")
     }
 }
 
-/// The room around the text of a bubble
-enum Bubble {
-    static let side = 16.0
-    static let top = 11.0
+/// The sizes that Messages itself uses on iOS 27, for text of the usual size
+nonisolated enum Bubble {
+    /// The room around the text, which makes a bubble with one line 40.3 points high
+    static let side = 14.0
+    static let top = 10.0
+    static let corner = 20.0
+    /// Between two bubbles
+    static let gap = 10.0
+    /// The bubble with the dots is 57.5 by 35
+    static let typingSide = 12.0
+    static let typingTop = 7.5
+    static let dot = 8.5
+    static let dotGap = 4.0
 }
 
 /// Text blocks fill the width they get; in a bubble they should be as wide as their text

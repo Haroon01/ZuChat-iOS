@@ -118,10 +118,10 @@ struct MessageList: View {
         let start = turn.flatMap { id in nodes.firstIndex { $0.id == id } } ?? nodes.count
         ScrollViewReader { reader in
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: Bubble.gap) {
                 ForEach(nodes[..<start]) { row($0, nodes) }
                 if start < nodes.count {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: Bubble.gap) {
                         ForEach(nodes[start...]) { row($0, nodes) }
                         ending(isRunning)
                     }

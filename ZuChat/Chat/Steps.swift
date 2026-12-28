@@ -3,7 +3,7 @@ import ZuChatCore
 
 /// Thinking and tool calls: a card with a line for each step, or plain lines of text
 struct StepsView: View {
-    @Environment(\.staysInPlace) private var staysInPlace
+    @Environment(\.chatScroll) private var scroll
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
     let steps: [Part]
@@ -59,7 +59,7 @@ struct StepsView: View {
     }
 
     private func toggle(_ change: @escaping () -> Void) {
-        staysInPlace()
+        scroll?.stay()
         // Once the list knows
         Task { withAnimation(.snappy, change) }
     }
@@ -136,7 +136,7 @@ extension StepRow where Extra == EmptyView {
 }
 
 struct ThinkingStep: View {
-    @Environment(\.staysInPlace) private var staysInPlace
+    @Environment(\.chatScroll) private var scroll
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
     let reasoning: Reasoning
@@ -171,7 +171,7 @@ struct ThinkingStep: View {
     }
 
     private func toggle(_ change: @escaping () -> Void) {
-        staysInPlace()
+        scroll?.stay()
         // Once the list knows
         Task { withAnimation(.snappy, change) }
     }
@@ -325,7 +325,7 @@ private struct ToolSheet: View {
 
 /// Questions of the assistant, answered in the chat
 private struct QuestionStep: View {
-    @Environment(\.staysInPlace) private var staysInPlace
+    @Environment(\.chatScroll) private var scroll
     @Environment(\.theme) private var theme
     let tool: ToolCall
     let isCard: Bool
@@ -335,7 +335,7 @@ private struct QuestionStep: View {
     @State private var isOpen: Bool?
 
     private func toggle(_ change: @escaping () -> Void) {
-        staysInPlace()
+        scroll?.stay()
         // Once the list knows
         Task { withAnimation(.snappy, change) }
     }

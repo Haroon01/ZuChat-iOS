@@ -1,4 +1,5 @@
 import SwiftUI
+import ZuChatCore
 
 /// How the message box is moved: by a finger, by the keyboard, and stretched over the chat.
 /// The stage moves it up and down as a layer; only stretching is up to SwiftUI.

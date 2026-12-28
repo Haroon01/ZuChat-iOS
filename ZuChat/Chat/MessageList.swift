@@ -112,11 +112,8 @@ struct MessageList: View {
         }
         // Read there and not here, as this whole list would be done again
         .background { Listener(motion: motion) { scroll.jump() } }
-        // What is opened by hand grows downwards, away from the finger
-        .environment(\.staysInPlace) { scroll.stay() }
         .environment(\.motion, motion)
-        // Only for what can be seen: thinking behind the dots is felt as little as it is seen
-        .environment(\.onLetters) { [engine] in if engine.settings.display.haptics { scroll.pulse() } }
+        .environment(\.chatScroll, scroll)
         .sheet(isPresented: $asksPrompt) {
             TextEditorSheet(title: "Conversation system prompt", text: session.chat.systemPrompt ?? "", prompt: assistant.systemPrompt.nonBlank ?? "System prompt") {
                 engine.setPrompt($0, in: session)
@@ -137,11 +134,6 @@ private struct Listener: View {
         Color.clear
             .onChange(of: motion.jumps) { onJump() }
     }
-}
-
-extension EnvironmentValues {
-    /// Keeps the chat where it is while something in it opens or closes
-    @Entry var staysInPlace: @MainActor () -> Void = {}
 }
 
 /// Leads back to the end of the chat. Lies on the message box and moves with it.

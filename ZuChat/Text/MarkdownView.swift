@@ -9,7 +9,7 @@ struct MarkdownView: View {
     var scale = 1.0
     /// Its letters can be felt as they appear
     var isFelt = false
-    @Environment(\.onLetters) private var onLetters
+    @Environment(\.chatScroll) private var scroll
     @State private var pace = Pace()
 
     var body: some View {
@@ -18,7 +18,7 @@ struct MarkdownView: View {
         let blocks = Self.blocks(growing.map(Markdown.closed) ?? text, maths: display.maths, quotes: display.highlightsQuotes, keeps: growing == nil)
         BlocksView(blocks: blocks, size: theme.fontSize * scale, tail: scale == 1 ? pace.tail : 0)
             .onChange(of: text, initial: true) {
-                if isFelt { pace.onLetters = onLetters }
+                if isFelt { pace.onLetters = { [engine, scroll] in if engine.settings.display.haptics { scroll?.pulse() } } }
                 pace.follow(text, isWriting: isWriting)
             }
             .onChange(of: isWriting) { pace.follow(text, isWriting: isWriting) }
@@ -35,11 +35,6 @@ struct MarkdownView: View {
         if keeps { cache.setObject(Parsed(blocks), forKey: key) }
         return blocks
     }
-}
-
-extension EnvironmentValues {
-    /// Letters of a reply appeared on screen
-    @Entry var onLetters: @MainActor () -> Void = {}
 }
 
 private struct BlocksView: View {

@@ -320,4 +320,5 @@ struct Landing: ViewModifier {
 
 extension EnvironmentValues {
     @Entry var motion: BoxMotion?
+    @Entry var chatScroll: ChatScroll?
 }

@@ -25,8 +25,7 @@ struct DrawerBottom: View {
                         .frame(height: 34)
                         .contentShape(.capsule)
                 }
-                .buttonStyle(.plain)
-                .glassEffect(theme.glass.interactive(), in: .capsule)
+                .buttonStyle(Swelling(glass: theme.glass, id: "memory", space: glass))
                 .transition(.opacity)
             }
             // One piece of glass for iOS to draw, whose drops run into each other
@@ -65,9 +64,7 @@ struct DrawerBottom: View {
             .frame(height: isSmall ? 36 : 54)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
-        .glassEffect(theme.glass.interactive(), in: .capsule)
-        .glassEffectID("assistant", in: glass)
+        .buttonStyle(Swelling(glass: theme.glass, id: "assistant", space: glass))
         .accessibilityHint(isSmall ? "Shows all buttons" : "Changes the assistant")
         .accessibilityIdentifier("assistant")
         .glassPanel(isPresented: $picks) {
@@ -92,9 +89,24 @@ struct DrawerBottom: View {
         Button { app.path.append(route) } label: {
             Image(systemName: symbol).font(.body.weight(.medium)).frame(width: 54, height: 54).contentShape(.circle)
         }
-        .buttonStyle(.plain)
-        .glassEffect(theme.glass.interactive(), in: .circle)
-        .glassEffectID(title, in: glass)
+        .buttonStyle(Swelling(glass: theme.glass, id: title, space: glass))
         .accessibilityLabel(title)
+    }
+}
+
+/// Glass that swells under a finger, as that of iOS does. The interactive glass of iOS is also pulled along by the finger, and after a
+/// quick swipe over it iOS leaves it that way, in the wrong place and shape or not to be seen at all.
+private struct Swelling: ButtonStyle {
+    let glass: Glass
+    let id: String
+    let space: Namespace.ID
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .brightness(configuration.isPressed ? 0.08 : 0)
+            .glassEffect(glass, in: .capsule)
+            .glassEffectID(id, in: space)
+            .scaleEffect(configuration.isPressed ? 1.07 : 1)
+            .animation(.spring(duration: 0.34, bounce: 0.5), value: configuration.isPressed)
     }
 }

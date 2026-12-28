@@ -10,17 +10,19 @@ struct ChatPage: View {
     @State private var title = ""
     @State private var asksDelete = false
     @State private var top = 110.0
+    @State private var motion = BoxMotion()
 
     var body: some View {
         let assistant = engine.settings.assistant(session.chat.assistantID)
-        MessageList(session: session, assistant: assistant)
+        MessageList(session: session, assistant: assistant, motion: motion)
             .background { Color.clear.onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { top = $0 } }
             .background { ChatBackground(assistant: assistant).ignoresSafeArea() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 8) {
                     FailureCards(chatID: session.id)
-                    Composer(session: session, top: top)
+                    Composer(session: session, motion: motion, top: top)
                 }
+                .modifier(Reserved(motion: motion))
             }
             .safeAreaBar(edge: .top, spacing: 0) { bar(assistant) }
             .textPrompt("Edit title", isPresented: $asksTitle, text: $title) { engine.rename(session.id, $0.trimmed) }

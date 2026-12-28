@@ -78,6 +78,17 @@ import SwiftUI
         }
     }
 
+    // MARK: Under a finger on the chat
+
+    /// The space that the chat keeps free for the box, at least
+    private(set) var held = 0.0
+    /// What the box and the keyboard take now
+    @ObservationIgnored var taken = 0.0
+
+    /// While a finger moves the chat, a box that goes down with the keyboard must not move the chat too
+    func hold() { still { held = taken } }
+    func letGo() { if held > 0 { withAnimation(.spring(duration: 0.35, bounce: 0)) { held = 0 } } }
+
     // MARK: Growing
 
     func expand(_ open: Bool) {
@@ -118,6 +129,29 @@ struct Lifted: ViewModifier {
 
         /// Lies on the keyboard, or as high as it was lifted: a keyboard that comes up under a lifted box does not move it
         func body(content: Content) -> some View { content.padding(.bottom, 2 + max(0, lift, keyboard) + min(6, max(0, lift, keyboard) / 10)) }
+    }
+}
+
+/// Keeps the space of the box from shrinking while the chat is held. The box itself lies at the bottom of it.
+struct Reserved: ViewModifier {
+    let motion: BoxMotion
+
+    func body(content: Content) -> some View {
+        AtLeast(height: motion.held) { content.onGeometryChange(for: Double.self) { $0.size.height } action: { motion.taken = $0 } }
+    }
+
+    private struct AtLeast: Layout {
+        var height: Double
+        var animatableData: Double { get { height } set { height = newValue } }
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+            return CGSize(width: size.width, height: max(size.height, height))
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
+        }
     }
 }
 

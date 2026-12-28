@@ -13,7 +13,7 @@ struct Composer: View {
     @State private var picksModel = false
     @State private var picksReasoning = false
     @State private var showsMore = false
-    @State private var motion = BoxMotion()
+    let motion: BoxMotion
     /// Where the bar at the top ends
     let top: Double
     @State private var attaching: AttachmentSource?

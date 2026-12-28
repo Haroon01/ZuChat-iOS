@@ -7,6 +7,7 @@ struct MessageList: View {
     @Environment(\.theme) private var theme
     let session: Session
     let assistant: Assistant
+    let motion: BoxMotion
     @State private var position = ScrollPosition()
     @State private var isAtBottom = true
     @State private var isMoving = false
@@ -110,7 +111,7 @@ struct MessageList: View {
         }
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(isAtBottom && !isPinned && !glides ? .bottom : .top, for: .sizeChanges)
+        .defaultScrollAnchor(isAtBottom && !isPinned && !glides && !isMoving ? .bottom : .top, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .top)
         // The message box is glass, which needs to see the chat as it is
@@ -128,6 +129,7 @@ struct MessageList: View {
         }
         .onScrollPhaseChange { _, phase, space in
             isMoving = phase == .interacting || phase == .decelerating
+            if phase == .interacting { motion.hold() } else if phase == .idle { motion.letGo() }
             if phase == .interacting {
                 isPinned = false
                 let end = space.geometry.contentSize.height + space.geometry.contentInsets.bottom

@@ -25,7 +25,7 @@ struct Composer: View {
             if app.editing != nil { editingBar }
             ZStack(alignment: .topLeading) {
                 if session.draft.isEmpty {
-                    Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(.tertiary).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
+                    Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(Color(uiColor: .placeholderText)).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
                 }
                 InputBox(text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.usesPrivateKeyboard(for: engine.settings.assistant(session.chat.assistantID).id), onPaste: paste) { send(reply: true) }
                     // Always, so that the text does not wrap anew when the keyboard opens
@@ -59,7 +59,7 @@ struct Composer: View {
                         Image(systemName: level.symbol)
                             .foregroundStyle(level == .off ? AnyShapeStyle(.secondary) : AnyShapeStyle(theme.accent))
                             .frame(width: 38, height: 38)
-                            .background(level == .off ? AnyShapeStyle(.clear) : AnyShapeStyle(theme.fill), in: .circle)
+                            .background(level == .off ? AnyShapeStyle(.clear) : AnyShapeStyle(theme.onGlass), in: .circle)
                             .frame(width: 44, height: 44)
                             .contentShape(.circle)
                     }
@@ -113,9 +113,9 @@ struct Composer: View {
         return Image(systemName: stops ? "stop.fill" : "arrow.up")
             .font(.system(size: stops ? 16 : 19, weight: .bold))
             .contentTransition(.symbolEffect(.replace))
-            .foregroundStyle(stops ? .red : isEmpty ? Color.secondary : theme.bubbleText)
+            .foregroundStyle(isEmpty && !stops ? Color.secondary : theme.bubbleText)
             .frame(width: Corner.control * 2, height: Corner.control * 2)
-            .background(stops ? AnyShapeStyle(.red.opacity(0.18)) : isEmpty ? AnyShapeStyle(.quaternary) : AnyShapeStyle(theme.bubble), in: .rect(cornerRadius: stops ? 14 : Corner.control))
+            .background(isEmpty && !stops ? AnyShapeStyle(theme.onGlass) : AnyShapeStyle(theme.bubble), in: .circle)
             .scaleEffect(stops || !isEmpty ? 1 : 0.92)
             .animation(.snappy, value: isEmpty)
             .animation(.snappy, value: stops)
@@ -143,7 +143,7 @@ struct Composer: View {
         }
         .padding(.leading, 20)
         .padding(.trailing, 4)
-        .background(theme.fill.opacity(0.6), in: .rect(topLeadingRadius: Corner.box, bottomLeadingRadius: Corner.tail, bottomTrailingRadius: Corner.tail, topTrailingRadius: Corner.box))
+        .background(theme.onGlass, in: .rect(topLeadingRadius: Corner.box, bottomLeadingRadius: Corner.tail, bottomTrailingRadius: Corner.tail, topTrailingRadius: Corner.box))
     }
 
     private var attachments: some View {
@@ -158,7 +158,7 @@ struct Composer: View {
                             }
                             .padding(8)
                             .frame(width: 96, height: 64)
-                            .background(theme.fill, in: .rect(cornerRadius: Corner.inside(Corner.box, gap: 14)))
+                            .background(theme.onGlass, in: .rect(cornerRadius: Corner.inside(Corner.box, gap: 14)))
                         }
                     }
                     .overlay(alignment: .topTrailing) {

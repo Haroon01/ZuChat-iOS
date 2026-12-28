@@ -17,6 +17,8 @@ struct Theme: Equatable {
     var reply = RGB(0xE9E9EB).color
     /// What is selected, and small shapes behind text
     var fill = Color(uiColor: .systemGray5)
+    /// The same on glass, which shines through
+    var onGlass = Color(uiColor: .secondarySystemFill)
     var code = Color(uiColor: .secondarySystemBackground)
     var link = Color(uiColor: .link)
     var chart = Color.accentColor

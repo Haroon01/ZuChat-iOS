@@ -5,6 +5,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).reply</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).*</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>

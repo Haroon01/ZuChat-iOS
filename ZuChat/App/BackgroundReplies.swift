@@ -10,6 +10,7 @@ import ZuChatCore
     private var running: Set<ID> = []
     private var assertion = UIBackgroundTaskIdentifier.invalid
     private var task: BGContinuedProcessingTask?
+    private var canContinue = false
     private static let identifier = (Bundle.main.bundleIdentifier ?? "com.hrn.zuchat") + ".reply"
 
     init(_ engine: Engine) {
@@ -19,10 +20,10 @@ import ZuChatCore
         engine.onStart = { [weak self] in self?.started($0) }
         engine.onProgress = { [weak self] in self?.progressed($0) }
         engine.onEnd = { [weak self] in self?.ended($0, failed: $1) }
-        // SideStore may change the app's identifier after iOS read the list of allowed tasks; then only the short way below works
+        // SideStore adds to the app's identifier, which the list of allowed tasks covers with a *. Without this only the short way below works
         let allowed = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? []
-        if allowed.contains(Self.identifier) {
-            BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.identifier, using: .main) { [weak self] task in
+        if allowed.contains(where: { $0 == Self.identifier || $0.hasSuffix("*") && Self.identifier.hasPrefix($0.dropLast()) }) {
+            canContinue = BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.identifier, using: .main) { [weak self] task in
                 MainActor.assumeIsolated { self?.begin(task) }
             }
         }
@@ -36,7 +37,7 @@ import ZuChatCore
         UIApplication.shared.isIdleTimerDisabled = true
         running.insert(session.id)
         // iOS shows a progress card for these, so only replies that take a while ask for it
-        guard task == nil else { return }
+        guard canContinue, task == nil else { return }
         let request = BGContinuedProcessingTaskRequest(identifier: Self.identifier, title: title(session), subtitle: "Writing a reply")
         request.strategy = .fail
         Task {

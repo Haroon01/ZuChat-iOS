@@ -17,8 +17,10 @@ final class UseTests: Walk {
         start("--light")
         openDrawer()
         tap("Everything Markdown can do")
-        tap("Previous branch")
-        XCTAssertTrue(app.staticTexts["1/2"].waitForExistence(timeout: 5))
+        // The menu of the reply that has two versions
+        app.staticTexts.allElementsBoundByIndex.last { $0.isHittable && $0.frame.minY > 150 && $0.frame.maxY < 600 && $0.frame.height > 15 }?.press(forDuration: 1)
+        picture("use 2 menu of a reply")
+        tap("Previous version")
         picture("use 2 first version")
         tap("Show me everything you can format")
         XCTAssertTrue(app.staticTexts["Editing"].waitForExistence(timeout: 5))
@@ -49,7 +51,7 @@ final class UseTests: Walk {
         box.tap()
         box.typeText("Remember me")
         tap("Send")
-        XCTAssertTrue(app.buttons["Regenerate"].waitForExistence(timeout: 20))
+        waitForReply()
         Thread.sleep(forTimeInterval: 3)
         app.terminate()
         start("--light", "--keep")
@@ -215,6 +217,31 @@ final class UseTests: Walk {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(app.textViews["message"].value as? String, "Half a thou")
         picture("use 22 draft after a restart")
+    }
+
+    /// Up in the chat there is an arrow back to its end, and a pull to the left shows the times
+    @MainActor func testArrowAndTimes() {
+        start("--dark")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 2)
+        let arrow = app.buttons["Scroll to bottom"]
+        XCTAssertFalse(arrow.exists)
+        app.swipeDown()
+        app.swipeDown()
+        XCTAssertTrue(arrow.waitForExistence(timeout: 3))
+        picture("use 23 arrow")
+        arrow.tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertFalse(arrow.exists)
+        picture("use 24 at the end again")
+        openDrawer()
+        tap("Choosing a laptop")
+        Thread.sleep(forTimeInterval: 1)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.35))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -110, dy: 0)), withVelocity: 200, thenHoldForDuration: 0.2)
+        picture("use 25 after the times")
+        XCTAssertTrue(app.buttons["Conversation list"].isHittable)
     }
 
     @MainActor func testBackupsRestore() {

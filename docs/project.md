@@ -26,6 +26,11 @@ progress card of iOS never show anything from a chat, not even its title.
 
 Glass is for controls, panels and the message box. Text to read, settings cards and the small icons in a chat stay without it.
 
+Messages have no buttons: everything is in their context menu. Pulling the chat to the left shows the times (`TimePeek`).
+
+Costs (`Costs.swift`): OpenRouter reports the real cost of a request in `usage.cost`, which is stored with the reply. Its public price list,
+read once a day, splits that into input and output, and gives an estimate (marked `~`) for replies without a reported cost.
+
 ## Rules
 
 - The bundle id stays `com.hrn.zuchat`: a new version then installs over the old one and keeps its data.

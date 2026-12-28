@@ -10,7 +10,8 @@ struct MessageList: View {
     @State private var position = ScrollPosition()
     @State private var isAtBottom = true
     @State private var isMoving = false
-    @State private var showsJumper = false
+    /// Scrolled up, away from the end
+    @State private var isFar = false
     @State private var height = 600.0
     /// The sent message that starts the last item
     @State private var turn: ID?
@@ -18,7 +19,6 @@ struct MessageList: View {
     /// Whether that message stays at the top while its reply grows below it
     @State private var isPinned = false
     @State private var asksPrompt = false
-    @State private var visible: Set<ID> = []
     /// Keeps gliding to the end a little longer than the reply is written, as its text comes in later
     @State private var isSettling = false
     @State private var settles = 0
@@ -36,12 +36,12 @@ struct MessageList: View {
             if isQuestion { Color.clear.frame(height: min(Self.peek, max(1, questionHeight))).id("question").allowsHitTesting(false) }
         }
         .onGeometryChange(for: Double.self) { isQuestion ? $0.size.height : 0 } action: { if $0 > 0 { questionHeight = $0 } }
+        .modifier(Peeking(peek: app.peek, date: node.message.createdAt))
         .id(node.id)
         .transition(.asymmetric(
             insertion: node.message.role == .user ? .offset(y: 70).combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)).combined(with: .opacity) : .opacity,
             removal: .opacity
         ))
-        .onScrollVisibilityChange(threshold: 0.01) { if $0 { visible.insert(node.id) } else { visible.remove(node.id) } }
     }
 
     @ViewBuilder private func ending(_ isRunning: Bool) -> some View {
@@ -132,13 +132,7 @@ struct MessageList: View {
                 isPinned = false
                 let end = space.geometry.contentSize.height + space.geometry.contentInsets.bottom
                 isAtBottom = space.geometry.contentOffset.y + space.geometry.containerSize.height >= end - 40
-                showsJumper = true
             }
-        }
-        .task(id: "\(showsJumper) \(isMoving)") {
-            guard showsJumper, !isMoving else { return }
-            try? await Task.sleep(for: .seconds(1.8))
-            if !Task.isCancelled { withAnimation { showsJumper = false } }
         }
         .onChange(of: nodes.count) { old, new in
             guard new > old, isRunning, let sent = nodes.last(where: { $0.message.role == .user && !$0.message.isCheckpoint }) else { return }
@@ -171,11 +165,27 @@ struct MessageList: View {
             try? await Task.sleep(for: .milliseconds(120))
             reader.scrollTo(node.id, anchor: .top)
         }
-        .overlay(alignment: engine.settings.display.jumperOnLeft ? .leading : .trailing) {
-            if showsJumper, engine.settings.display.showsJumper, nodes.count > 1 {
-                jumper(nodes, reader).transition(.move(edge: engine.settings.display.jumperOnLeft ? .leading : .trailing).combined(with: .opacity))
+        .overlay(alignment: .bottom) {
+            if isFar, !glides {
+                Button("Scroll to bottom", systemImage: "arrow.down") {
+                    isPinned = false
+                    isAtBottom = true
+                    settle()
+                }
+                .labelStyle(.iconOnly)
+                .font(.body.weight(.semibold))
+                .frame(width: 42, height: 42)
+                .contentShape(.circle)
+                .buttonStyle(.plain)
+                .glassEffect(theme.glass.interactive(), in: .circle)
+                .padding(.bottom, 10)
+                .transition(.scale(scale: 0.5).combined(with: .opacity))
             }
         }
+        .animation(.spring(duration: 0.3, bounce: 0.2), value: isFar && !glides)
+        .onScrollGeometryChange(for: Bool.self) { space in
+            space.contentSize.height + space.contentInsets.bottom - space.contentOffset.y - space.containerSize.height > 160
+        } action: { isFar = $1 }
         .sensoryFeedback(trigger: session.chat.nodes.last?.message.text.count ?? 0) { old, new in
             engine.settings.display.haptics && isRunning && new > old ? .impact(flexibility: .soft, intensity: 0.4) : nil
         }
@@ -185,38 +195,6 @@ struct MessageList: View {
             }
         }
         }
-    }
-
-    private func jumper(_ nodes: [Node], _ reader: ScrollViewProxy) -> some View {
-        GlassEffectContainer(spacing: 6) {
-            VStack(spacing: 6) {
-                jump("Scroll to top", "chevron.up.2") { position.scrollTo(edge: .top) }
-                jump("Previous message", "chevron.up") { step(-1, nodes, reader) }
-                jump("Next message", "chevron.down") { step(1, nodes, reader) }
-                jump("Scroll to bottom", "chevron.down.2") { isAtBottom = true; settle() }
-            }
-        }
-        .padding(8)
-    }
-
-    private func jump(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol) {
-            isPinned = false
-            isAtBottom = false
-            isSettling = false
-            withAnimation(.smooth, action)
-        }
-        .labelStyle(.iconOnly)
-        .font(.footnote.weight(.semibold))
-        .frame(width: 40, height: 40)
-        .contentShape(.circle)
-        .buttonStyle(.plain)
-        .glassEffect(theme.glass.interactive(), in: .circle)
-    }
-
-    private func step(_ by: Int, _ nodes: [Node], _ reader: ScrollViewProxy) {
-        guard let first = nodes.firstIndex(where: { visible.contains($0.id) }) else { return }
-        reader.scrollTo(nodes[min(max(first + by, 0), nodes.count - 1)].id, anchor: .top)
     }
 }
 

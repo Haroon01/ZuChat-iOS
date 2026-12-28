@@ -234,9 +234,12 @@ public struct Usage: Sendable, Hashable, JSONConvertible {
     public var prompt: Int
     public var completion: Int
     public var cached: Int
+    /// In US dollars, if the provider says so
+    public var cost: Double?
     public var total: Int { prompt + completion }
 
-    public init(prompt: Int = 0, completion: Int = 0, cached: Int = 0) {
+    public init(prompt: Int = 0, completion: Int = 0, cached: Int = 0, cost: Double? = nil) {
+        self.cost = cost
         self.prompt = prompt
         self.completion = completion
         self.cached = cached
@@ -246,15 +249,18 @@ public struct Usage: Sendable, Hashable, JSONConvertible {
         self.init(
             prompt: json["promptTokens"].int ?? 0,
             completion: json["completionTokens"].int ?? 0,
-            cached: json["cachedTokens"].int ?? 0
+            cached: json["cachedTokens"].int ?? 0,
+            cost: json["cost"].double
         )
     }
 
     public var json: JSON {
-        [
+        var json: JSON = [
             "promptTokens": .int(prompt), "completionTokens": .int(completion),
             "cachedTokens": .int(cached), "totalTokens": .int(total),
         ]
+        if let cost { json.set("cost", .double(cost)) }
+        return json
     }
 
     /// Snapshots within one request: the latest value above zero wins
@@ -262,12 +268,16 @@ public struct Usage: Sendable, Hashable, JSONConvertible {
         Usage(
             prompt: other.prompt > 0 ? other.prompt : prompt,
             completion: other.completion > 0 ? other.completion : completion,
-            cached: other.cached > 0 ? other.cached : cached
+            cached: other.cached > 0 ? other.cached : cached,
+            cost: other.cost ?? cost
         )
     }
 
     public static func + (a: Usage, b: Usage) -> Usage {
-        Usage(prompt: a.prompt + b.prompt, completion: a.completion + b.completion, cached: a.cached + b.cached)
+        Usage(
+            prompt: a.prompt + b.prompt, completion: a.completion + b.completion, cached: a.cached + b.cached,
+            cost: a.cost == nil && b.cost == nil ? nil : (a.cost ?? 0) + (b.cost ?? 0)
+        )
     }
 }
 

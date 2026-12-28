@@ -131,10 +131,6 @@ struct GeneralPage: View {
                 }
             }
             Section {
-                SwitchRow("Show Message Jumper", "Display quick jump buttons on the right when scrolling the chat list", isOn: display.showsJumper)
-                if engine.settings.display.showsJumper {
-                    SwitchRow("Message Jumper Position", "Move Message Jumper to left side", isOn: display.jumperOnLeft)
-                }
                 VStack(alignment: .leading, spacing: 10) {
                     RowLabel("After sending", "Keep your message at the top, or scroll along with the reply")
                     Picker("After sending", selection: display.scrollMode) {
@@ -178,8 +174,7 @@ struct InterfacePage: View {
             Section {
                 SwitchRow("Chat List Model Icon", "Whether to display model icons in chat list messages", isOn: display.showsModelIcon)
                 SwitchRow("Show Model Name", "Whether to display model names in chat messages", isOn: display.showsModelName)
-                SwitchRow("Show Date and Time in Message", "Show date and time below each message", isOn: display.showsTime)
-                SwitchRow("Show Token & Context Stats", "Display token usage and message count", isOn: display.showsTokens)
+                SwitchRow("Show Token & Context Stats", "Tokens, speed and cost under each reply, and the size and cost of the chat in the message box", isOn: display.showsTokens)
             }
             Section {
                 SwitchRow("Show Thinking Content", "Whether to expand and show the thinking process by default during generation", isOn: display.showsThinking)

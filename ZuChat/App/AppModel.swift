@@ -24,6 +24,7 @@ enum Route: Hashable {
     private(set) var editing: Message?
     var editedReasoning: String?
     var toast: String?
+    let peek = TimePeek()
     /// Chats that were just deleted and can come back
     private(set) var undo: Int?
     @ObservationIgnored private var undoing: Task<Void, Never>?
@@ -46,6 +47,7 @@ enum Route: Hashable {
         Task {
             await engine.memory.resume()
         }
+        Task { await engine.loadPrices() }
     }
 
     var launches: Int { UserDefaults.standard.integer(forKey: "launches") }

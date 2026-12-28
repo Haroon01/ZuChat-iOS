@@ -44,6 +44,31 @@ import Testing
         #expect(try engine.store.chat(first.id) == nil)
     }
 
+    @Test func costs() throws {
+        let price = try #require(Price(["prompt": "0.000003", "completion": "0.000015", "input_cache_read": "0.0000003"]))
+        let guess = try #require(Cost(Usage(prompt: 1000, completion: 100, cached: 500), price: price))
+        #expect(abs((guess.input ?? 0) - 0.00165) < 1e-9 && abs((guess.output ?? 0) - 0.0015) < 1e-9 && !guess.isExact)
+        let real = try #require(Cost(Usage(prompt: 1000, completion: 100, cached: 500, cost: 0.0063), price: price))
+        #expect(real.total == 0.0063 && real.isExact && abs((real.input ?? 0) - 0.0033) < 1e-9)
+        #expect(Cost(Usage(prompt: 5), price: nil) == nil)
+        #expect(Price(["prompt": "-1", "completion": "-1"]) == nil)
+        let list = PriceList(json: ["data": [["id": "a/b", "pricing": ["prompt": "1", "completion": "2"]]]])
+        #expect(list["a/b:nitro"]?.output == 2 && list["a/c"] == nil)
+        // The cost survives being saved, and adds up over steps
+        let sum = Usage(prompt: 1, cost: 0.5) + Usage(prompt: 1, cost: 0.25)
+        #expect(sum.cost == 0.75 && Usage(json: sum.json) == sum)
+        #expect((Usage(prompt: 1) + Usage(prompt: 1)).cost == nil)
+    }
+
+    @Test func contextSize() {
+        var chat = Chat(assistantID: "a")
+        #expect(chat.estimatedContext() == 0)
+        var reply = Message(role: .assistant, parts: [.text("Yes")])
+        reply.lastUsage = Usage(prompt: 900, completion: 100)
+        chat.nodes = [Node(Message(role: .user, parts: [.text("Hi")])), Node(reply), Node(Message(role: .user, parts: [.text(String(repeating: "a", count: 400))]))]
+        #expect(chat.estimatedContext(draft: String(repeating: "b", count: 40)) == 1110)
+    }
+
     @Test func versions() async throws {
         let transport = FakeTransport([say("One"), say("Two"), say("Three")])
         let engine = try testEngine(transport)

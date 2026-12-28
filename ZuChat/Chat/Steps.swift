@@ -139,7 +139,6 @@ struct ThinkingStep: View {
             if isLong {
                 MarkdownView(text: shown, isWriting: isThinking, scale: 0.86)
                     .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
                     .padding(.leading, 28)
                     .padding(.bottom, 8)
                     .transition(.opacity)

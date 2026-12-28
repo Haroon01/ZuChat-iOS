@@ -46,6 +46,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
     public private(set) var removed: Set<ID> = []
     public private(set) var failures: [Failure] = []
     public private(set) var sessions: [ID: Session] = [:]
+    private(set) var priceList = PriceList()
 
     public let store: Store
     public let memory: MemoryKeeper
@@ -70,6 +71,18 @@ public struct Failure: Identifiable, Sendable, Hashable {
     }
 
     @MainActor private final class Box { weak var engine: Engine? }
+
+    /// Reads what models cost, for those who use OpenRouter
+    public func loadPrices() async {
+        guard settings.providers.contains(where: { $0.enabled && $0.host == "openrouter.ai" }) else { return }
+        let file = store.files.root.deletingLastPathComponent().appending(path: "prices.json")
+        if priceList.prices.isEmpty, let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(PriceList.self, from: data) { priceList = saved }
+        guard priceList.date.timeIntervalSinceNow < -86400, let json = try? await transport.json(HTTPRequest(PriceList.url)) else { return }
+        let new = PriceList(json: json)
+        guard !new.prices.isEmpty else { return }
+        priceList = new
+        try? JSONEncoder().encode(new).write(to: file, options: .atomic)
+    }
 
     // MARK: Settings
 

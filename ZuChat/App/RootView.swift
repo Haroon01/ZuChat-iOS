@@ -110,7 +110,7 @@ private struct SideBySide<Main: View>: View {
             }
             .modifier(Shift(slide: slide, width: width))
         }
-        .background { SwipeReader(isActive: app.path.isEmpty && !panels.isOpen, isOpen: isShown, onStart: started, onChange: { slide.move($0 / width) }, onEnd: ended) }
+        .background { SwipeReader(isActive: app.path.isEmpty && !panels.isOpen, isOpen: isShown, onStart: started, onChange: { slide.move($0 / width) }, onEnd: ended, onPeek: { app.peek.pull(-$0) }, onPeekEnd: { app.peek.end() }) }
         .onChange(of: isShown, initial: true) {
             closeKeyboard()
             slide.settle(isShown)
@@ -241,6 +241,8 @@ private struct SwipeReader: UIViewRepresentable {
     let onStart: () -> Void
     let onChange: (Double) -> Void
     let onEnd: (Double) -> Void
+    let onPeek: (Double) -> Void
+    let onPeekEnd: () -> Void
 
     func makeCoordinator() -> Swipe { Swipe() }
 
@@ -254,6 +256,7 @@ private struct SwipeReader: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) {
         let swipe = context.coordinator
         (swipe.isActive, swipe.isOpen, swipe.onStart, swipe.onChange, swipe.onEnd) = (isActive, isOpen, onStart, onChange, onEnd)
+        (swipe.onPeek, swipe.onPeekEnd) = (onPeek, onPeekEnd)
     }
 
     static func dismantleUIView(_ view: UIView, coordinator: Swipe) { coordinator.pan.view?.removeGestureRecognizer(coordinator.pan) }
@@ -271,6 +274,10 @@ private struct SwipeReader: UIViewRepresentable {
         var isActive = true, isOpen = false
         var onChange: (Double) -> Void = { _ in }
         var onStart: () -> Void = {}
+        var onPeek: (Double) -> Void = { _ in }
+        var onPeekEnd: () -> Void = {}
+        /// To the left on the closed chat: shows the times
+        private var peeks = false
         var onEnd: (Double) -> Void = { _ in }
         lazy var pan: UIPanGestureRecognizer = {
             let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
@@ -280,6 +287,15 @@ private struct SwipeReader: UIViewRepresentable {
         }()
 
         @objc func moved(_ pan: UIPanGestureRecognizer) {
+            if peeks {
+                switch pan.state {
+                case .began: pan.setTranslation(.zero, in: pan.view)
+                case .changed: onPeek(pan.translation(in: pan.view).x)
+                case .ended, .cancelled, .failed: onPeekEnd()
+                default: break
+                }
+                return
+            }
             switch pan.state {
             case .began:
                 // Without the way the finger needed to be recognised, which would be a jump
@@ -295,12 +311,13 @@ private struct SwipeReader: UIViewRepresentable {
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard isActive, let window = pan.view as? UIWindow, window.rootViewController?.presentedViewController == nil else { return false }
             let speed = pan.velocity(in: window)
-            guard abs(speed.x) > abs(speed.y) * 1.3, isOpen ? speed.x < 0 : speed.x > 0 else { return false }
+            guard abs(speed.x) > abs(speed.y) * 1.3, !isOpen || speed.x < 0 else { return false }
+            peeks = !isOpen && speed.x < 0
             // Wide code, tables and rows of chips scroll sideways themselves
             var view = window.hitTest(pan.location(in: window), with: nil)
             while let current = view {
                 if let scroll = current as? UIScrollView, scroll.contentSize.width > scroll.bounds.width + 1,
-                   isOpen || scroll.contentOffset.x > -scroll.adjustedContentInset.left + 1 { return false }
+                   isOpen || peeks || scroll.contentOffset.x > -scroll.adjustedContentInset.left + 1 { return false }
                 if current is UISlider || (current is UITextView && current.isFirstResponder) { return false }
                 view = current.superview
             }

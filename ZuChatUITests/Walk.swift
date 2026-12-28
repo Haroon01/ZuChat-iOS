@@ -57,6 +57,11 @@ class Walk: XCTestCase {
         XCTFail("\(name) cannot be tapped", file: file, line: line)
     }
 
+    @MainActor func waitForReply() {
+        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5), "No reply was started")
+        XCTAssertTrue(app.buttons["Stop"].waitForNonExistence(timeout: 30), "The reply did not end")
+    }
+
     @MainActor func back() { app.navigationBars.buttons.firstMatch.tap() }
 
     @MainActor func openDrawer() {

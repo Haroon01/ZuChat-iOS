@@ -198,7 +198,7 @@ private struct DemoTransport: Transport {
         if request.url.hasSuffix("/credits") { return (Data(#"{"data":{"total_credits":20,"total_usage":7.58}}"#.utf8), HTTPResponse(status: 200)) }
         if request.url.hasSuffix("/models") {
             let models = ["anthropic/claude-sonnet", "mistralai/mistral-large", "qwen/qwen-max"].map {
-                #"{"id":"\#($0)","name":"\#($0)","context_length":128000,"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"supported_parameters":["tools","reasoning"]}"#
+                #"{"id":"\#($0)","name":"\#($0)","pricing":{"prompt":"0.000003","completion":"0.000015","input_cache_read":"0.0000003"},"context_length":128000,"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"supported_parameters":["tools","reasoning"]}"#
             }
             return (Data(#"{"data":[\#(models.joined(separator: ","))]}"#.utf8), HTTPResponse(status: 200))
         }
@@ -220,7 +220,7 @@ private struct DemoTransport: Transport {
                     try await Task.sleep(for: .milliseconds(12))
                 }
             }
-            output.yield(#"data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":640,"completion_tokens":180}}"#)
+            output.yield(#"data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":640,"completion_tokens":180,"cost":0.0046}}"#)
             output.yield("")
             output.yield("data: [DONE]")
             output.finish()

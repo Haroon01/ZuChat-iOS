@@ -11,7 +11,6 @@ struct MessageRow: View {
     let assistant: Assistant
     let isWriting: Bool
     let isLast: Bool
-    @State private var showsActions = false
     @State private var showsText = false
     @State private var asksRegenerate = false
     @State private var asksDelete = false
@@ -25,15 +24,18 @@ struct MessageRow: View {
             let isUser = message.role == .user
             VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
                 if !message.isEmpty { header(message, isUser, display) }
-                ForEach(groups(message.parts)) { group in
-                    content(group, message, isUser, display).transition(.opacity)
+                VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
+                    ForEach(groups(message.parts)) { group in
+                        content(group, message, isUser, display).transition(.opacity)
+                    }
                 }
+                .contentShape(.contextMenuPreview, .rect(cornerRadius: Corner.block))
+                // A reply that is still growing would move under its own menu
+                .contextMenu { if !(isLast && session.isRunning) { menu(message) } }
+                .padding(.leading, isUser ? 40 : 0)
                 if !message.citations.isEmpty { Citations(citations: message.citations) }
-                if !message.isEmpty, !(isLast && session.isRunning) {
-                    actions(message, display).transition(.opacity.combined(with: .offset(y: 12)))
-                }
                 if display.showsTokens, let usage = message.usage, !isUser {
-                    UsageLine(message: message, usage: usage).transition(.opacity)
+                    UsageLine(message: message, usage: usage, cost: engine.cost(of: message)).transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
@@ -41,7 +43,6 @@ struct MessageRow: View {
                 if url.scheme == "zuchat-citation" { return openCitation(String(url.absoluteString.dropFirst(16)), message) }
                 return .systemAction
             })
-            .glassPanel(isPresented: $showsActions) { MessageActions(message: message, onPick: pick) }
             .sheet(isPresented: $showsText) { CopySheet(message: message) }
             .confirmation(
                 "Regenerate", isPresented: $asksRegenerate, button: "Confirm", role: nil,
@@ -97,13 +98,12 @@ struct MessageRow: View {
                 if isUser {
                     bubble(isUser: true) { MarkdownView(text: shown) }
                         .onTapGesture(perform: edit)
-                        .padding(.leading, 40)
                 } else if display.replyBubble {
                     ForEach(Array((display.splitsBubbles ? Markdown.paragraphs(shown) : [shown]).enumerated()), id: \.offset) { _, text in
                         bubble(isUser: false) { MarkdownView(text: text, isWriting: isGrowing) }
                     }
                 } else {
-                    MarkdownView(text: shown, isWriting: isGrowing).textSelection(.enabled)
+                    MarkdownView(text: shown, isWriting: isGrowing)
                 }
             case .image(let url): PictureTile(url: url).frame(maxWidth: 300, alignment: isUser ? .trailing : .leading)
             case .video, .audio, .document: FileChip(part: part)
@@ -152,34 +152,25 @@ struct MessageRow: View {
         }
     }
 
-    private func actions(_ message: Message, _ display: Display) -> some View {
-        HStack(spacing: 2) {
-            action("Copy", "square.on.square") { copy(message) }
-            action("Regenerate", "arrow.clockwise") {
+    @ViewBuilder private func menu(_ message: Message) -> some View {
+        let model = message.modelID.flatMap(engine.settings.model)?.title ?? message.modelName
+        Section([message.createdAt.formatted(date: .abbreviated, time: .shortened), message.role == .assistant ? model : nil].compactMap { $0 }.joined(separator: " · ")) {
+            Button("Copy", systemImage: "square.on.square") { copy(message) }
+            Button("Select and Copy", systemImage: "selection.pin.in.out") { showsText = true }
+            Button("Edit", systemImage: "pencil", action: edit)
+            Button("Regenerate", systemImage: "arrow.clockwise") {
                 if message.role == .user { asksRegenerate = true } else { engine.regenerate(message.id, in: session) }
             }
-            action("More options", "ellipsis") { showsActions = true }
-            if node.messages.count > 1 {
-                action("Previous branch", "chevron.left") { engine.select(node.selected - 1, of: node.id, in: session) }.disabled(node.selected == 0)
-                Text("\(node.selected + 1)/\(node.messages.count)").font(.footnote.weight(.medium).monospacedDigit()).foregroundStyle(.secondary)
-                action("Next branch", "chevron.right") { engine.select(node.selected + 1, of: node.id, in: session) }
+            Button("Create a fork", systemImage: "arrow.triangle.branch") { if let fork = engine.fork(message.id, in: session) { app.show(fork) } }
+        }
+        if node.messages.count > 1 {
+            Section("Version \(node.selected + 1) of \(node.messages.count)") {
+                Button("Previous version", systemImage: "chevron.left") { withAnimation { engine.select(node.selected - 1, of: node.id, in: session) } }.disabled(node.selected == 0)
+                Button("Next version", systemImage: "chevron.right") { withAnimation { engine.select(node.selected + 1, of: node.id, in: session) } }
                     .disabled(node.selected == node.messages.count - 1)
             }
-            if display.showsTime {
-                Text(message.createdAt.formatted(date: .abbreviated, time: .shortened)).font(.caption2).foregroundStyle(.tertiary).padding(.leading, 6)
-            }
         }
-        .padding(.horizontal, -8)
-    }
-
-    private func action(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol, action: action)
-            .labelStyle(.iconOnly)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .frame(width: 38, height: 34)
-            .contentShape(.rect)
-            .buttonStyle(Springy())
+        Section { Button("Delete", systemImage: "trash", role: .destructive, action: delete) }
     }
 
     // MARK: Doing
@@ -188,16 +179,6 @@ struct MessageRow: View {
         UIPasteboard.general.string = message.text
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         app.say("Copied")
-    }
-
-    private func pick(_ choice: MessageActions.Choice) {
-        showsActions = false
-        switch choice {
-        case .select: Task { showsText = true }
-        case .edit: edit()
-        case .fork: if let fork = engine.fork(node.message.id, in: session) { app.show(fork) }
-        case .delete: delete()
-        }
     }
 
     private func edit() {
@@ -366,33 +347,5 @@ struct CopySheet: View {
                     }
                 }
         }
-    }
-}
-
-struct MessageActions: View {
-    enum Choice { case select, edit, fork, delete }
-    @Environment(Engine.self) private var engine
-    let message: Message
-    let onPick: (Choice) -> Void
-
-    var body: some View {
-        PanelList {
-            row("Select and Copy", "selection.pin.in.out", .select)
-            row("Edit", "pencil", .edit)
-            row("Create a fork", "arrow.triangle.branch", .fork)
-            row("Delete", "trash", .delete).foregroundStyle(.red)
-            VStack(spacing: 2) {
-                Text(message.createdAt.formatted(date: .long, time: .shortened))
-                if let name = message.modelID.flatMap(engine.settings.model)?.title ?? message.modelName { Text(name) }
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 8)
-        }
-    }
-
-    private func row(_ title: String, _ symbol: String, _ choice: Choice) -> some View {
-        PanelRow { onPick(choice) } label: { Label(title, systemImage: symbol) }
     }
 }

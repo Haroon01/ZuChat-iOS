@@ -62,7 +62,11 @@ struct Composer: View {
                     }
                     .accessibilityLabel("Reasoning: \(level.title)")
                 }
-                Spacer()
+                Spacer(minLength: 4)
+                if engine.settings.display.showsTokens {
+                    ContextLabel(session: session, limit: model?.contextLength ?? 0).frame(height: 44).allowsHitTesting(false)
+                }
+                Spacer(minLength: 4)
                 icon("More options", "plus") { showsMore = true }.font(.title3)
                 sendButton
             }

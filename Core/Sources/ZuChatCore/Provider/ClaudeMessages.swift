@@ -201,7 +201,7 @@ struct ClaudeDecoder {
             let cached = usage["cache_read_input_tokens"].int ?? 0
             reply.update(Usage(
                 prompt: (usage["input_tokens"].int ?? 0) + cached + (usage["cache_creation_input_tokens"].int ?? 0),
-                completion: usage["output_tokens"].int ?? 0, cached: cached
+                completion: usage["output_tokens"].int ?? 0, cached: cached, cost: usage["cost"].double
             ))
         }
         return false

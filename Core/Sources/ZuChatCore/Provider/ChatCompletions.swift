@@ -223,7 +223,8 @@ struct ChatDecoder {
                 prompt: usage["prompt_tokens"].int ?? 0,
                 completion: usage["completion_tokens"].int ?? 0,
                 cached: usage["prompt_tokens_details"]["cached_tokens"].int ?? usage["cached_tokens"].int
-                    ?? usage["prompt_cache_hit_tokens"].int ?? 0
+                    ?? usage["prompt_cache_hit_tokens"].int ?? 0,
+                cost: usage["cost"].double
             ))
         }
     }

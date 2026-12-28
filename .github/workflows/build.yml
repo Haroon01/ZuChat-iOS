@@ -49,10 +49,34 @@ jobs:
         if: always()
         run: .github/publish.sh "${TAG//\//-}-ipa"
 
+  # The gestures and pages that must never break, in a few minutes
+  check:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Try the sidebar, the message box and the settings
+        run: |
+          mkdir -p out
+          (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
+          only=(); for t in testSwipesDoNotLockTheApp testPagesLeaveTheDrawerOpen testSwipingUpOpensTheKeyboard testAssistantPanel testArrowAndTimes; do only+=("-only-testing:ZuChatUITests/UseTests/$t"); done
+          xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+            -parallel-testing-enabled NO "${only[@]}" \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
+            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
+          grep -E 'error:|TEST|Test Case|Executed' out/build.log || true
+          xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true
+          (cd shots && zip -qr ../out/screenshots.zip .) || true
+          rm -rf out/tests.xcresult
+          grep -q 'TEST SUCCEEDED' out/build.log
+      - name: Publish the results
+        if: always()
+        run: .github/publish.sh "${TAG//\//-}-check"
+
   # Walks through every page with made-up chats and keeps a picture of each
   walk:
-    # The app itself comes first: Macs are scarce
-    needs: ipa
+    # Takes most of an hour, so only when a commit asks for it
+    if: contains(github.event.head_commit.message, '[all tests]')
     runs-on: xcode-27
     timeout-minutes: 45
     steps:

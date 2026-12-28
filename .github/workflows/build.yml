@@ -18,7 +18,6 @@ env:
   TAG: build-${{ github.ref_name }}
 
 jobs:
-  # The IPA is unsigned: SideStore signs it on the phone
   ipa:
     runs-on: xcode-27
     timeout-minutes: 30

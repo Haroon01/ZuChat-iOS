@@ -42,7 +42,8 @@ read once a day, splits that into input and output, and gives an estimate (marke
 ## Building
 
 GitHub builds every push with Xcode 27 and attaches `ZuChat.ipa`, the log and pictures of every page to pre-releases named
-after the branch. The IPA is unsigned; SideStore signs it. `swift test --package-path Core` tests the core on a Mac or on Linux.
+after the branch. The release with the app is called ZuChat and shows the first section of `docs/changelog.md`; start a new section
+there for each version. `swift test --package-path Core` tests the core on a Mac or on Linux.
 
 ## Backups from Android
 

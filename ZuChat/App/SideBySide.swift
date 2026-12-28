@@ -1,4 +1,5 @@
 import SwiftUI
+import ZuChatCore
 
 /// The chat list lies still under the main screen, a sheet with round corners that moves right to uncover it.
 ///

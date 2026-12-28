@@ -1,4 +1,5 @@
 import SwiftUI
+import ZuChatCore
 
 /// The chat with its list, and the pages above it.
 ///

@@ -8,7 +8,7 @@ struct ModelsPage: View {
 
     var body: some View {
         @Bindable var engine = engine
-        Page("Model Settings") {
+        Page("Default Models") {
             Picker("Page", selection: $showsPrompts.animation()) {
                 Text("Model").tag(false)
                 Text("Prompts").tag(true)
@@ -33,7 +33,7 @@ struct ModelsPage: View {
                     SwitchRow("Name Chats Automatically", isOn: $engine.settings.autoTitle)
                 }
                 Section {
-                    RowLabel("Memory Consolidation Model", "Model used to organize conversations into long-term memory; uses the fast model when not set", symbol: "brain")
+                    RowLabel("Memory Consolidation Model", "Model used to organise conversations into long-term memory; uses the fast model when not set", symbol: "brain")
                     ModelField(id: $engine.settings.memoryModelID, placeholder: "Same as fast model", clears: true)
                     ReasoningRow(level: $engine.settings.memoryReasoning)
                 }

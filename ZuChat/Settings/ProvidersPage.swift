@@ -40,7 +40,7 @@ struct ProvidersPage: View {
         .background(theme.page.ignoresSafeArea())
         .navigationTitle("Providers")
         .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $query, prompt: "Search providers")
+        .searchable(text: $query, placement: .navigationBarDrawer, prompt: "Search providers")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { adds = true } } }
         .sheet(isPresented: $adds) {
             AddProviderSheet {

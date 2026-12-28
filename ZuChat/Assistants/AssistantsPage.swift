@@ -33,9 +33,10 @@ struct AssistantsPage: View {
         }
         .scrollContentBackground(.hidden)
         .background(theme.page.ignoresSafeArea())
-        .navigationTitle("Assistant Settings")
+        .navigationTitle("Assistants")
         .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $query, prompt: "Search assistants")
+        // Not at the bottom, where iOS puts it: from there it stayed behind on the pages after this one, as an empty piece of glass
+        .searchable(text: $query, placement: .navigationBarDrawer, prompt: "Search assistants")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { adds = true } } }
         .sheet(isPresented: $adds) { AddAssistantSheet { engine.settings.assistants.append($0) } }
         .confirmation("Delete “\(chosen?.title ?? "")”?", isPresented: $asksDelete, message: "Its chats and memories are deleted too. This cannot be undone.") {

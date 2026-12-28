@@ -18,7 +18,7 @@ struct BackupPage: View {
     @State private var result: String?
 
     var body: some View {
-        Page("Backup and Restore") {
+        Page("Data Backup") {
             Picker("Page", selection: $tab.animation()) {
                 Text("Local").tag(Tab.local)
                 Text("Reminder").tag(Tab.reminder)

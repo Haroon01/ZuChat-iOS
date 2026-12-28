@@ -32,14 +32,14 @@ struct SettingsPage: View {
             }
             Section("General Settings") {
                 link("Preferences", "Notifications, UI and general settings", "slider.horizontal.3", .preferences)
-                link("Assistant", "Names, prompts, memory and tools", "person.2", .assistants)
+                link("Assistants", "Names, prompts, memory and tools", "person.2", .assistants)
             }
             Section("Models & Services") {
-                link("Default Model and Prompt", "Set default models for each feature", "sparkles", .models)
+                link("Default Models", "Models and prompts for each feature", "sparkles", .models)
                 link("Providers", "Configure AI providers", "cloud", .providers)
             }
             Section("Data Settings") {
-                link("Data Backup", "Backup and restore app data", "externaldrive", .backup)
+                link("Data Backup", "Back up and restore app data", "externaldrive", .backup)
                 link("Storage Management", storage ?? "Calculating…", "internaldrive", .files)
             }
             Section("About") { link("About", "About this app", "info", .about) }
@@ -281,9 +281,9 @@ struct AboutPage: View {
                 LabeledContent("System", value: "iOS \(UIDevice.current.systemVersion)")
             }
             Section {
-                link("Github", "github.com/Haroon01/ZuChat-iOS", "chevron.left.forwardslash.chevron.right", "https://github.com/Haroon01/ZuChat-iOS")
+                link("GitHub", "github.com/Haroon01/ZuChat-iOS", "chevron.left.forwardslash.chevron.right", "https://github.com/Haroon01/ZuChat-iOS")
                 link("Based on RikkaHub", "github.com/rikkahub/rikkahub", "arrow.triangle.branch", "https://github.com/rikkahub/rikkahub")
-                link("License", "GNU AGPL v3", "doc.text", "https://github.com/Haroon01/ZuChat-iOS/blob/master/LICENSE")
+                link("Licence", "GNU AGPL v3", "doc.text", "https://github.com/Haroon01/ZuChat-iOS/blob/master/LICENSE")
             }
         }
     }

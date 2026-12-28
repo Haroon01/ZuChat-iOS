@@ -46,7 +46,7 @@ struct FilesPage: View {
         .overlay { if files == nil { ProgressView() } }
         .scrollContentBackground(.hidden)
         .background(theme.page.ignoresSafeArea())
-        .navigationTitle("File Management")
+        .navigationTitle("Storage Management")
         .navigationBarTitleDisplayMode(.large)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Clean Up Files", systemImage: "trash.slash") { cleans = true }.disabled(files?.isEmpty != false) } }
         .task { await load() }

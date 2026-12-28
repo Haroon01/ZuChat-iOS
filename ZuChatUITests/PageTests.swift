@@ -27,7 +27,7 @@ final class PageTests: Walk {
             back()
         }
         back()
-        for name in ["Default Model and Prompt", "Data Backup", "Storage Management", "About"] {
+        for name in ["Default Models", "Data Backup", "Storage Management", "About, About this app"] {
             tap(name)
             picture("\(mode) page \(name)")
             back()

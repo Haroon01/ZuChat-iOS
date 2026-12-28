@@ -28,6 +28,7 @@ final class SettingsTests: Walk {
         for name in ["Basic Settings", "Prompts", "Local Tools"] {
             tap(name)
             picture("assistant 3 \(name)")
+            XCTAssertFalse(app.searchFields.allElementsBoundByIndex.contains { $0.isHittable }, "A search field stayed behind")
             app.swipeUp()
             picture("assistant 3 \(name) end")
             back()

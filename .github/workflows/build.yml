@@ -51,6 +51,8 @@ jobs:
 
   # Walks through every page with made-up chats and keeps a picture of each
   walk:
+    # The app itself comes first: Macs are scarce
+    needs: ipa
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -77,6 +79,8 @@ jobs:
 
   # Records the screen while the app is used, to judge its movements
   motion:
+    # The app itself comes first: Macs are scarce
+    needs: ipa
     runs-on: xcode-27
     timeout-minutes: 20
     steps:

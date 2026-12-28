@@ -12,38 +12,59 @@ struct MessageList: View {
     @State private var isMoving = false
     @State private var showsJumper = false
     @State private var height = 600.0
-    /// The sent message that stays at the top while its reply grows below it
-    @State private var pinned: ID?
+    /// The sent message that starts the last item
+    @State private var turn: ID?
+    @State private var questionHeight = 0.0
+    /// Whether that message stays at the top while its reply grows below it
+    @State private var isPinned = false
     @State private var asksPrompt = false
     @State private var visible: Set<ID> = []
+
+    /// This much of a long sent message stays in view
+    private static let peek = 120.0
+
+    private func row(_ node: Node, _ nodes: [Node]) -> some View {
+        let isLast = node.id == nodes.last?.id
+        return MessageRow(
+            node: node, session: session, assistant: assistant,
+            isWriting: session.isRunning && isLast && !session.isCompressing, isLast: isLast
+        )
+        .overlay(alignment: .bottom) {
+            if node.id == turn { Color.clear.frame(height: min(Self.peek, max(1, questionHeight))).id("question").allowsHitTesting(false) }
+        }
+        .onGeometryChange(for: Double.self) { node.id == turn ? $0.size.height : 0 } action: { if $0 > 0 { questionHeight = $0 } }
+        .id(node.id)
+        .onScrollVisibilityChange(threshold: 0.01) { if $0 { visible.insert(node.id) } else { visible.remove(node.id) } }
+    }
+
+    @ViewBuilder private func ending(_ isRunning: Bool) -> some View {
+        if isRunning { WaitingRow(status: session.status) }
+        if !isRunning, assistant.allowsChatPrompt {
+            Button(session.chat.systemPrompt == nil ? "Set a system prompt for this chat" : "Edit this chat's system prompt", systemImage: "text.badge.star") {
+                asksPrompt = true
+            }
+            .font(.footnote.weight(.medium))
+            .buttonStyle(.glass)
+            .frame(maxWidth: .infinity)
+        }
+    }
 
     var body: some View {
         let nodes = session.chat.nodes
         let isRunning = session.isRunning
+        // The last question and its reply are one item, at least as tall as the screen, so that the question can stay at the top
+        let start = turn.flatMap { id in nodes.firstIndex { $0.id == id } } ?? nodes.count
+        ScrollViewReader { reader in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                ForEach(nodes) { node in
-                    let isLast = node.id == nodes.last?.id
-                    MessageRow(
-                        node: node, session: session, assistant: assistant,
-                        isWriting: isRunning && isLast && !session.isCompressing, isLast: isLast
-                    )
-                    .id(node.id)
-                    .onScrollVisibilityChange(threshold: 0.01) { if $0 { visible.insert(node.id) } else { visible.remove(node.id) } }
-                }
-                if isRunning { WaitingRow(status: session.status) }
-                if !isRunning, assistant.allowsChatPrompt {
-                    Button(session.chat.systemPrompt == nil ? "Set a system prompt for this chat" : "Edit this chat's system prompt", systemImage: "text.badge.star") {
-                        asksPrompt = true
+                ForEach(nodes[..<start]) { row($0, nodes) }
+                if start < nodes.count {
+                    VStack(alignment: .leading, spacing: 18) {
+                        ForEach(nodes[start...]) { row($0, nodes) }
+                        ending(isRunning)
                     }
-                    .font(.footnote.weight(.medium))
-                    .buttonStyle(.glass)
-                    .frame(maxWidth: .infinity)
-                }
-                if let pinned, nodes.contains(where: { $0.id == pinned }) {
-                    // Room for the pinned message to reach the top before the reply is long enough
-                    Color.clear.frame(height: max(0, height * 0.55))
-                }
+                    .frame(minHeight: max(0, height - 40 + max(0, questionHeight - Self.peek)), alignment: .top)
+                } else { ending(isRunning) }
             }
             .scrollTargetLayout()
             .padding(.horizontal, 16)
@@ -52,7 +73,7 @@ struct MessageList: View {
         }
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(isAtBottom && pinned == nil ? .bottom : .top, for: .sizeChanges)
+        .defaultScrollAnchor(isAtBottom && !isPinned ? .bottom : .top, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .all)
         .onScrollGeometryChange(for: Bool.self) { space in
@@ -65,7 +86,7 @@ struct MessageList: View {
         .onScrollPhaseChange { _, phase, space in
             isMoving = phase == .interacting || phase == .decelerating
             if phase == .interacting {
-                pinned = nil
+                isPinned = false
                 let end = space.geometry.contentSize.height + space.geometry.contentInsets.bottom
                 isAtBottom = space.geometry.contentOffset.y + space.geometry.containerSize.height >= end - 40
                 showsJumper = true
@@ -79,8 +100,14 @@ struct MessageList: View {
         .onChange(of: nodes.count) { old, new in
             guard new > old, isRunning, let sent = nodes.last(where: { $0.message.role == .user && !$0.message.isCheckpoint }) else { return }
             if engine.settings.display.scrollMode == .pin {
-                pinned = sent.id
-                withAnimation(.smooth) { position.scrollTo(id: sent.id, anchor: .top) }
+                questionHeight = 0
+                turn = sent.id
+                isPinned = true
+                Task {
+                    // The new item has to be laid out before it can be scrolled to
+                    try? await Task.sleep(for: .milliseconds(60))
+                    withAnimation(.smooth(duration: 0.45)) { reader.scrollTo("question", anchor: .top) }
+                }
             } else if new == old + 1, nodes.last?.message.role == .user {
                 isAtBottom = true
                 withAnimation(.smooth) { position.scrollTo(edge: .bottom) }
@@ -92,11 +119,11 @@ struct MessageList: View {
             isAtBottom = false
             // The list needs to be on screen before it can move
             try? await Task.sleep(for: .milliseconds(120))
-            position.scrollTo(id: node.id, anchor: .top)
+            reader.scrollTo(node.id, anchor: .top)
         }
         .overlay(alignment: engine.settings.display.jumperOnLeft ? .leading : .trailing) {
             if showsJumper, engine.settings.display.showsJumper, nodes.count > 1 {
-                jumper(nodes).transition(.move(edge: engine.settings.display.jumperOnLeft ? .leading : .trailing).combined(with: .opacity))
+                jumper(nodes, reader).transition(.move(edge: engine.settings.display.jumperOnLeft ? .leading : .trailing).combined(with: .opacity))
             }
         }
         .sensoryFeedback(trigger: session.chat.nodes.last?.message.text.count ?? 0) { old, new in
@@ -107,14 +134,15 @@ struct MessageList: View {
                 engine.setPrompt($0, in: session)
             }
         }
+        }
     }
 
-    private func jumper(_ nodes: [Node]) -> some View {
+    private func jumper(_ nodes: [Node], _ reader: ScrollViewProxy) -> some View {
         GlassEffectContainer(spacing: 6) {
             VStack(spacing: 6) {
                 jump("Scroll to top", "chevron.up.2") { position.scrollTo(edge: .top) }
-                jump("Previous message", "chevron.up") { step(-1, nodes) }
-                jump("Next message", "chevron.down") { step(1, nodes) }
+                jump("Previous message", "chevron.up") { step(-1, nodes, reader) }
+                jump("Next message", "chevron.down") { step(1, nodes, reader) }
                 jump("Scroll to bottom", "chevron.down.2") { isAtBottom = true; position.scrollTo(edge: .bottom) }
             }
         }
@@ -123,7 +151,7 @@ struct MessageList: View {
 
     private func jump(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(title, systemImage: symbol) {
-            pinned = nil
+            isPinned = false
             isAtBottom = false
             withAnimation(.smooth, action)
         }
@@ -135,9 +163,9 @@ struct MessageList: View {
         .glassEffect(theme.glass.interactive(), in: .circle)
     }
 
-    private func step(_ by: Int, _ nodes: [Node]) {
+    private func step(_ by: Int, _ nodes: [Node], _ reader: ScrollViewProxy) {
         guard let first = nodes.firstIndex(where: { visible.contains($0.id) }) else { return }
-        position.scrollTo(id: nodes[min(max(first + by, 0), nodes.count - 1)].id, anchor: .top)
+        reader.scrollTo(nodes[min(max(first + by, 0), nodes.count - 1)].id, anchor: .top)
     }
 }
 

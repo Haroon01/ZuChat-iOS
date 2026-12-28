@@ -13,7 +13,6 @@ struct AssistantPanel: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Capsule().fill(.tertiary).frame(width: 36, height: 5).padding(.top, 8).accessibilityHidden(true)
             Text("Assistants").font(.headline).accessibilityAddTraits(.isHeader)
             if !engine.settings.tags.isEmpty { TagFilter(tags: $tags).padding(.horizontal, 12) }
             ScrollView {
@@ -27,7 +26,6 @@ struct AssistantPanel: View {
             .frame(height: min(height, 380))
         }
         .frame(maxWidth: .infinity)
-        .clipShape(.rect(cornerRadius: Corner.box))
     }
 
     private func row(_ assistant: Assistant) -> some View {

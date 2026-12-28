@@ -26,6 +26,11 @@ struct Page<Content: View>: View {
     }
 }
 
+extension View {
+    /// The glass button of iOS itself, which swells and lights up under the finger
+    func glassButton(_ glass: Glass, _ shape: ButtonBorderShape = .capsule) -> some View { buttonStyle(.glass(glass)).buttonBorderShape(shape) }
+}
+
 /// For plain icons in a chat, which is no place for glass: they give way under the finger and spring back
 struct Springy: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -33,6 +38,16 @@ struct Springy: ButtonStyle {
             .background(.primary.opacity(configuration.isPressed ? 0.1 : 0), in: .circle)
             .scaleEffect(configuration.isPressed ? 0.82 : 1)
             .animation(.spring(duration: 0.28, bounce: 0.45), value: configuration.isPressed)
+    }
+}
+
+/// For tiles and rows on glass: they give way a little
+struct Sinking: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .brightness(configuration.isPressed ? 0.06 : 0)
+            .animation(.spring(duration: 0.28, bounce: 0.4), value: configuration.isPressed)
     }
 }
 

@@ -25,9 +25,6 @@ struct DrawerView: View {
     @State private var selected: Set<ID> = []
     @State private var asksDeleteSelected = false
     @FocusState private var isSearching: Bool
-    /// How far the panel with the assistants is pulled down
-    @State private var pull = 0.0
-    @Namespace private var glass
 
     var body: some View {
         VStack(spacing: 10) {
@@ -51,7 +48,6 @@ struct DrawerView: View {
             Group { if isSelecting { selection } else if query.isBlank { folders } else { scope } }.transition(.opacity)
             list
             }
-            .overlay { if picksAssistant { Color.clear.contentShape(.rect).onTapGesture { pick(false) }.accessibilityLabel("Close").accessibilityAddTraits(.isButton) } }
             bottom
         }
         .padding(.top, 8)
@@ -59,7 +55,7 @@ struct DrawerView: View {
         .onChange(of: app.isDrawerOpen) { 
             guard !app.isDrawerOpen else { return }
             if isSelecting { endSelection() }
-            if picksAssistant { pick(false) }
+            picksAssistant = false
         }
         .textPrompt("Edit Nickname", isPresented: $asksNickname, text: $text, placeholder: "Please enter nickname") { engine.settings.display.nickname = $0.trimmed }
         .textPrompt(renamed == nil ? "New Folder" : "Rename Folder", isPresented: $asksName, text: $text, placeholder: "Folder name") { name in
@@ -250,10 +246,8 @@ struct DrawerView: View {
                 }
             }
             .labelStyle(.iconOnly)
-            .foregroundStyle(.secondary)
-            .frame(width: 36, height: 36)
-            .contentShape(.circle)
-            .glassEffect(theme.glass.interactive(), in: .circle)
+            .font(.footnote.weight(.semibold))
+            .glassButton(theme.glass, .circle)
             .padding(.trailing, 12)
         }
     }
@@ -265,12 +259,10 @@ struct DrawerView: View {
                 Text(name).lineLimit(1)
             }
             .font(.footnote.weight(.medium))
-            .padding(.horizontal, 13)
-            .padding(.vertical, 8)
-            .contentShape([.interaction, .contextMenuPreview], .capsule)
-            .glassEffect(isSelected ? .regular.tint(theme.accent.opacity(0.45)).interactive() : theme.glass.interactive(), in: .capsule)
+            .foregroundStyle(isSelected ? theme.onAccent : .primary)
         }
-        .buttonStyle(.plain)
+        .glassButton(isSelected ? .regular.tint(theme.accent) : theme.glass)
+        .contentShape(.contextMenuPreview, .capsule)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -410,12 +402,7 @@ struct DrawerView: View {
                 }
                 .buttonStyle(.plain)
             }
-            // One piece of glass: the button grows into the panel and back. The panel reaches up over the list.
-            GlassEffectContainer {
-                if picksAssistant { panel(assistant) } else { assistantButton(assistant) }
-            }
-            .frame(height: 54, alignment: .bottom)
-            .zIndex(1)
+            assistantButton(assistant)
             HStack(spacing: 8) {
                 action("Assistant Settings", "person.crop.circle", .assistants)
                 action("Statistics", "chart.bar", .statistics)
@@ -426,16 +413,11 @@ struct DrawerView: View {
         .padding(.bottom, 24)
     }
 
-    private func pick(_ open: Bool) {
-        isSearching = false
-        withAnimation(.spring(duration: 0.4, bounce: open ? 0.18 : 0)) {
-            picksAssistant = open
-            pull = 0
-        }
-    }
-
     private func assistantButton(_ assistant: Assistant) -> some View {
-        Button { pick(true) } label: {
+        Button {
+            isSearching = false
+            picksAssistant = true
+        } label: {
             HStack(spacing: 12) {
                 AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
                 Text(assistant.title).font(.body.weight(.medium)).lineLimit(1)
@@ -445,35 +427,27 @@ struct DrawerView: View {
             .padding(.leading, 9)
             .padding(.trailing, 18)
             .frame(height: 54)
-            .contentShape(.rect(cornerRadius: 27))
+            .contentShape(.capsule)
+            .glassEffect(theme.glass.interactive(), in: .capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Sinking())
         .accessibilityHint("Changes the assistant")
-        .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: 27))
-        .glassEffectID("assistant", in: glass)
-    }
-
-    private func panel(_ assistant: Assistant) -> some View {
-        AssistantPanel(selected: assistant.id) { id in
-            pick(false)
-            if id != assistant.id { app.select(assistant: id) }
-        } onEdit: { id in
-            pick(false)
-            app.path.append(.assistant(id))
+        .glassPanel(isPresented: $picksAssistant, staysInPlace: true) {
+            AssistantPanel(selected: assistant.id) { id in
+                picksAssistant = false
+                if id != assistant.id { app.select(assistant: id) }
+            } onEdit: { id in
+                picksAssistant = false
+                app.path.append(.assistant(id))
+            }
         }
-        .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: Corner.box))
-        .glassEffectID("assistant", in: glass)
-        .offset(y: pull)
-        .gesture(PullDown { pull = $0 } onEnd: { way, speed in
-            if way > 90 || speed > 400 { pick(false) } else { withAnimation(.spring(duration: 0.3, bounce: 0)) { pull = 0 } }
-        })
     }
 
     private func action(_ title: String, _ symbol: String, _ route: Route) -> some View {
         Button { app.path.append(route) } label: {
-            Image(systemName: symbol).font(.body.weight(.medium)).frame(maxWidth: .infinity).frame(height: 46).contentShape(.capsule).glassEffect(theme.glass.interactive(), in: .capsule)
+            Image(systemName: symbol).font(.body.weight(.medium)).frame(maxWidth: .infinity).frame(height: 32)
         }
-        .buttonStyle(.plain)
+        .glassButton(theme.glass)
         .accessibilityLabel(title)
     }
 }

@@ -39,6 +39,7 @@ final class UseTests: Walk {
         picture("use 5 assistants")
         tap("Cook")
         Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.buttons["Statistics"].isHittable, "The list should stay open for another assistant")
         picture("use 6 new chat with the cook")
         openDrawer()
         tap("Pancakes for four")

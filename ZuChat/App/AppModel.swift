@@ -57,17 +57,17 @@ enum Route: Hashable {
         show(engine.newChat(folder: folder))
     }
 
-    func open(_ id: ID, at message: ID? = nil) async {
+    func open(_ id: ID, at message: ID? = nil, keepsDrawer: Bool = false) async {
         guard let session = await engine.open(id) else { return }
         target = message
-        show(session)
+        show(session, keepsDrawer: keepsDrawer)
         if session.chat.assistantID != engine.settings.assistantID { engine.settings.assistantID = session.chat.assistantID }
     }
 
-    func show(_ session: Session) {
+    func show(_ session: Session, keepsDrawer: Bool = false) {
         if editing != nil { endEditing() }
         path = []
-        withAnimation(.smooth(duration: 0.3)) { isDrawerOpen = false }
+        if !keepsDrawer { isDrawerOpen = false }
         if session.draft.isEmpty, let text = drafts.texts[session.id] { session.draft = text }
         self.session = session
         engine.close(except: session.id)
@@ -116,9 +116,10 @@ enum Route: Hashable {
     func select(assistant id: ID) {
         engine.settings.assistantID = id
         folder = nil
-        if newChatOnLaunch { newChat() } else if let last = engine.chats.max(by: { $0.updatedAt < $1.updatedAt }) {
-            Task { await open(last.id) }
-        } else { newChat() }
+        // The list stays open, as the next step is to choose one of its chats
+        if newChatOnLaunch { show(engine.newChat(), keepsDrawer: true) } else if let last = engine.chats.max(by: { $0.updatedAt < $1.updatedAt }) {
+            Task { await open(last.id, keepsDrawer: true) }
+        } else { show(engine.newChat(), keepsDrawer: true) }
     }
 
     func deleteChat(_ id: ID) {

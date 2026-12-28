@@ -61,11 +61,8 @@ struct ModelPicker: View {
                                     Button { withAnimation { reader.scrollTo(provider.id, anchor: .top) } } label: {
                                         HStack(spacing: 6) { ModelIcon(name: provider.name, size: 16); Text(provider.name) }
                                             .font(.subheadline.weight(.medium))
-                                            .padding(.horizontal, 14)
-                                            .padding(.vertical, 9)
-                                            .glassEffect(theme.glass.interactive(), in: .capsule)
                                     }
-                                    .buttonStyle(.plain)
+                                    .glassButton(theme.glass)
                                 }
                             }
                             .padding(.horizontal, 16)

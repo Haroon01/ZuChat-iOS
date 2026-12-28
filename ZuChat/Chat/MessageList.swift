@@ -174,10 +174,8 @@ struct MessageList: View {
                 }
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.semibold))
-                .frame(width: 42, height: 42)
-                .contentShape(.circle)
-                .buttonStyle(.plain)
-                .glassEffect(theme.glass.interactive(), in: .circle)
+                .glassButton(theme.glass, .circle)
+                .controlSize(.large)
                 .padding(.bottom, 10)
                 .transition(.scale(scale: 0.5).combined(with: .opacity))
             }

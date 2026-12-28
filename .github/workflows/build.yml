@@ -61,6 +61,7 @@ jobs:
           (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
           xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -parallel-testing-enabled NO \
+            -skip-testing:ZuChatUITests/MotionTests \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
             -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
           grep -E 'error:|TEST|Test Case|Executed' out/build.log || true
@@ -73,3 +74,28 @@ jobs:
       - name: Publish the results
         if: always()
         run: .github/publish.sh "${TAG//\//-}-pages"
+
+  # Records the screen while the app is used, to judge its movements
+  motion:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record the app in the simulator
+        run: |
+          mkdir -p out
+          (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
+          run() { xcodebuild "$1" -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+            -parallel-testing-enabled NO -only-testing:ZuChatUITests/MotionTests -derivedDataPath build CODE_SIGNING_ALLOWED=NO; }
+          run build-for-testing > out/build.log 2>&1
+          xcrun simctl io 'iPhone 18 Pro' recordVideo --codec h264 --force out/motion.mp4 > out/video.log 2>&1 &
+          video=$!
+          for i in $(seq 1 30); do grep -q 'Recording started' out/video.log && break; sleep 1; done
+          echo "START $(python3 -c 'import time; print(time.time())')" > out/parts.log
+          run test-without-building > out/test.log 2>&1 || true
+          kill -INT $video; wait $video || true
+          grep -E 'PART |error:|TEST ' out/test.log >> out/parts.log || true
+          cat out/parts.log
+      - name: Publish the results
+        if: always()
+        run: .github/publish.sh "${TAG//\//-}-motion"

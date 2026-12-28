@@ -58,10 +58,11 @@ struct MoreSheet: View {
                 Text(title).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(width: 104, height: 96)
+            // Glass on the glass of the panel would show nothing
+            .background(theme.bubble.opacity(0.45), in: .rect(cornerRadius: 24))
             .contentShape(.rect(cornerRadius: 24))
-            .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: 24))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Sinking())
     }
 
     private func compressRow(_ model: Model?) -> some View {

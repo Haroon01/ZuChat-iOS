@@ -10,41 +10,72 @@ import SwiftUI
     var room = 0.0
     private(set) var isExpanded = false
 
+    /// How far the keyboard reaches over the bottom of the page
+    private(set) var keyboard = 0.0
+
     @ObservationIgnored private var isOpening = false
-    /// With this much room under the box the keyboard comes up
-    private static let enough = 72.0
+    @ObservationIgnored private var turn = 0
+    /// How high the keyboard was the last time, which is where a lifted box ends
+    @ObservationIgnored private var full = UserDefaults.standard.object(forKey: "keyboardHeight") as? Double ?? 302
+    /// How iOS moves the keyboard
+    private static let likeKeyboard = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
 
-    // MARK: Opening the keyboard
+    // MARK: The keyboard
 
-    /// True when the keyboard should open now
+    /// The box follows the finger until there is room for the whole keyboard, which then fills that room.
+    /// True when it should open now.
     func lift(by distance: Double) -> Bool {
         guard !isOpening else { return false }
-        still { lift = min(max(0, distance), 260) }
-        if lift >= Self.enough { isOpening = true }
-        return isOpening
+        let way = max(0, distance)
+        still { lift = way <= full ? way : full + (1 - 1 / ((way - full) / 90 + 1)) * 40 }
+        if lift >= full - 1 { return open() }
+        return false
     }
 
-    /// True when a flick should open the keyboard after all
+    /// True when the keyboard should open: the box goes the rest of the way ahead of it
     func endLift(speed: Double) -> Bool {
-        if !isOpening, speed > 450 { isOpening = true } else if !isOpening { return drop() }
-        Task {
-            // With another keyboard connected none comes up here
-            try? await Task.sleep(for: .milliseconds(500))
-            _ = drop()
+        guard !isOpening else { return false }
+        guard speed > 350 || (lift > 60 && speed > -100) else {
+            drop()
+            return false
         }
-        return isOpening
+        let left = max(full - lift, 1)
+        withAnimation(.interpolatingSpring(duration: 0.36, bounce: 0, initialVelocity: min(max(speed / left, 0), 20))) { lift = full }
+        return open()
     }
 
-    /// The box gives up its lift as the keyboard fills the space, so that both arrive together
-    func keyboardOpens(in seconds: Double) {
-        isOpening = false
-        withAnimation(.spring(duration: max(seconds, 0.25), bounce: 0)) { lift = 0 }
+    private func open() -> Bool {
+        isOpening = true
+        after(0.9) { self.drop() }
+        return true
     }
 
-    private func drop() -> Bool {
+    /// The keyboard goes to a new height, 0 when it closes
+    func keyboardMoves(to height: Double) {
+        if height > 100, height != full {
+            full = height
+            UserDefaults.standard.set(height, forKey: "keyboardHeight")
+        }
+        withAnimation(Self.likeKeyboard) { keyboard = height }
+        if height == 0 { if !isOpening { drop() } } else { after(0.6) { self.drop() } }
+    }
+
+    /// The keyboard is under a finger
+    func keyboardFollows(_ height: Double) { if height != keyboard { still { keyboard = height } } }
+
+    /// With the keyboard open nothing moves here, as the box lies on the higher of the two
+    private func drop() {
         isOpening = false
         if lift > 0 { withAnimation(.spring(duration: 0.35, bounce: 0)) { lift = 0 } }
-        return false
+    }
+
+    private func after(_ seconds: Double, _ action: @escaping @MainActor () -> Void) {
+        turn += 1
+        let own = turn
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            if own == turn { action() }
+        }
     }
 
     // MARK: Growing
@@ -72,10 +103,22 @@ import SwiftUI
     }
 }
 
-/// Lifts the message box and everything above it
+/// Puts the message box on the keyboard, or as high as a finger lifts it
 struct Lifted: ViewModifier {
     let motion: BoxMotion
-    func body(content: Content) -> some View { content.padding(.bottom, motion.lift) }
+    func body(content: Content) -> some View { content.modifier(Raised(lift: motion.lift, keyboard: motion.keyboard)) }
+
+    private struct Raised: ViewModifier, Animatable {
+        var lift: Double
+        var keyboard: Double
+        var animatableData: AnimatablePair<Double, Double> {
+            get { AnimatablePair(lift, keyboard) }
+            set { (lift, keyboard) = (newValue.first, newValue.second) }
+        }
+
+        /// Lies on the keyboard, or as high as it was lifted: a keyboard that comes up under a lifted box does not move it
+        func body(content: Content) -> some View { content.padding(.bottom, 2 + max(0, lift, keyboard) + min(6, max(0, lift, keyboard) / 10)) }
+    }
 }
 
 /// Makes the text taller by what the box has grown

@@ -28,7 +28,8 @@ struct Composer: View {
                     Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(.tertiary).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
                 }
                 InputBox(text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.usesPrivateKeyboard(for: engine.settings.assistant(session.chat.assistantID).id), onPaste: paste) { send(reply: true) }
-                    .padding(.trailing, isFocused || motion.isExpanded ? 34 : 0)
+                    // Always, so that the text does not wrap anew when the keyboard opens
+                    .padding(.trailing, 34)
                     .modifier(Stretched(motion: motion))
             }
             .overlay(alignment: .topTrailing) {
@@ -41,6 +42,7 @@ struct Composer: View {
                     .transition(.opacity)
                 }
             }
+            .animation(.smooth(duration: 0.3), value: isFocused)
             HStack(alignment: .bottom, spacing: 0) {
                 Button { picksModel = true } label: {
                     Group {
@@ -50,6 +52,7 @@ struct Composer: View {
                     .contentShape(.circle)
                 }
                 .accessibilityLabel(model.map { "Chat Model: \($0.title)" } ?? "Select Model")
+                .glassPanel(isPresented: $picksModel) { ModelPicker(selected: model?.id) { engine.setModel($0.id, in: session) } }
                 if model?.can(.reasoning) == true {
                     let level = engine.settings.assistant(of: session.chat).reasoning
                     Button { picksReasoning = true } label: {
@@ -61,6 +64,7 @@ struct Composer: View {
                             .contentShape(.circle)
                     }
                     .accessibilityLabel("Reasoning: \(level.title)")
+                    .glassPanel(isPresented: $picksReasoning) { ReasoningPicker(level: level) { engine.setReasoning($0, in: session) } }
                 }
                 Spacer(minLength: 4)
                 if engine.settings.display.showsTokens {
@@ -68,12 +72,18 @@ struct Composer: View {
                 }
                 Spacer(minLength: 4)
                 icon("More options", "plus") { showsMore = true }.font(.title3)
+                    .glassPanel(isPresented: $showsMore) {
+                        MoreSheet(session: session) { source in
+                            showsMore = false
+                            attaching = source
+                        }
+                    }
                 sendButton
             }
-            .buttonStyle(.plain)
+            .buttonStyle(Springy())
             .padding([.horizontal, .bottom], Corner.boxGap)
         }
-        .background { BoxGestures(motion: motion, isActive: !app.isDrawerOpen && app.path.isEmpty && !panels.isOpen) { isFocused = true } }
+        .background { BoxGestures(motion: motion, isActive: { [app, panels] in !app.isDrawerOpen && app.path.isEmpty && !panels.isOpen }) { isFocused = true } }
         // The gaps between the buttons belong to the box, not to the chat behind it
         .contentShape(.rect(cornerRadius: Corner.box))
         .onTapGesture { isFocused = true }
@@ -83,21 +93,7 @@ struct Composer: View {
             if motion.room != room { motion.room = room }
         }
         .padding(.horizontal, 10)
-        .padding(.bottom, isFocused ? 8 : 2)
-        .animation(.smooth(duration: 0.3), value: isFocused)
         .modifier(Lifted(motion: motion))
-        .glassPanel(isPresented: $picksModel, from: .bottomLeading) {
-            ModelPicker(selected: model?.id) { engine.setModel($0.id, in: session) }
-        }
-        .glassPanel(isPresented: $picksReasoning, from: .bottomLeading) {
-            ReasoningPicker(level: engine.settings.assistant(of: session.chat).reasoning) { engine.setReasoning($0, in: session) }
-        }
-        .glassPanel(isPresented: $showsMore, from: .bottomTrailing) {
-            MoreSheet(session: session) { source in
-                showsMore = false
-                attaching = source
-            }
-        }
         .fullScreenCover(isPresented: $editsReasoning) {
             FullScreenEditor(text: Binding { app.editedReasoning ?? "" } set: { app.editedReasoning = $0 }, prompt: "Reasoning content")
         }
@@ -112,7 +108,7 @@ struct Composer: View {
     }
 
     private func icon(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol, action: action).labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(.rect).buttonStyle(.plain)
+        Button(title, systemImage: symbol, action: action).labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(.rect).buttonStyle(Springy())
     }
 
     private var isEmpty: Bool { session.draft.isBlank && session.attachments.isEmpty }

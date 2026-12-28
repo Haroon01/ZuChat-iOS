@@ -22,26 +22,33 @@ struct ChatPage: View {
                     Composer(session: session, top: top)
                 }
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Conversation list", systemImage: "line.3.horizontal") { app.isDrawerOpen = true }
-                }
-                ToolbarItem(placement: .principal) { titleButton(assistant) }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button("New conversation", systemImage: "plus.bubble") { app.newChat() }
-                    Menu("More options", systemImage: "ellipsis") {
-                        Button("Rename", systemImage: "pencil", action: rename)
-                        Button("Delete", systemImage: "trash", role: .destructive) { asksDelete = true }
-                    }
-                    .disabled(session.chat.nodes.isEmpty)
-                }
-            }
+            .safeAreaBar(edge: .top, spacing: 0) { bar(assistant) }
             .textPrompt("Edit title", isPresented: $asksTitle, text: $title) { engine.rename(session.id, $0.trimmed) }
             .confirmation("Confirm Delete", isPresented: $asksDelete, message: "Delete this conversation? This cannot be undone.") {
                 app.deleteChat(session.id)
             }
             .autocorrectionDisabled(engine.settings.usesPrivateKeyboard(for: assistant.id))
+    }
+
+    /// Not the bar of iOS: that one needs a navigation stack of its own, and those cannot lie in each other
+    private func bar(_ assistant: Assistant) -> some View {
+        HStack(spacing: 12) {
+            Button("Conversation list", systemImage: "line.3.horizontal") { app.isDrawerOpen = true }.glassButton(theme.glass, .circle)
+            titleButton(assistant)
+            HStack(spacing: 8) {
+                Button("New conversation", systemImage: "plus.bubble") { app.newChat() }
+                Menu("More options", systemImage: "ellipsis") {
+                    Button("Rename", systemImage: "pencil", action: rename)
+                    Button("Delete", systemImage: "trash", role: .destructive) { asksDelete = true }
+                }
+                .disabled(session.chat.nodes.isEmpty)
+            }
+            .glassButton(theme.glass, .circle)
+        }
+        .labelStyle(BarIcon())
+        .controlSize(.large)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
     }
 
     private func titleButton(_ assistant: Assistant) -> some View {
@@ -65,6 +72,11 @@ struct ChatPage: View {
         title = session.chat.title
         asksTitle = true
     }
+}
+
+/// All icons of the bar are the same size, whatever their symbol
+private struct BarIcon: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.icon.font(.body.weight(.medium)).frame(width: 20, height: 24) }
 }
 
 struct ChatBackground: View {

@@ -17,8 +17,8 @@ struct RootView: View {
                 // Pages lie above both the chat and the list, which stay as they are until the page is gone
                 NavigationStack(path: $app.path) {
                     SideBySide(width: width, corner: screenCorner) {
-                        // For the bar at the top of the chat, which moves with it
-                        NavigationStack { ChatPage(session: app.session).id(app.session.id) }
+                        // No navigation stack of its own: with one in another, iOS cannot find the pages
+                        ChatPage(session: app.session).id(app.session.id)
                     }
                     .toolbarVisibility(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { Destination(route: $0) }
@@ -87,51 +87,31 @@ private struct SideBySide<Main: View>: View {
     @State private var slide = Slide()
 
     var body: some View {
-        let isShown = app.isDrawerOpen
-        // Nothing here may read the progress: it changes with every frame, and only the modifiers below should be done again
+        // Nothing here may read the progress, which changes with every frame, or whether the list is open: doing the chat again
+        // at the start of a movement would hold it up
         ZStack(alignment: .leading) {
             theme.drawer.ignoresSafeArea()
             DrawerView()
                 .frame(width: width)
                 .ignoresSafeArea(edges: .bottom)
-                .accessibilityHidden(!isShown)
+                .modifier(Speaks(whenOpen: true))
                 .accessibilityAction(.escape) { settle(false) }
             ZStack {
-                // The keyboard of the search field is not for the chat
-                main.ignoresSafeArea(isShown ? .keyboard : [], edges: .bottom).accessibilityHidden(isShown)
-                Color.black
-                    .opacity(theme.isDark ? 0.18 : 0.04)
-                    .modifier(Shows(slide: slide))
-                    .ignoresSafeArea()
-                    .onTapGesture { settle(false) }
-                    .allowsHitTesting(isShown)
-                    .accessibilityHidden(true)
-                edge
+                // The message box follows the keyboard by itself
+                main.ignoresSafeArea(.keyboard, edges: .bottom).modifier(Speaks(whenOpen: false))
+                Shade { settle(false) }.modifier(Shows(slide: slide))
+                SheetEdge(corner: corner, slide: slide)
             }
             .modifier(Shift(slide: slide, width: width))
         }
-        .background { SwipeReader(isActive: app.path.isEmpty && !panels.isOpen, isOpen: isShown, onStart: started, onChange: { slide.move($0 / width) }, onEnd: ended, onPeek: { app.peek.pull(-$0) }, onPeekEnd: { app.peek.end() }) }
-        .onChange(of: isShown, initial: true) {
-            closeKeyboard()
-            slide.settle(isShown)
+        .background {
+            SwipeReader(
+                isActive: { [app, panels] in app.path.isEmpty && !panels.isOpen }, isOpen: { [app] in app.isDrawerOpen },
+                onStart: started, onChange: { slide.move($0 / width) }, onEnd: ended, onPeek: { app.peek.pull(-$0) }, onPeekEnd: { app.peek.end() }
+            )
         }
+        .background { Watcher { slide.settle($0) } }
     }
-
-    /// Paints over what is outside the rounded corners. Clipping the screen would also cut the glass off from what is behind it.
-    /// It is always there: at rest it lies outside the iPhone's own corners.
-    private var edge: some View {
-        ZStack {
-            OutsideCorners(radius: corner).fill(theme.drawer, style: FillStyle(eoFill: true))
-            RoundedRectangle(cornerRadius: corner)
-                .strokeBorder(.primary.opacity(theme.isDark ? 0.14 : 0.08), lineWidth: 0.5)
-                .modifier(Shows(slide: slide))
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func closeKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 
     private func settle(_ open: Bool, speed: Double = 0) {
         slide.settle(open, speed: speed)
@@ -140,7 +120,7 @@ private struct SideBySide<Main: View>: View {
     }
 
     private func started() {
-        closeKeyboard()
+        UIApplication.shared.closeKeyboard()
         slide.start()
     }
 
@@ -148,6 +128,82 @@ private struct SideBySide<Main: View>: View {
         let open = slide.progress + speed * 0.18 / width > 0.5, isNew = open != app.isDrawerOpen
         settle(open, speed: speed / width)
         if isNew { Task { slide.tap() } }
+    }
+}
+
+private extension UIApplication {
+    func closeKeyboard() { sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+}
+
+/// Follows the buttons that open and close the list
+private struct Watcher: View {
+    @Environment(AppModel.self) private var app
+    let onChange: (Bool) -> Void
+
+    var body: some View {
+        Color.clear.onChange(of: app.isDrawerOpen, initial: true) {
+            UIApplication.shared.closeKeyboard()
+            onChange(app.isDrawerOpen)
+        }
+    }
+}
+
+/// VoiceOver reads only the part that can be used
+private struct Speaks: ViewModifier {
+    @Environment(AppModel.self) private var app
+    let whenOpen: Bool
+    func body(content: Content) -> some View { content.accessibilityHidden(app.isDrawerOpen != whenOpen) }
+}
+
+/// Lies on the main screen while the list is open; a tap brings the screen back
+private struct Shade: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+    let onTap: () -> Void
+
+    var body: some View {
+        Color.black
+            .opacity(theme.isDark ? 0.18 : 0.04)
+            .ignoresSafeArea()
+            .onTapGesture(perform: onTap)
+            .allowsHitTesting(app.isDrawerOpen)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Makes the main screen a sheet that lies on the list: round corners, a shadow on the list and light along the edge.
+/// It paints over what is outside the corners, as clipping the screen would also cut the glass off from what is behind it.
+/// The corners are always there: at rest they lie outside the iPhone's own.
+private struct SheetEdge: View {
+    @Environment(\.theme) private var theme
+    let corner: Double
+    let slide: Slide
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: corner)
+        ZStack {
+            OutsideCorners(radius: corner).fill(theme.drawer, style: FillStyle(eoFill: true))
+            ZStack {
+                // Only what falls outside the sheet is wanted
+                shape
+                    .fill(.black.shadow(.drop(color: .black.opacity(theme.isDark ? 0.7 : 0.22), radius: 26, x: -6)))
+                    .mask { OutsideCorners(radius: corner, reach: 90).fill(style: FillStyle(eoFill: true)) }
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: theme.isDark ? [.white.opacity(0.42), .white.opacity(0.14), .white.opacity(0.26)] : [.black.opacity(0.16), .black.opacity(0.08), .black.opacity(0.14)],
+                        startPoint: .top, endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
+                // The edge of a thick sheet catches the light
+                shape.inset(by: 1).strokeBorder(.white.opacity(theme.isDark ? 0.08 : 0.9), lineWidth: 1)
+            }
+            .compositingGroup()
+            .modifier(Shows(slide: slide))
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -226,9 +282,11 @@ private struct Shows: ViewModifier {
 /// A rectangle without the rounded rectangle of the same size inside it
 private nonisolated struct OutsideCorners: Shape {
     let radius: Double
+    /// How far it goes on beyond the screen
+    var reach = 0.0
 
     func path(in rect: CGRect) -> Path {
-        var path = Path(rect)
+        var path = Path(rect.insetBy(dx: -reach, dy: -reach))
         path.addPath(RoundedRectangle(cornerRadius: radius).path(in: rect))
         return path
     }
@@ -236,8 +294,8 @@ private nonisolated struct OutsideCorners: Shape {
 
 /// A sideways swipe over the whole window, which leaves scrolling, text and code blocks alone
 private struct SwipeReader: UIViewRepresentable {
-    let isActive: Bool
-    let isOpen: Bool
+    let isActive: () -> Bool
+    let isOpen: () -> Bool
     let onStart: () -> Void
     let onChange: (Double) -> Void
     let onEnd: (Double) -> Void
@@ -271,7 +329,7 @@ private struct SwipeReader: UIViewRepresentable {
     }
 
     final class Swipe: NSObject, UIGestureRecognizerDelegate {
-        var isActive = true, isOpen = false
+        var isActive: () -> Bool = { false }, isOpen: () -> Bool = { false }
         var onChange: (Double) -> Void = { _ in }
         var onStart: () -> Void = {}
         var onPeek: (Double) -> Void = { _ in }
@@ -309,8 +367,8 @@ private struct SwipeReader: UIViewRepresentable {
         }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard isActive, let window = pan.view as? UIWindow, window.rootViewController?.presentedViewController == nil else { return false }
-            let speed = pan.velocity(in: window)
+            guard isActive(), let window = pan.view as? UIWindow, window.rootViewController?.presentedViewController == nil else { return false }
+            let speed = pan.velocity(in: window), isOpen = isOpen()
             guard abs(speed.x) > abs(speed.y) * 1.3, !isOpen || speed.x < 0 else { return false }
             peeks = !isOpen && speed.x < 0
             // Wide code, tables and rows of chips scroll sideways themselves

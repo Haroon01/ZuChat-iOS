@@ -244,7 +244,7 @@ struct InterfacePage: View {
             .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(isSelected ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.quaternary), lineWidth: isSelected ? 2 : 1) }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Sinking())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

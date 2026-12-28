@@ -56,11 +56,18 @@ import ZuChatCore
         isHeld = true
     }
 
-    /// The box follows the finger, past the place it has on the keyboard too, but heavier the further it goes.
+    /// Where the box lies on the keyboard, also before that is there
+    private var top: Double { keyboard > 0 ? keyboard : full }
+
+    /// The box follows the finger up to its place on the keyboard, and gets taller from there on, all in one go.
     /// True when the keyboard should open now.
     func lift(by distance: Double) -> Bool {
-        let way = max(least, origin + distance), pull = 240.0
-        stage?.place(way <= full ? way : full + pull * (1 - exp(-(way - full) / pull)))
+        let way = max(least, origin + distance)
+        stage?.place(min(way, top))
+        if way > top || stretch > 0 {
+            measure(above: top)
+            if room > 0 { still { stretch = min(max(0, (way - top) / room), 1) } }
+        }
         if way >= full - 1, !isOpening, keyboard == 0 { return open() }
         return false
     }
@@ -69,11 +76,14 @@ import ZuChatCore
     func endLift(speed: Double) -> Bool? {
         isHeld = false
         let lift = stage?.lift ?? 0
-        let opens = least > 0 || speed > 350 || (lift > 60 && speed > (isOpening || keyboard > 0 ? -350 : -100))
+        // From the open keyboard a flick is enough. After the whole way from the bottom only a finger that went well past the keyboard means it.
+        let grows = least > 0 ? speed > 100 || (stretch > 0.2 && speed > -300) : stretch > 0.15 && speed > -300
+        let opens = least > 0 || stretch > 0 || speed > 350 || (lift > 60 && speed > (isOpening || keyboard > 0 ? -350 : -100))
         let end = opens ? (keyboard > 0 ? keyboard : full) : 0, way = end - lift
         stage?.glide(to: end, UISpringTimingParameters.arriving(speed: abs(way) > 1 ? speed / way : 0))
         // Starts before the keyboard does, which keeps the app busy for a moment
         CATransaction.flush()
+        if grows || stretch > 0 { expand(grows) }
         if opens { return isOpening || keyboard > 0 ? nil : open() }
         let wasOpen = isOpening || keyboard > 0
         isOpening = false
@@ -91,7 +101,9 @@ import ZuChatCore
     /// The keyboard did not come
     private func drop() {
         isOpening = false
-        if keyboard == 0, !isHeld { stage?.glide(to: 0, UISpringTimingParameters.arriving(speed: 0)) }
+        guard keyboard == 0, !isHeld else { return }
+        stage?.glide(to: 0, UISpringTimingParameters.arriving(speed: 0))
+        if isExpanded { expand(true) }
     }
 
     /// The keyboard goes to a new height, 0 when it closes
@@ -168,7 +180,8 @@ import ZuChatCore
         if isExpanded { measure() }
     }
 
-    private func measure() { room = max(0, space() - height - Self.gap(max(0, keyboard))) }
+    private func measure() { measure(above: isOpening ? top : keyboard) }
+    private func measure(above keyboard: Double) { room = max(0, space() - height - Self.gap(max(0, keyboard))) }
 
     func expand(_ open: Bool) {
         if open { measure() }

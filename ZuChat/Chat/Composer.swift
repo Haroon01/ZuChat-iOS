@@ -27,21 +27,8 @@ struct Composer: View {
                     Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(Color(uiColor: .placeholderText)).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
                 }
                 InputBox(motion: motion, text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.usesPrivateKeyboard(for: engine.settings.assistant(session.chat.assistantID).id), onPaste: paste) { send(reply: true) }
-                    // Always, so that the text does not wrap anew when the keyboard opens
-                    .padding(.trailing, 34)
                     .modifier(Stretched(motion: motion))
             }
-            .overlay(alignment: .topTrailing) {
-                if isFocused || motion.isExpanded {
-                    icon(motion.isExpanded ? "Shrink the message box" : "Expand the message box", motion.isExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
-                        motion.expand(!motion.isExpanded)
-                    }
-                    .contentTransition(.symbolEffect(.replace))
-                    .font(.footnote).padding(.top, 7).padding(.trailing, 2)
-                    .transition(.opacity)
-                }
-            }
-            .animation(.smooth(duration: 0.3), value: isFocused)
             HStack(alignment: .bottom, spacing: 0) {
                 Button { picksModel = true } label: {
                     Group {

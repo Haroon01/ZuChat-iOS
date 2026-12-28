@@ -161,7 +161,7 @@ struct BoxGestures: UIViewRepresentable {
         }
     }
 
-    /// Lifts and shrinks the box
+    /// Lifts the box onto the keyboard, and from there makes it taller and small again
     final class Mover: NSObject, UIGestureRecognizerDelegate {
         weak var box: UIView?
         var motion: BoxMotion?
@@ -200,8 +200,10 @@ struct BoxGestures: UIViewRepresentable {
             shrinks = false
             // A box on its way up can be caught and brought back
             guard let text = window.firstText else { return speed.y < 0 || motion.isLifted }
-            // On the keyboard it can be pulled further up, unless there is text to scroll. Downwards is up to the puller.
-            return speed.y < 0 && motion.keyboard > 0 && text.contentSize.height <= text.bounds.height + 1
+            // On the keyboard it gets taller. Downwards is up to the puller.
+            guard speed.y < 0, motion.keyboard > 0 else { return false }
+            // Long text scrolls to its end first, where it is anyway while typing. Beside the text there is nothing to scroll.
+            return !text.convert(text.bounds, to: window).contains(pan.location(in: window)) || text.contentOffset.y + text.bounds.height >= text.contentSize.height - 2
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {

@@ -149,7 +149,10 @@ final class StageController: UIViewController {
             if animator != nil { stop() } else { scroll.leaves(for: BoxMotion.gap(max(new, motion.full))) }
             set(now)
         }
-        guard abs(new - now) > 0.1 else { return set(new) }
+        guard abs(new - now) > 0.1 else {
+            set(new)
+            return scroll.arrived()
+        }
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: timing)
         animator.isInterruptible = true
         animator.addAnimations { self.set(new) }

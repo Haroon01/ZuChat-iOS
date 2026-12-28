@@ -270,16 +270,6 @@ final class UseTests: Walk {
         picture("use 55 assistant from the header")
         back()
         Thread.sleep(forTimeInterval: 1)
-        // Pulled far up, the box follows and comes back onto the keyboard
-        let box = app.textViews["message"], low = box.frame.minY
-        forget("box.txt")
-        let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -560)), withVelocity: 700, thenHoldForDuration: 0.3)
-        print("BOX far: \(boxRows("lift").suffix(6))")
-        Thread.sleep(forTimeInterval: 2)
-        let top = app.keyboards.firstMatch.frame.minY
-        XCTAssertTrue(box.frame.minY < top - 60 && box.frame.minY > top - 220, "The box is at \(box.frame) for a keyboard at \(top), was \(low)")
-        picture("use 56 after a long pull")
     }
 
     @MainActor func testSearchFiltersTheDrawer() {
@@ -356,6 +346,28 @@ final class UseTests: Walk {
             XCTAssertEqual(app.keyboards.firstMatch.exists, !short, "\(name): the keyboard")
             picture("use 18 \(name) swipe up")
         }
+    }
+
+    /// One long sweep from the bottom opens the keyboard and the tall box, under the finger all the way
+    @MainActor func testOneSweepOpensTheTallBox() {
+        start("--light")
+        let box = app.textViews["message"], normal = box.frame.height
+        forget("box.txt")
+        let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -540)), withVelocity: 500, thenHoldForDuration: 0.2)
+        let rows = boxRows("lift")
+        guard let first = rows.first, rows.count > 5 else { return XCTFail("The swipe did not start") }
+        // The room between the box and the keyboard is 6 points of the way
+        let gaps = rows.map { abs(($0[1] - first[1]) - ($0[0] - first[0])) }
+        print("SWEEP away from the finger: \(gaps)")
+        Thread.sleep(forTimeInterval: 2)
+        picture("use 18b one long sweep")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard did not open")
+        XCTAssertGreaterThan(box.frame.height, normal + 150, "The box is not tall")
+        XCTAssertGreaterThan(box.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertLessThan(box.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        box.typeText("Typed after one sweep")
+        XCTAssertEqual(box.value as? String, "Typed after one sweep")
     }
 
     /// The bar stays as it is in the middle of a swipe back, with a large title and a small one
@@ -547,7 +559,12 @@ final class UseTests: Walk {
         box.tap()
         box.typeText("A longer message")
         let normal = box.frame.height
-        tap("Expand the message box")
+        stretch(box, by: 150)
+        let grown = boxRows("lift")
+        if let first = grown.first, grown.count > 5 {
+            let gaps = grown.map { abs(($0[1] - first[1]) - ($0[0] - first[0])) }
+            XCTAssertLessThan(gaps.max() ?? 999, 16, "The box is not under the finger")
+        } else { XCTFail("The swipe up did not start") }
         picture("use 19 stretched box")
         XCTAssertGreaterThan(box.frame.height, normal + 150)
         print("PLACE of the stretched box: \(box.frame), bar \(app.navigationBars.firstMatch.frame)")
@@ -561,6 +578,24 @@ final class UseTests: Walk {
         XCTAssertEqual(box.frame.height, normal, accuracy: 3)
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay")
         picture("use 20 small box again")
+        // A little way up and back leaves it small
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -30)), withVelocity: 100, thenHoldForDuration: 0.5)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(box.frame.height, normal, accuracy: 3)
+        // More text than fits, which is scrolled to its end while typing
+        box.typeText(String(repeating: " and quite a few more words", count: 12))
+        let full = box.frame.height
+        stretch(box, by: 150)
+        XCTAssertGreaterThan(box.frame.height, full + 80, "Long text did not let the box grow")
+        picture("use 20b stretched with long text")
+    }
+
+    /// Pulls the open message box up
+    @MainActor private func stretch(_ box: XCUIElement, by distance: Double) {
+        forget("box.txt")
+        let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: 300, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// Swiping the list open, from the edge too, must never lock the app

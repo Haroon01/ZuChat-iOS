@@ -262,7 +262,7 @@ public struct Display: JSONBacked {
     public var sendsOnReturn: Bool {
         get { raw["sendOnEnter", default: false] } set { raw["sendOnEnter", default: false] = newValue }
     }
-    /// Only this app has it: the keyboard neither corrects nor learns
+    /// Only this app has it: no autocorrect or suggestions. iOS has no documented way to stop only the learning.
     public var privateKeyboard: Bool {
         get { raw["iosPrivateKeyboard", default: false] } set { raw["iosPrivateKeyboard", default: false] = newValue }
     }

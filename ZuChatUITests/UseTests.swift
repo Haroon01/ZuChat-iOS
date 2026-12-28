@@ -76,6 +76,24 @@ final class UseTests: Walk {
         XCTAssertGreaterThan(radii.first ?? 0, 30)
     }
 
+    /// Flicks the list closed and looks at every place the main screen was drawn at
+    @MainActor func testFlickingTheDrawer() {
+        start("--dark")
+        openDrawer()
+        Thread.sleep(forTimeInterval: 1.5)
+        forget("slide.txt")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+            .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)), withVelocity: 1500, thenHoldForDuration: 0)
+        let rows = (written("slide.txt") ?? "").split(separator: " ").map { $0.split(separator: ":").compactMap { Int($0) } }.filter { $0.count == 2 }
+        print("SLIDE " + rows.map { "\($0[0] - rows[0][0]):\($0[1])" }.joined(separator: " "))
+        guard rows.count > 10 else { return XCTFail("The flick was not drawn") }
+        let steps = zip(rows, rows.dropFirst()).map { (time: $1[0] - $0[0], way: $1[1] - $0[1]) }
+        print("SLIDE longest wait \(steps.map(\.time).max() ?? 0) ms, largest step \(steps.map { abs($0.way) }.max() ?? 0) pt")
+        XCTAssertLessThanOrEqual(steps.map(\.way).max() ?? 0, 1, "The screen moved back during the flick")
+        XCTAssertEqual(rows.last?[1] ?? -1, 0, accuracy: 1)
+        XCTAssertTrue(app.buttons["Conversation list"].isHittable)
+    }
+
     @MainActor func testBackupsRestore() {
         forget("backup.txt")
         start("--light", "--backup")

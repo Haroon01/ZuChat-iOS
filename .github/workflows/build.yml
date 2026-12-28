@@ -52,29 +52,15 @@ jobs:
 
   # Walks through every page with made-up chats and keeps a picture of each
   walk:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Both kinds of Mac are asked for, as either can be busy for a long time
-        os: [xcode-27, macos-26]
-        include:
-          - os: xcode-27
-            phone: iPhone 18 Pro
-            target: '27.0'
-          - os: macos-26
-            phone: iPhone 17 Pro
-            target: '26.0'
-    runs-on: ${{ matrix.os }}
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Test the app in the simulator
         run: |
           mkdir -p out
-          # Simulators are only offered when the project itself allows their version
-          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = .*;/IPHONEOS_DEPLOYMENT_TARGET = ${{ matrix.target }};/' ZuChat.xcodeproj/project.pbxproj
-          (xcrun simctl boot '${{ matrix.phone }}' && xcrun simctl bootstatus '${{ matrix.phone }}') > /dev/null 2>&1 &
-          xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=${{ matrix.phone }}' \
+          (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
+          xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -parallel-testing-enabled NO \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
             -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
@@ -87,4 +73,4 @@ jobs:
           grep -q 'TEST SUCCEEDED' out/build.log
       - name: Publish the results
         if: always()
-        run: .github/publish.sh "${TAG//\//-}-pages-${{ matrix.os }}"
+        run: .github/publish.sh "${TAG//\//-}-pages"

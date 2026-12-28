@@ -60,7 +60,7 @@ final class UseTests: Walk {
     }
 
     /// The drawer uses the radius that iOS gives, which must be that of the screen
-    @MainActor func testScreenCorners() throws {
+    @MainActor func testScreenCorners() {
         forget("corner.txt")
         start("--dark")
         openDrawer()
@@ -72,7 +72,6 @@ final class UseTests: Walk {
         XCTAssertTrue(app.buttons["Conversation list"].isHittable)
         let radii = (written("corner.txt") ?? "").split(separator: " ").compactMap { Double($0) }
         print("CORNERS \(radii)")
-        guard #available(iOS 27, *) else { throw XCTSkip("iOS 26 does not tell the radius") }
         XCTAssertEqual(radii.first ?? 0, radii.last ?? -1, accuracy: 0.5)
         XCTAssertGreaterThan(radii.first ?? 0, 30)
     }

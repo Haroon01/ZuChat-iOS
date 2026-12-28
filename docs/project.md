@@ -38,6 +38,8 @@ small and large again while the list is scrolled.
 Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS.
 The assistants grow out of their button (`growingPanel`): iOS hides what a sheet comes from, so that is an empty view behind the button, and the
 second swipe iOS adds for this is turned off, as it closed the sheet too early.
+`ModelName` in the core takes a model's name apart for the models menu, and `ModelFolder` sorts by company. Neither knows any models; they go by OpenRouter's
+own names and by the ids. Names that make no sense to them stay as they are.
 The search field filters the list in place by titles and by the index of all messages.
 
 Deleted chats wait a few seconds in `Engine.removed` and can come back. Unsent text is kept in `drafts.json`. Notifications and the

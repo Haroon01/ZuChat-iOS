@@ -238,6 +238,32 @@ final class UseTests: Walk {
         }
     }
 
+    /// Folders by company, closed at first, with clean names
+    @MainActor func testModelFolders() {
+        start("--light")
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch
+        button.tap()
+        let google = app.buttons["Google"].firstMatch
+        XCTAssertTrue(google.waitForExistence(timeout: 5), "There is no folder")
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 63 model folders")
+        XCTAssertFalse(app.staticTexts["OpenRouter"].exists, "The only provider still has a heading")
+        XCTAssertFalse(app.staticTexts["Gemini (Pro)"].exists, "A folder is open")
+        google.tap()
+        XCTAssertTrue(app.staticTexts["Gemini (Pro)"].waitForExistence(timeout: 3))
+        app.buttons["Favourites"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 64 open folders")
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Gemini (Pro)").count, 2)
+        let search = app.textFields["Search"].firstMatch
+        search.tap()
+        search.typeText("openai")
+        XCTAssertTrue(app.staticTexts["GPT 5"].waitForExistence(timeout: 3), "The search does not open folders")
+        picture("use 65 searching models")
+        app.staticTexts["GPT 5"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Chat Model: GPT-5"].waitForExistence(timeout: 5), "The model was not chosen")
+    }
+
     /// The text is selected inside its bubble, and a tap elsewhere ends that
     @MainActor func testSelectingInABubble() {
         start("--light")

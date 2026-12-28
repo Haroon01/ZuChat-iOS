@@ -61,7 +61,7 @@ import SwiftUI
     private func open() -> Bool {
         isOpening = true
         // The first keyboard after a start can take long, and holds up the app meanwhile: the second wait only begins after that
-        after(0.9) { self.after(0.5) { self.drop() } }
+        after(0.9) { self.after(2) { self.drop() } }
         return true
     }
 

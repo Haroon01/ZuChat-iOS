@@ -243,7 +243,10 @@ private struct InputBox: UIViewRepresentable {
         #if DEBUG
         /// Writes down who closes the keyboard, for the tests
         override func resignFirstResponder() -> Bool {
-            if isFirstResponder { Diary.note("closes") }
+            if isFirstResponder {
+                let names = Thread.callStackSymbols.dropFirst().prefix(26).map { $0.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).joined(separator: " ").prefix(120) }
+                Diary.note("closes by\n  " + names.joined(separator: "\n  "))
+            }
             return super.resignFirstResponder()
         }
 
@@ -293,6 +296,9 @@ private struct InputBox: UIViewRepresentable {
         // typed in: comparing the two would then close the keyboard again.
         let writer = context.coordinator
         if isFocused != writer.focus {
+            #if DEBUG
+            Diary.note("focus wanted \(isFocused), is \(view.isFirstResponder)")
+            #endif
             writer.focus = isFocused
             let focus = isFocused
             Task {

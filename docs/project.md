@@ -29,7 +29,7 @@ Glass is for controls, panels and the message box. Text to read, settings cards 
 Messages have no buttons: everything is in their context menu. Pulling the chat to the left shows the times (`TimePeek`).
 
 Costs (`Costs.swift`): OpenRouter reports the real cost of a request in `usage.cost`, which is stored with the reply. Its public price list,
-read once a day, splits that into input and output, and gives an estimate (marked `~`) for replies without a reported cost.
+read once a day, splits that into input and output, and gives an estimate for replies without a reported cost.
 
 ## Rules
 

@@ -24,12 +24,11 @@ struct UsageLine: View {
                 if steps > 1 { item("repeat", "\(steps) steps") }
                 if let cost {
                     if let input = cost.input, let output = cost.output {
-                        item("arrow.up", input.dollars(isExact: cost.isExact)).accessibilityLabel("Input cost \(input.dollars(isExact: cost.isExact))")
-                        item("arrow.down", output.dollars(isExact: cost.isExact)).accessibilityLabel("Output cost \(output.dollars(isExact: cost.isExact))")
-                    } else { Text(cost.total.dollars(isExact: cost.isExact)) }
+                        item("arrow.up", input.dollars).accessibilityLabel("Input cost \(input.dollars)")
+                        item("arrow.down", output.dollars).accessibilityLabel("Output cost \(output.dollars)")
+                    } else { Text(cost.total.dollars) }
                 }
                 if let speed { item("bolt", speed) }
-                item("square.3.layers.3d", "\(last.total.short) ctx" + (last.cached > 0 ? " (\(last.cached.short) cached)" : ""))
             }
             .font(.caption2)
             .foregroundStyle(.tertiary)
@@ -97,9 +96,9 @@ private struct UsageSheet: View {
                     LabeledContent("Total output", value: total.completion.formatted())
                 }
                 if let cost {
-                    if let input = cost.input { LabeledContent("Input cost", value: input.dollars(isExact: cost.isExact)) }
-                    if let output = cost.output { LabeledContent("Output cost", value: output.dollars(isExact: cost.isExact)) }
-                    LabeledContent("Total cost", value: cost.total.dollars(isExact: cost.isExact))
+                    if let input = cost.input { LabeledContent("Input cost", value: input.dollars) }
+                    if let output = cost.output { LabeledContent("Output cost", value: output.dollars) }
+                    LabeledContent("Total cost", value: cost.total.dollars)
                 }
                 if let speed { LabeledContent("Speed", value: speed) }
                 if let seconds { LabeledContent("Duration", value: String(format: "%.1fs", seconds)) }
@@ -113,9 +112,9 @@ private struct UsageSheet: View {
 
 extension Double {
     /// $1.24, $0.031 or $0.00042: small amounts keep two digits that say something
-    func dollars(isExact: Bool) -> String {
+    var dollars: String {
         let digits = self >= 1 || self <= 0 ? 2 : self >= 0.1 ? 3 : min(7, Int(-log10(self)) + 2)
-        return (isExact ? "$" : "~$") + String(format: "%.\(digits)f", self)
+        return "$" + String(format: "%.\(digits)f", self)
     }
 }
 
@@ -131,7 +130,7 @@ struct ContextLabel: View {
         if tokens > 0 {
             VStack(spacing: 1) {
                 Text(limit > 0 ? "\(tokens.short) / \(limit.short)" : "\(tokens.short) tokens").foregroundStyle(ratio > 0.8 ? AnyShapeStyle(.orange) : AnyShapeStyle(.tertiary))
-                if let cost = engine.cost(of: session.chat) { Text(cost.total.dollars(isExact: cost.isExact)).foregroundStyle(.tertiary) }
+                if let cost = engine.cost(of: session.chat) { Text(cost.total.dollars).foregroundStyle(.tertiary) }
             }
             .font(.caption2.weight(.medium))
             .monospacedDigit()

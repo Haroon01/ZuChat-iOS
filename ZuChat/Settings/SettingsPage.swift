@@ -4,6 +4,7 @@ import ZuChatCore
 
 struct SettingsPage: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
     @Environment(Engine.self) private var engine
     @State private var storage: String?
     @State private var asksNotifications = false
@@ -15,7 +16,7 @@ struct SettingsPage: View {
                 Section {
                     VStack(alignment: .leading, spacing: 10) {
                         RowLabel("Please configure API and model", "You haven't configured API and model yet, please configure first", symbol: "exclamationmark.triangle")
-                        Button("Configure") { app.path.append(.providers) }.buttonStyle(.glassProminent).frame(maxWidth: .infinity, alignment: .trailing)
+                        Button { app.path.append(.providers) } label: { Text("Configure").foregroundStyle(theme.onAccent) }.buttonStyle(.glassProminent).frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
             }
@@ -41,17 +42,17 @@ struct SettingsPage: View {
                     .pickerStyle(.segmented)
                 }
                 link("Preferences", "Theme, notifications, UI and general settings", "slider.horizontal.3", .preferences)
-                link("Assistant", "Set up personalized assistants (agents)", "face.smiling", .assistants)
+                link("Assistant", "Set up personalized assistants (agents)", "person.2", .assistants)
             }
             Section("Models & Services") {
-                link("Default Model and Prompt", "Set default models for each feature", "wand.and.stars", .models)
-                link("Providers", "Configure AI providers", "cpu", .providers)
+                link("Default Model and Prompt", "Set default models for each feature", "sparkles", .models)
+                link("Providers", "Configure AI providers", "cloud", .providers)
             }
             Section("Data Settings") {
                 link("Data Backup", "Backup and restore app data", "externaldrive", .backup)
-                link("Storage Management", storage ?? "Calculating...", "photo.on.rectangle", .files)
+                link("Storage Management", storage ?? "Calculating...", "internaldrive", .files)
             }
-            Section("About") { link("About", "About this app", "hand.wave", .about) }
+            Section("About") { link("About", "About this app", "info", .about) }
         }
         .task {
             asksNotifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
@@ -72,10 +73,10 @@ struct PreferencesPage: View {
     var body: some View {
         Page("Preferences") {
             Section {
-                NavigationLink(value: Route.theme) { RowLabel("Theme", "Accent colour, dark mode and other colours", symbol: "sun.max") }
+                NavigationLink(value: Route.theme) { RowLabel("Theme", "Accent colour, dark mode and other colours", symbol: "paintbrush") }
                 NavigationLink(value: Route.notifications) { RowLabel("Notifications", "Message generation notifications", symbol: "bell") }
                 NavigationLink(value: Route.general) { RowLabel("General", "Interaction behavior, scrolling, input settings", symbol: "gearshape") }
-                NavigationLink(value: Route.interface) { RowLabel("UI Preferences", "Message display, fonts, code blocks", symbol: "paintpalette") }
+                NavigationLink(value: Route.interface) { RowLabel("UI Preferences", "Message display, fonts, code blocks", symbol: "textformat.size") }
             }
         }
     }

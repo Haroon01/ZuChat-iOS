@@ -20,10 +20,10 @@ struct AssistantPanel: View {
                     ForEach(engine.settings.assistants.filter { tags.isEmpty || !tags.isDisjoint(with: $0.tags) }) { row($0) }
                 }
                 .padding(.horizontal, Corner.boxGap)
-                .padding(.bottom, Corner.boxGap)
+                .padding(.bottom, 22)
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
             }
-            .frame(height: min(height, 380))
+            .frame(height: min(height, 480))
         }
         .frame(maxWidth: .infinity)
     }
@@ -43,14 +43,14 @@ struct AssistantPanel: View {
                 .frame(height: 54)
                 .contentShape(.rect)
             }
-            Button("Edit \(assistant.title)", systemImage: "square.and.pencil") { onEdit(assistant.id) }
+            Button("Edit \(assistant.title)", systemImage: "info.circle") { onEdit(assistant.id) }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.secondary)
                 .frame(width: 48, height: 54)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .background(assistant.id == selected ? AnyShapeStyle(theme.bubble.opacity(0.7)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: Corner.inside(Corner.box, gap: Corner.boxGap)))
+        .background(assistant.id == selected ? AnyShapeStyle(Color.primary.opacity(0.1)) : AnyShapeStyle(.clear), in: .capsule)
         .accessibilityAddTraits(assistant.id == selected ? .isSelected : [])
     }
 }

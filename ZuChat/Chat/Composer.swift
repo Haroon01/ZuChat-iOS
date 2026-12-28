@@ -46,7 +46,7 @@ struct Composer: View {
             HStack(alignment: .bottom, spacing: 0) {
                 Button { picksModel = true } label: {
                     Group {
-                        if let model { ModelIcon(name: model.slug, size: 24) } else { Image(systemName: "cpu") }
+                        if let model { ModelIcon(name: model.slug, size: 24) } else { Image(systemName: "sparkles") }
                     }
                     .frame(width: 44, height: 44)
                     .contentShape(.circle)
@@ -59,7 +59,7 @@ struct Composer: View {
                         Image(systemName: level.symbol)
                             .foregroundStyle(level == .off ? AnyShapeStyle(.secondary) : AnyShapeStyle(theme.accent))
                             .frame(width: 38, height: 38)
-                            .background(level == .off ? AnyShapeStyle(.clear) : AnyShapeStyle(theme.bubble), in: .circle)
+                            .background(level == .off ? AnyShapeStyle(.clear) : AnyShapeStyle(theme.fill), in: .circle)
                             .frame(width: 44, height: 44)
                             .contentShape(.circle)
                     }
@@ -143,7 +143,7 @@ struct Composer: View {
         }
         .padding(.leading, 20)
         .padding(.trailing, 4)
-        .background(theme.bubble.opacity(0.6), in: .rect(topLeadingRadius: Corner.box, bottomLeadingRadius: Corner.tail, bottomTrailingRadius: Corner.tail, topTrailingRadius: Corner.box))
+        .background(theme.fill.opacity(0.6), in: .rect(topLeadingRadius: Corner.box, bottomLeadingRadius: Corner.tail, bottomTrailingRadius: Corner.tail, topTrailingRadius: Corner.box))
     }
 
     private var attachments: some View {
@@ -158,7 +158,7 @@ struct Composer: View {
                             }
                             .padding(8)
                             .frame(width: 96, height: 64)
-                            .background(theme.bubble, in: .rect(cornerRadius: Corner.inside(Corner.box, gap: 14)))
+                            .background(theme.fill, in: .rect(cornerRadius: Corner.inside(Corner.box, gap: 14)))
                         }
                     }
                     .overlay(alignment: .topTrailing) {

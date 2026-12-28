@@ -12,43 +12,49 @@ struct ThemePage: View {
             Section {
                 preview.listRowInsets(EdgeInsets()).listRowBackground(theme.background)
             }
-            Section("Accent colour") {
+            Section {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 14) {
-                    ForEach(Theme.accents, id: \.self) { color in
-                        let isSelected = engine.settings.accent & 0xFFFFFF == color
-                        Button { withAnimation { engine.settings.accent = 0xFF00_0000 | color } } label: {
-                            Circle().fill(RGB(color).vivid).frame(width: 44, height: 44)
-                                .overlay { if isSelected { Image(systemName: "checkmark").font(.headline).foregroundStyle(.white) } }
-                                .overlay { Circle().strokeBorder(.quaternary) }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Accent \(String(color, radix: 16))")
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    }
+                    dot("Automatic", nil, theme.isDark ? .white : .black)
+                    ForEach(Theme.accents) { dot($0.name, $0.id, $0.color) }
                 }
                 .padding(.vertical, 6)
-                ColorPicker("Custom colour", selection: Binding { RGB(engine.settings.accent).color } set: { engine.settings.accent = RGB($0).argb }, supportsOpacity: false)
-                optional("Different accent in dark mode", palette.accentDark, theme.accent)
-            }
+                ColorPicker("Custom colour", selection: Binding { theme.accent } set: { engine.settings.palette.accent = RGB($0).argb }, supportsOpacity: false)
+                if engine.settings.palette.accent != nil { optional("Different accent in dark mode", palette.accentDark, theme.accent) }
+            } header: { Text("Accent colour") } footer: { Text("Only for what can be pressed. The first one is black or white, like the buttons of iOS.") }
             Section {
                 optional("Message bubbles", palette.bubble, theme.bubble)
                 optional("Text in my messages", palette.bubbleText, theme.bubbleText)
                 optional("Background", palette.background, theme.background)
-            } header: { Text("More colours") } footer: { Text("Off means that the colour follows the accent colour. One background colour serves both modes: it is darkened in dark mode.") }
+            } header: { Text("More colours") } footer: { Text("Off means the greys of iOS. One background colour serves both modes: it is darkened in dark mode.") }
             Section {
                 SwitchRow("Pure black dark mode", "A black background saves power on this screen", isOn: palette.pureBlack)
-                SwitchRow("Tint the glass", "Give the message box and buttons a touch of the accent colour", isOn: palette.tintsGlass)
+                SwitchRow("Tint the glass", "Give the message box and buttons a touch of a chosen accent colour", isOn: palette.tintsGlass)
                 SliderRow(title: "Glass opacity", detail: "From clear to solid. 25% is the normal glass of iOS.", value: palette.glassOpacity, range: 0...1, step: 0.05)
             }
             Section {
                 Button("Reset colours", role: .destructive) {
                     withAnimation {
-                        engine.settings.accent = ZuChatCore.Settings.defaultAccent
                         engine.settings.palette = Palette(raw: [:])
                     }
                 }
             }
         }
+    }
+
+    private func dot(_ name: String, _ value: Int?, _ color: Color) -> some View {
+        let isSelected = engine.settings.palette.accent.map { $0 & 0xFFFFFF } == value
+        return Button {
+            withAnimation {
+                engine.settings.palette.accent = value.map { 0xFF00_0000 | $0 }
+                engine.settings.palette.accentDark = nil
+            }
+        } label: {
+            Circle().fill(color).frame(width: 44, height: 44)
+                .overlay { if isSelected { Image(systemName: "checkmark").font(.headline).foregroundStyle(theme.onAccent) } }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func optional(_ title: String, _ value: Binding<Int?>, _ current: Color) -> some View {

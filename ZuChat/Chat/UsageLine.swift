@@ -68,7 +68,7 @@ private struct UsageSheet: View {
                             Text("\(last.total.short) / \(limit.short) · \(Int((Double(last.total) / Double(limit) * 100).rounded()))%")
                         } else { Text(last.total.formatted()) }
                     }
-                    let parts = [("Cached", last.cached, theme.accent), ("Input", max(0, last.prompt - last.cached), theme.accent.opacity(0.5)), ("Output", last.completion, Color.orange)]
+                    let parts = [("Cached", last.cached, theme.chart), ("Input", max(0, last.prompt - last.cached), theme.chart.opacity(0.5)), ("Output", last.completion, Color.orange)]
                     GeometryReader { space in
                         let whole = Double(max(limit ?? 0, last.total, 1))
                         HStack(spacing: 2) {

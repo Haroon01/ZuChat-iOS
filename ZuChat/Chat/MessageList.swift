@@ -52,7 +52,7 @@ struct MessageList: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
         }
         if !isRunning, assistant.allowsChatPrompt {
-            Button(session.chat.systemPrompt == nil ? "Set a system prompt for this chat" : "Edit this chat's system prompt", systemImage: "text.badge.star") {
+            Button(session.chat.systemPrompt == nil ? "Set a system prompt for this chat" : "Edit this chat's system prompt", systemImage: "text.quote") {
                 asksPrompt = true
             }
             .font(.footnote.weight(.medium))

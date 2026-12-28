@@ -25,18 +25,18 @@ struct MoreSheet: View {
                 PanelList {
                     FlowLayout(spacing: 10) {
                         tile("Take Picture", "camera", .camera)
-                        tile("Photo", "photo.on.rectangle", .photos)
+                        tile("Photo", "photo", .photos)
                         if provider?.kind == .google || provider?.host == "openrouter.ai" {
-                            tile("Video", "film", .videos)
+                            tile("Video", "video", .videos)
                             tile("Audio", "waveform", .audio)
                         }
-                        tile("Upload File", "folder", .files)
+                        tile("Upload File", "doc", .files)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 10)
                     if let model, provider?.supportsBuiltInSearch == true {
                         Toggle(isOn: Binding { model.tools.contains(.search) } set: { engine.setSearch($0, in: session) }) {
-                            RowLabel("Web Search", "Use the model's own search", symbol: "globe")
+                            RowLabel("Web Search", "Use the model's own search", symbol: "globe", isPlain: true)
                         }
                         .padding(.horizontal, 14)
                         .frame(minHeight: 50)
@@ -54,12 +54,12 @@ struct MoreSheet: View {
     private func tile(_ title: String, _ symbol: String, _ source: AttachmentSource) -> some View {
         Button { onAttach(source) } label: {
             VStack(spacing: 8) {
-                IconCircle(symbol: symbol, size: 44)
+                Image(systemName: symbol).font(.title2).frame(height: 32).accessibilityHidden(true)
                 Text(title).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(width: 104, height: 96)
             // Glass on the glass of the panel would show nothing
-            .background(theme.bubble.opacity(0.45), in: .rect(cornerRadius: 24))
+            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 24))
             .contentShape(.rect(cornerRadius: 24))
         }
         .buttonStyle(Sinking())
@@ -70,7 +70,7 @@ struct MoreSheet: View {
         var detail = "\(session.chat.nodes.count) messages"
         if let tokens { detail += limit > 0 ? " · \(tokens.short) / \(limit.short) tokens" : " · \(tokens.short) tokens" }
         return HStack {
-            RowLabel("Compress History", detail, symbol: "rectangle.compress.vertical")
+            RowLabel("Compress History", detail, symbol: "arrow.down.right.and.arrow.up.left", isPlain: true)
             Spacer()
             if let tokens, limit > 0 {
                 Gauge(value: min(Double(tokens) / Double(limit), 1)) { EmptyView() }
@@ -84,6 +84,7 @@ struct MoreSheet: View {
 }
 
 private struct CompressPage: View {
+    @Environment(\.theme) private var theme
     let onConfirm: (String, Int) -> Void
     @State private var extra = ""
     @State private var keep = 0
@@ -99,7 +100,7 @@ private struct CompressPage: View {
             Stepper("Keep recent messages: \(keep)", value: $keep, in: 0...100)
             Text("These messages are not compressed and stay after the summary. 0 compresses everything and reuses the prompt cache best; if the conversation is too long to compress, keep more messages.")
                 .font(.footnote).foregroundStyle(.secondary)
-            Button { onConfirm(extra, keep) } label: { Text("Confirm").frame(maxWidth: .infinity) }
+            Button { onConfirm(extra, keep) } label: { Text("Confirm").foregroundStyle(theme.onAccent).frame(maxWidth: .infinity) }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
         }

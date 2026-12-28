@@ -305,10 +305,12 @@ public struct BackupReminder: JSONBacked {
     }
 }
 
-/// Colours that are only used by the iOS app; nil follows the accent colour
+/// Colours that are only used by the iOS app; nil is the colour of iOS
 public struct Palette: JSONBacked {
     public var raw: JSON
     public init(raw: JSON) { self.raw = raw }
+    /// Not the accent of the Android app, which colours everything there
+    public var accent: Int? { get { raw["accent", as: Int.self] } set { raw["accent", as: Int.self] = newValue } }
     public var accentDark: Int? { get { raw["accentDark", as: Int.self] } set { raw["accentDark", as: Int.self] = newValue } }
     public var bubble: Int? { get { raw["bubble", as: Int.self] } set { raw["bubble", as: Int.self] = newValue } }
     public var bubbleText: Int? { get { raw["bubbleText", as: Int.self] } set { raw["bubbleText", as: Int.self] = newValue } }

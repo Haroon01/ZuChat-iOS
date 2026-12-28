@@ -129,7 +129,7 @@ struct BackupCard: View {
             HStack(spacing: 10) {
                 Button { app.path.append(.backup) } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "externaldrive.badge.timemachine").foregroundStyle(theme.accent)
+                        Image(systemName: "externaldrive.badge.timemachine").foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Backup Reminder").font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
                             Text(reminder.lastBackup == 0 ? "Never backed up" : "Last backup \(days) days ago").font(.footnote)

@@ -1,27 +1,43 @@
 import SwiftUI
 import ZuChatCore
 
-/// The colours of the app, made from the accent and the user's changes to it
+/// The colours of iOS: greys and the system's own text colours, with the accent only on what can be pressed
 struct Theme: Equatable {
     var isDark = false
-    var accent = Color(white: 0.26)
-    var onAccent = Color.white
+    /// Without a choice of the user it is black or white, as on the glass buttons of iOS
+    var accent = Color.primary
+    var onAccent = Color(uiColor: .systemBackground)
     var background = Color(uiColor: .systemBackground)
     /// Behind the cards of the settings pages
     var page = Color(uiColor: .systemGroupedBackground)
     var card = Color(uiColor: .secondarySystemGroupedBackground)
-    /// User messages, chips and icon circles
-    var bubble = Color(uiColor: .secondarySystemBackground)
+    /// Under the chat, which lies above it
+    var drawer = Color(uiColor: .systemGroupedBackground)
+    var bubble = Color(uiColor: .systemGray5)
     var bubbleText = Color.primary
+    /// What is selected, and small shapes behind text
+    var fill = Color(uiColor: .systemGray5)
     var code = Color(uiColor: .secondarySystemBackground)
-    var drawer = Color(uiColor: .systemBackground)
+    /// Black links would not be seen
+    var link = Color(uiColor: .link)
+    var chart = Color.green
+    /// Text of the second rank that is there to be read, such as thinking
+    var quiet = Color.primary.opacity(0.78)
     var glass: Glass = .regular
     var chatFont = Font.body
     var fontSize = 17.0
     var bubbleOpacity = 1.0
-    var highlight: Color { accent }
 
-    static let accents = [0x424242, 0x0A84FF, 0x5E5CE6, 0xBF5AF2, 0xFF2D6F, 0xFF3B30, 0xFF7A00, 0xC99700, 0x1FAF4B, 0x0097B2]
+    struct Accent: Identifiable {
+        let name: String
+        let id: Int
+        let color: Color
+    }
+    static let accents = [
+        Accent(name: "Blue", id: 0x007AFF, color: .blue), Accent(name: "Indigo", id: 0x5856D6, color: .indigo), Accent(name: "Purple", id: 0xAF52DE, color: .purple),
+        Accent(name: "Pink", id: 0xFF2D55, color: .pink), Accent(name: "Red", id: 0xFF3B30, color: .red), Accent(name: "Orange", id: 0xFF9500, color: .orange),
+        Accent(name: "Yellow", id: 0xFFCC00, color: .yellow), Accent(name: "Green", id: 0x34C759, color: .green), Accent(name: "Teal", id: 0x30B0C7, color: .teal),
+    ]
 
     init() {}
 
@@ -38,26 +54,28 @@ struct Theme: Equatable {
     init(_ settings: ZuChatCore.Settings, isDark: Bool) {
         let palette = settings.palette
         self.isDark = isDark
-        let light = RGB(settings.accent)
-        let main = isDark ? palette.accentDark.map(RGB.init) ?? light.readableOnDark : light
-        // The colours offered in the app use the wider range of the screen, which makes them stronger
-        accent = Self.accents.contains(settings.accent & 0xFFFFFF) && (!isDark || palette.accentDark == nil) ? main.vivid : main.color
-        onAccent = main.luminance > 0.6 ? .black : .white
-        if isDark {
-            let base = palette.pureBlack ? RGB(0x000000) : RGB(0x1C1C1E)
-            background = base.color
-            page = base.color
-            drawer = (palette.pureBlack ? RGB(0x000000) : RGB(0x242426)).color
-            card = (palette.pureBlack ? RGB(0x1C1C1E) : RGB(0x2C2C2E)).color
-            code = card
-            bubble = base.mixed(with: main, main.isGrey ? 0.2 : 0.42).color
+        var chosen: RGB?
+        if let light = palette.accent.map(RGB.init) {
+            let main = isDark ? palette.accentDark.map(RGB.init) ?? light.readableOnDark : light
+            chosen = main
+            // The colours of iOS know by themselves how they look in the dark
+            let own = isDark && palette.accentDark != nil ? nil : Self.accents.first { $0.id == palette.accent.map { $0 & 0xFFFFFF } }
+            accent = own?.color ?? main.color
+            onAccent = main.luminance > 0.65 ? .black : .white
+            link = accent
+            chart = accent
         } else {
-            background = .white
-            page = RGB(0xF2F2F7).color
-            card = .white
-            drawer = page
-            code = RGB(0xF2F2F7).color
-            bubble = RGB(0xFFFFFF).mixed(with: main, main.isGrey ? 0.13 : 0.24).color
+            accent = isDark ? .white : .black
+            onAccent = isDark ? .black : .white
+        }
+        if isDark {
+            // What lies higher is lighter: the list, the chat above it, and cards above that
+            drawer = .black
+            background = (palette.pureBlack ? RGB(0x000000) : RGB(0x1C1C1E)).color
+            page = .black
+            card = RGB(0x1C1C1E).color
+            code = (palette.pureBlack ? RGB(0x1C1C1E) : RGB(0x2C2C2E)).color
+            bubble = (palette.pureBlack ? RGB(0x2C2C2E) : RGB(0x3A3A3C)).color
         }
         if let own = palette.background.map(RGB.init) {
             // One choice for both modes: darkened when it is dark
@@ -74,14 +92,11 @@ struct Theme: Equatable {
         }
         if let own = palette.bubbleText.map(RGB.init) { bubbleText = own.color }
         bubbleOpacity = settings.display.bubbleOpacity
-        glass = Self.glass(palette.glassOpacity, over: RGB(background), accent: palette.tintsGlass ? main : nil)
+        glass = Self.glass(palette.glassOpacity, over: RGB(background), accent: palette.tintsGlass ? chosen : nil)
 
         fontSize = (UIFont.preferredFont(forTextStyle: .body).pointSize * settings.display.fontScale).rounded()
         chatFont = ChatFonts.font(settings.display, size: fontSize)
     }
-
-    /// Text in the middle of the accent colour's circle or a similar place
-    var soft: Color { bubble }
 }
 
 struct RGB: Equatable {
@@ -103,7 +118,6 @@ struct RGB: Equatable {
     private init(_ red: Double, _ green: Double, _ blue: Double) { (self.red, self.green, self.blue) = (red, green, blue) }
 
     var color: Color { Color(.sRGB, red: red, green: green, blue: blue) }
-    var vivid: Color { isGrey ? color : Color(.displayP3, red: red, green: green, blue: blue) }
     var isGrey: Bool { max(red, green, blue) - min(red, green, blue) < 0.12 }
     /// As Android stores it
     var argb: Int { 0xFF00_0000 | Int((red * 255).rounded()) << 16 | Int((green * 255).rounded()) << 8 | Int((blue * 255).rounded()) }
@@ -164,7 +178,13 @@ struct ThemeReader<Content: View>: View {
         content
             .environment(\.theme, theme)
             .tint(theme.accent)
+            .toggleStyle(GreenSwitch())
     }
+}
+
+/// Switches stay green, as everywhere on iOS
+private struct GreenSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View { Toggle(configuration).toggleStyle(.switch).tint(.green) }
 }
 
 extension ColorMode {

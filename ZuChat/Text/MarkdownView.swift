@@ -231,7 +231,7 @@ struct RunsText: View {
             text.font = .system(size: size * 0.72)
             text.baselineOffset = run.style.contains(.sub) ? -size * 0.18 : size * 0.36
         }
-        if run.style.contains(.quoted) { text.foregroundColor = theme.highlight }
+        if run.style.contains(.quoted) { text.foregroundColor = theme.accent }
         if let link = run.link {
             if run.text.hasPrefix("citation,") {
                 text = AttributedString(" [\(run.text.dropFirst(9))]")
@@ -239,6 +239,7 @@ struct RunsText: View {
                 text.link = URL(string: "zuchat-citation:\(link)")
             } else {
                 text.link = URL(string: link)
+                text.foregroundColor = theme.link
                 text.underlineStyle = .single
             }
         }

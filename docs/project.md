@@ -12,7 +12,7 @@ what is not needed: no extensions, web server, MCP, web search services, skills,
   - `App/` start, navigation, crash reports, background replies and what only an iPhone can do.
   - `Chat/`, `Drawer/`, `Pages/`, `Settings/`, `Assistants/` one file per page or part.
   - `Text/` Markdown, formulas, code, diagrams and charts.
-  - `Look/` colours, avatars and shared controls. `Theme` makes every colour from the accent and the user's changes.
+  - `Look/` colours, avatars and shared controls. `Theme` holds the greys and text colours of iOS; the accent (none by default) is only for what can be pressed. Icons are SF Symbols: white on coloured tiles in settings, plain everywhere else.
 - `ZuChatUITests/` walks through every page. `--demo` starts a debug build with made-up data and a pretend provider.
 
 ## Moving between screens

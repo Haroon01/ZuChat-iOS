@@ -104,15 +104,15 @@ struct ModelPicker: View {
             } label: { ModelLabel(model: model).contentShape(.rect) }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(model.id == selected ? .isSelected : [])
-            Button("Favorites", systemImage: isFavourite ? "heart.fill" : "heart") {
+            Button("Favorites", systemImage: isFavourite ? "star.fill" : "star") {
                 withAnimation { if isFavourite { engine.settings.favourites.removeAll { $0 == model.id } } else { engine.settings.favourites.append(model.id) } }
             }
             .labelStyle(.iconOnly)
             // Hundreds of pieces of glass would slow the list down
             .buttonStyle(.borderless)
-            .foregroundStyle(isFavourite ? .red : .secondary)
+            .foregroundStyle(isFavourite ? .yellow : .secondary)
         }
-        .listRowBackground(model.id == selected ? AnyView(RoundedRectangle(cornerRadius: Corner.block).fill(theme.bubble.opacity(0.7)).padding(.horizontal, 8)) : AnyView(Color.clear))
+        .listRowBackground(model.id == selected ? AnyView(RoundedRectangle(cornerRadius: Corner.block).fill(Color.primary.opacity(0.1)).padding(.horizontal, 8)) : AnyView(Color.clear))
         .listRowSeparator(.hidden)
         .contextMenu {
             Button("Provider Settings", systemImage: "gearshape") {
@@ -145,7 +145,7 @@ struct ModelLabel: View {
                     .foregroundStyle(.green)
                     .background(.green.opacity(0.15), in: .capsule)
                     if model.can(.tool) { Badge(text: "", symbol: "wrench.and.screwdriver", color: .orange).accessibilityLabel("Tools") }
-                    if model.can(.reasoning) { Badge(text: "", symbol: "lightbulb", color: .blue).accessibilityLabel("Reasoning") }
+                    if model.can(.reasoning) { Badge(text: "", symbol: "lightbulb", color: .indigo).accessibilityLabel("Reasoning") }
                 }
             }
             Spacer(minLength: 0)

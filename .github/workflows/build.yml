@@ -55,6 +55,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Look for symbols that iOS does not have
+        run: |
+          grep -rhE 'systemImage|systemName|symbol|action\(|chip\(|tile\(|icon\(|link\(|case ' ZuChat --include='*.swift' | grep -oE '"[a-z0-9]+(\.[a-z0-9]+)*"' | tr -d '"' | sort -u > names.txt
+          printf 'import AppKit\nfor n in try! String(contentsOfFile: "names.txt", encoding: .utf8).split(separator: "\\n") where n.contains(".") && NSImage(systemSymbolName: String(n), accessibilityDescription: nil) == nil { print("NO SYMBOL", n) }\n' > symbols.swift
+          swift symbols.swift || true
       - name: Try the sidebar, the message box and the settings
         run: |
           mkdir -p out

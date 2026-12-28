@@ -25,7 +25,7 @@ struct FilesPage: View {
                     if Files.mime(file.url.pathExtension).hasPrefix("image/") {
                         RemotePicture(url: file.name, side: 48) { theme.code }.frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 12))
                     } else {
-                        IconCircle(symbol: FileChip.symbol(Part(.document(url: file.name, name: "", mime: Files.mime(file.url.pathExtension)))), size: 48)
+                        Image(systemName: FileChip.symbol(Part(.document(url: file.name, name: "", mime: Files.mime(file.url.pathExtension))))).font(.title2).foregroundStyle(.secondary).frame(width: 48, height: 48).background(theme.code, in: .rect(cornerRadius: 12)).accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(file.url.lastPathComponent).lineLimit(1).truncationMode(.middle)

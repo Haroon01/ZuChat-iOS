@@ -9,8 +9,8 @@ import SwiftUI
         let turn: Int
         /// The button, in the window
         let source: CGRect
-        /// Stays where the button is instead of filling the width of the screen
-        let staysInPlace: Bool
+        /// The button is gone while the panel is there
+        let replacesButton: Bool
         let content: () -> AnyView
         let onClose: () -> Void
     }
@@ -21,11 +21,11 @@ import SwiftUI
     @ObservationIgnored private var turns = 0
     var isOpen: Bool { item != nil && isOut }
 
-    func open(_ id: UUID, from source: CGRect, staysInPlace: Bool, content: @escaping () -> AnyView, onClose: @escaping () -> Void) {
+    func open(_ id: UUID, from source: CGRect, replacesButton: Bool, content: @escaping () -> AnyView, onClose: @escaping () -> Void) {
         let old = item
         turns += 1
         isOut = false
-        item = Item(id: id, turn: turns, source: source, staysInPlace: staysInPlace, content: content, onClose: onClose)
+        item = Item(id: id, turn: turns, source: source, replacesButton: replacesButton, content: content, onClose: onClose)
         if old?.id != id { old?.onClose() }
     }
 
@@ -51,15 +51,15 @@ extension EnvironmentValues {
 
 extension View {
     /// Goes on the button that opens the panel, as the panel grows out of it
-    func glassPanel(isPresented: Binding<Bool>, staysInPlace: Bool = false, @ViewBuilder content: @escaping () -> some View) -> some View {
-        modifier(PanelOpener(isPresented: isPresented, staysInPlace: staysInPlace, panel: { AnyView(content()) }))
+    func glassPanel(isPresented: Binding<Bool>, replacesButton: Bool = false, @ViewBuilder content: @escaping () -> some View) -> some View {
+        modifier(PanelOpener(isPresented: isPresented, replacesButton: replacesButton, panel: { AnyView(content()) }))
     }
 }
 
 private struct PanelOpener: ViewModifier {
     @Environment(PanelHost.self) private var host
     @Binding var isPresented: Bool
-    let staysInPlace: Bool
+    let replacesButton: Bool
     let panel: () -> AnyView
     @State private var id = UUID()
     @State private var place = Place()
@@ -67,11 +67,11 @@ private struct PanelOpener: ViewModifier {
     func body(content: Content) -> some View {
         content
             // The panel takes the place of the button
-            .opacity(staysInPlace && host.isOut && host.item?.id == id ? 0 : 1)
+            .opacity(replacesButton && host.isOut && host.item?.id == id ? 0 : 1)
             .background { PlaceReader(place: place) }
             .onChange(of: isPresented) {
                 if isPresented {
-                    host.open(id, from: place.frame, staysInPlace: staysInPlace, content: panel, onClose: { isPresented = false })
+                    host.open(id, from: place.frame, replacesButton: replacesButton, content: panel, onClose: { isPresented = false })
                 } else { host.close(id) }
             }
             .onDisappear { host.close(id) }
@@ -106,7 +106,7 @@ struct PanelLayer: View {
         GeometryReader { space in
             ZStack(alignment: .topLeading) {
                 if let item = host.item {
-                    Color.black.opacity(!host.isOut ? 0 : item.staysInPlace ? 0.02 : theme.isDark ? 0.3 : 0.12)
+                    Color.black.opacity(!host.isOut ? 0 : theme.isDark ? 0.3 : 0.12)
                         .ignoresSafeArea()
                         .contentShape(.rect)
                         .onTapGesture { host.close() }
@@ -116,7 +116,7 @@ struct PanelLayer: View {
                     let origin = space.frame(in: .global).origin
                     GrowingPanel(
                         item: item, isOut: host.isOut, size: space.size, source: item.source.offsetBy(dx: -origin.x, dy: -origin.y),
-                        corner: item.staysInPlace ? Corner.box : Corner.inside(screenCorner, gap: Corner.boxGap),
+                        corner: Corner.inside(screenCorner, gap: Corner.boxGap),
                         onReady: { host.grow(item.turn) }, onClose: { host.close() }
                     )
                     .id(item.turn)
@@ -141,10 +141,10 @@ private struct GrowingPanel: View {
 
     var body: some View {
         let gap = Corner.boxGap
-        let bottom = item.staysInPlace ? source.maxY : size.height - gap
-        let width = item.staysInPlace ? source.width : size.width - 2 * gap
+        let bottom = size.height - gap
+        let width = size.width - 2 * gap
         let room = max(100, bottom - 50)
-        let target = CGRect(x: item.staysInPlace ? source.minX : gap, y: bottom - height, width: width, height: height)
+        let target = CGRect(x: gap, y: bottom - height, width: width, height: height)
         // Rows scrolled off the screen or a closed list have no useful place
         let isVisible = source.width > 0 && CGRect(origin: .zero, size: size).intersects(source)
         let start = isVisible ? source : CGRect(x: target.midX - 60, y: target.maxY - 44, width: 120, height: 44)
@@ -265,7 +265,7 @@ struct PanelRow<Label: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 50)
-                .background(isSelected ? AnyShapeStyle(theme.bubble.opacity(0.7)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: Corner.block))
+                .background(isSelected ? AnyShapeStyle(Color.primary.opacity(0.1)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: Corner.block))
                 .contentShape(.rect(cornerRadius: Corner.block))
         }
         .buttonStyle(Sinking())

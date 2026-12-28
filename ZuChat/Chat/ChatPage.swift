@@ -42,10 +42,10 @@ struct ChatPage: View {
     /// Not the bar of iOS: that one needs a navigation stack of its own, and those cannot lie in each other
     private func bar(_ assistant: Assistant) -> some View {
         HStack(spacing: 12) {
-            Button("Conversation list", systemImage: "line.3.horizontal") { app.isDrawerOpen = true }.glassButton(theme.glass, .circle)
+            Button("Conversation list", systemImage: "sidebar.leading") { app.isDrawerOpen = true }.glassButton(theme.glass, .circle)
             titleButton(assistant)
             HStack(spacing: 8) {
-                Button("New conversation", systemImage: "plus.bubble") { app.newChat() }
+                Button("New conversation", systemImage: "square.and.pencil") { app.newChat() }
                 Menu("More options", systemImage: "ellipsis") {
                     Button("Rename", systemImage: "pencil", action: rename)
                     Button("Delete", systemImage: "trash", role: .destructive) { asksDelete = true }
@@ -113,8 +113,7 @@ private struct MovingGradient: View {
         TimelineView(.animation(minimumInterval: 1 / 20, paused: isStill)) { time in
             let t = time.date.timeIntervalSinceReferenceDate / 5
             let x = Float(0.5 + 0.22 * sin(t)), y = Float(0.5 + 0.22 * cos(t * 0.8))
-            let accent = RGB(theme.accent)
-            let tones = [0xF472B6, 0x60A5FA, 0xFBBF24, 0x34D399].map { RGB($0).mixed(with: accent, 0.35).color }
+            let tones = [Color.pink, .blue, .yellow, .green]
             MeshGradient(width: 3, height: 3, points: [
                 [0, 0], [0.5, 0], [1, 0], [0, 0.5], [x, y], [1, 0.5], [0, 1], [0.5, 1], [1, 1],
             ], colors: [tones[0], tones[1], tones[2], tones[3], theme.background, tones[0], tones[1], tones[2], tones[3]])

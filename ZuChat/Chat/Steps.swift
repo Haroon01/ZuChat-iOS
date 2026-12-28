@@ -23,12 +23,12 @@ struct StepsView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "list.bullet.indent").frame(width: 20)
                         summary
+                        Spacer(minLength: 0)
                         Image(systemName: "chevron.down").font(.caption2.weight(.bold)).rotationEffect(.degrees(showsAll ? 180 : 0))
                     }
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 6)
-                    .contentShape(.rect)
+                    .foregroundStyle(theme.quiet)
+                    .modifier(Bar(isCard: isCard))
                 }
                 .buttonStyle(.plain)
             }
@@ -42,14 +42,14 @@ struct StepsView: View {
                         ToolStep(tool: tool, isRunning: isWriting && !tool.isExecuted, isCard: isCard) { engine.decide($0, tool: tool.id, in: session) }
                     }
                 case .serverTool(let tool):
-                    StepRow(symbol: tool.status == "failed" ? "exclamationmark.circle" : "wrench.and.screwdriver", isRunning: !tool.isFinished, title: "Called tool \(tool.name)")
-                case .notice(let title, let text): StepRow(symbol: "bell", title: title, detail: text)
+                    StepRow(symbol: tool.status == "failed" ? "exclamationmark.circle" : "wrench.and.screwdriver", isRunning: !tool.isFinished, title: "Called tool \(tool.name)", isCard: isCard)
+                case .notice(let title, let text): StepRow(symbol: "bell", title: title, detail: text, isCard: isCard)
                 default: EmptyView()
                 }
             }
         }
         .padding(.horizontal, isCard ? 14 : 0)
-        .padding(.vertical, isCard ? 6 : 0)
+        .padding(.vertical, isCard ? 1 : 0)
         // What closes is cut off at the edge of the card while the card shrinks
         .clipShape(.rect(cornerRadius: isCard ? Corner.block : 0))
         .glassEffect(isCard ? theme.glass : .identity, in: .rect(cornerRadius: Corner.block))
@@ -79,13 +79,29 @@ struct StepsView: View {
     }
 }
 
+/// The whole width of the card can be tapped, also its edges
+private struct Bar: ViewModifier {
+    let isCard: Bool
+    func body(content: Content) -> some View {
+        let edge = isCard ? 14.0 : 0
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, isCard ? 11 : 8)
+            .padding(.horizontal, edge)
+            .contentShape(.rect)
+            .padding(.horizontal, -edge)
+    }
+}
+
 /// The line of a step: icon, title and what is on its right
 private struct StepRow<Extra: View>: View {
     let symbol: String
     var isRunning = false
     let title: String
     var detail: String?
+    let isCard: Bool
     @ViewBuilder var extra: Extra
+    @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -97,17 +113,16 @@ private struct StepRow<Extra: View>: View {
                 extra
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(theme.quiet)
             if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary).padding(.leading, 28) }
         }
-        .padding(.vertical, 6)
-        .contentShape(.rect)
+        .modifier(Bar(isCard: isCard))
     }
 }
 
 extension StepRow where Extra == EmptyView {
-    init(symbol: String, isRunning: Bool = false, title: String, detail: String? = nil) {
-        self.init(symbol: symbol, isRunning: isRunning, title: title, detail: detail) { EmptyView() }
+    init(symbol: String, isRunning: Bool = false, title: String, detail: String? = nil, isCard: Bool) {
+        self.init(symbol: symbol, isRunning: isRunning, title: title, detail: detail, isCard: isCard) { EmptyView() }
     }
 }
 
@@ -129,8 +144,9 @@ struct ThinkingStep: View {
                 TimelineView(.periodic(from: .now, by: isThinking ? 0.1 : 3600)) { time in
                     let seconds = (reasoning.finishedAt ?? time.date).timeIntervalSince(reasoning.createdAt)
                     let heading = isThinking ? Self.heading(reasoning.text) : nil
-                    StepRow(symbol: "lightbulb", isRunning: isThinking, title: heading ?? Self.duration(seconds)) {
+                    StepRow(symbol: "lightbulb", isRunning: isThinking, title: heading ?? Self.duration(seconds), isCard: isCard) {
                         if heading != nil { Text(String(format: "%.1fs", seconds)).font(.caption.monospacedDigit()) }
+                        Spacer(minLength: 0)
                         Image(systemName: "chevron.down").font(.caption2.weight(.bold)).rotationEffect(.degrees(isLong ? 180 : 0))
                     }
                 }
@@ -138,14 +154,14 @@ struct ThinkingStep: View {
             .buttonStyle(.plain)
             if isLong {
                 MarkdownView(text: shown, isWriting: isThinking, scale: 0.86)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.quiet)
                     .padding(.leading, 28)
                     .padding(.bottom, 8)
                     .transition(.opacity)
             } else if isShort, !reasoning.text.isBlank {
                 // The last lines, moving up as it thinks
                 ScrollView {
-                    MarkdownView(text: shown, isWriting: true, scale: 0.86).foregroundStyle(.secondary).padding(.vertical, 12).background { Follower(isActive: true) }
+                    MarkdownView(text: shown, isWriting: true, scale: 0.86).foregroundStyle(theme.quiet).padding(.vertical, 12).background { Follower(isActive: true) }
                 }
                 .scrollDisabled(true)
                 .frame(height: 96)
@@ -189,7 +205,7 @@ private struct ToolStep: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Button { showsResult = true } label: {
-                    StepRow(symbol: hasFailed ? "exclamationmark.circle" : Self.symbol(tool), isRunning: isRunning, title: Self.title(tool), detail: isCard ? summary : nil) {
+                    StepRow(symbol: hasFailed ? "exclamationmark.circle" : Self.symbol(tool), isRunning: isRunning, title: Self.title(tool), detail: isCard ? summary : nil, isCard: isCard) {
                         if let start = tool.startedAt, let end = tool.finishedAt, end.timeIntervalSince(start) >= 0.1 {
                             Text(String(format: "%.1fs", end.timeIntervalSince(start))).font(.caption.monospacedDigit())
                         }
@@ -199,7 +215,7 @@ private struct ToolStep: View {
                 if tool.isPending {
                     Spacer()
                     Button("Deny", systemImage: "xmark") { reason = ""; asksReason = true }
-                    Button("Approve", systemImage: "checkmark") { onDecide(.approved) }.tint(theme.accent)
+                    Button("Approve", systemImage: "checkmark") { onDecide(.approved) }
                 }
             }
             .labelStyle(.iconOnly)
@@ -319,7 +335,7 @@ private struct QuestionStep: View {
         let isShown = isOpen ?? (isCard || tool.isPending)
         VStack(alignment: .leading, spacing: 10) {
             Button { withAnimation(.snappy) { isOpen = !isShown } } label: {
-                StepRow(symbol: "questionmark.bubble", isRunning: !tool.isExecuted && !tool.isPending, title: questions.count == 1 ? questions[0].text : questions.isEmpty ? "…" : "Ask \(questions.count) questions")
+                StepRow(symbol: "questionmark.bubble", isRunning: !tool.isExecuted && !tool.isPending, title: questions.count == 1 ? questions[0].text : questions.isEmpty ? "…" : "Ask \(questions.count) questions", isCard: isCard)
             }
             .buttonStyle(.plain)
             if isShown {
@@ -332,7 +348,7 @@ private struct QuestionStep: View {
                     }
                 }
                 if tool.isPending, !questions.isEmpty {
-                    Button("Submit", systemImage: "checkmark") { submit(questions) }
+                    Button { submit(questions) } label: { Label("Submit", systemImage: "checkmark").foregroundStyle(theme.onAccent) }
                         .buttonStyle(.glassProminent)
                         .disabled(!questions.allSatisfy { !value($0).isEmpty })
                         .padding(.bottom, 6)

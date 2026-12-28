@@ -56,19 +56,30 @@ struct Sinking: ButtonStyle {
     }
 }
 
-struct IconCircle: View {
-    @Environment(\.theme) private var theme
+/// A white symbol on a coloured tile, as in the settings of iOS
+struct IconTile: View {
     let symbol: String
-    var size = 36.0
+    var size = 30.0
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: size * 0.44, weight: .medium))
-            .foregroundStyle(theme.accent)
+            .symbolVariant(.fill)
+            .font(.system(size: size * 0.52, weight: .medium))
+            .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(theme.bubble.opacity(theme.isDark ? 1 : 0.8), in: .circle)
+            .background((Self.colors[symbol] ?? .gray).gradient, in: .rect(cornerRadius: size * 0.27))
             .accessibilityHidden(true)
     }
+
+    /// The colours that iOS gives to the same things
+    private static let colors: [String: Color] = [
+        "bell": .red, "bell.slash": .red, "exclamationmark.triangle": .orange, "sun.max": .orange, "moon": .indigo, "circle.lefthalf.filled": .indigo, "moon.stars": .indigo,
+        "person.2": .orange, "paintbrush": .cyan, "textformat.size": .blue, "sparkles": .purple, "cloud": .blue, "externaldrive": .green, "internaldrive": .gray, "info": .gray,
+        "bubble.left": .green, "bolt": .orange, "brain": .pink, "text.quote": .blue, "square.and.arrow.up": .blue, "square.and.arrow.down": .green,
+        "curlybraces": .orange, "clock": .black, "clipboard": .blue, "questionmark.bubble": .green, "calendar": .red, "chart.xyaxis.line": .teal,
+        "message": .green, "bubble.left.and.bubble.right": .green, "arrow.up": .blue, "arrow.down": .green, "tray.full": .orange, "scope": .purple,
+        "chevron.left.forwardslash.chevron.right": .black, "arrow.triangle.branch": .orange, "doc.text": .blue,
+    ]
 }
 
 /// Icon, title and explanation, as in the Android app's cards
@@ -76,16 +87,19 @@ struct RowLabel: View {
     let title: String
     var detail: String?
     var symbol: String?
+    /// On glass a symbol stands alone, as in the menus of iOS
+    let isPlain: Bool
 
-    init(_ title: String, _ detail: String? = nil, symbol: String? = nil) {
+    init(_ title: String, _ detail: String? = nil, symbol: String? = nil, isPlain: Bool = false) {
         self.title = title
         self.detail = detail
         self.symbol = symbol
+        self.isPlain = isPlain
     }
 
     var body: some View {
         HStack(spacing: 14) {
-            if let symbol { IconCircle(symbol: symbol) }
+            if let symbol { if isPlain { Image(systemName: symbol).font(.title3).frame(width: 30).accessibilityHidden(true) } else { IconTile(symbol: symbol) } }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(.primary)
                 if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
@@ -126,7 +140,7 @@ struct SliderRow: View {
                     .font(.subheadline.weight(.medium).monospacedDigit())
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(theme.bubble, in: .capsule)
+                    .background(theme.fill, in: .capsule)
             }
             Slider(value: $value, in: range, step: step) { Text(title) }
         }
@@ -173,7 +187,7 @@ struct Chip: View {
 struct Badge: View {
     let text: String
     var symbol: String?
-    var color = Color.blue
+    var color = Color.gray
 
     var body: some View {
         HStack(spacing: 3) {

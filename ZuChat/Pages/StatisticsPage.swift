@@ -69,7 +69,7 @@ struct StatisticsPage: View {
     private func number(_ title: String, _ value: String, _ symbol: String) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                IconCircle(symbol: symbol)
+                IconTile(symbol: symbol)
                 Text(value).font(.title2.bold().monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
                 Text(title).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
@@ -141,7 +141,7 @@ private struct Heatmap: View {
     }
 
     private func color(_ level: Int) -> AnyShapeStyle {
-        level == 0 ? AnyShapeStyle(.quaternary) : AnyShapeStyle(theme.accent.opacity([0.3, 0.5, 0.75, 1][level - 1]))
+        level == 0 ? AnyShapeStyle(.quaternary) : AnyShapeStyle(theme.chart.opacity([0.3, 0.5, 0.75, 1][level - 1]))
     }
 }
 
@@ -162,8 +162,8 @@ private struct Trend: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             HStack(spacing: 16) {
-                key("Input", max(0, shown.prompt - shown.cached), theme.accent)
-                key("Cached", shown.cached, theme.accent.opacity(0.4))
+                key("Input", max(0, shown.prompt - shown.cached), theme.chart)
+                key("Cached", shown.cached, theme.chart.opacity(0.4))
                 key("Output", shown.completion, .orange)
             }
             GeometryReader { space in
@@ -176,8 +176,8 @@ private struct Trend: View {
                             Spacer(minLength: 0)
                             VStack(spacing: 0) {
                                 Color.orange.frame(height: Double(point.usage.completion) * scale)
-                                theme.accent.opacity(0.4).frame(height: Double(point.usage.cached) * scale)
-                                theme.accent.frame(height: Double(max(0, point.usage.prompt - point.usage.cached)) * scale)
+                                theme.chart.opacity(0.4).frame(height: Double(point.usage.cached) * scale)
+                                theme.chart.frame(height: Double(max(0, point.usage.prompt - point.usage.cached)) * scale)
                             }
                             .frame(maxWidth: 34)
                             .frame(minHeight: point.usage.total > 0 ? 3 : 0)
@@ -234,7 +234,7 @@ private struct Ranking: View {
                     }
                     GeometryReader { space in
                         Capsule().fill(.quaternary)
-                        Capsule().fill(theme.accent).frame(width: max(6, space.size.width * Double(row.1) / Double(max(rows.first?.1 ?? 1, rest, 1))))
+                        Capsule().fill(theme.chart).frame(width: max(6, space.size.width * Double(row.1) / Double(max(rows.first?.1 ?? 1, rest, 1))))
                     }
                     .frame(height: 6)
                 }

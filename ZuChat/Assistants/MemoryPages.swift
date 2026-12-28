@@ -122,7 +122,7 @@ private struct DreamingCard: View {
     var body: some View {
         let status = engine.memory.status[bank] ?? .init()
         HStack(spacing: 14) {
-            IconCircle(symbol: "moon.stars")
+            IconTile(symbol: "moon.stars")
             VStack(alignment: .leading, spacing: 3) {
                 Text("Dreaming").font(.body.weight(.medium))
                 Text(summary(status)).font(.footnote).foregroundStyle(status.last?.error != nil && !status.isRunning ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary)).lineLimit(4)

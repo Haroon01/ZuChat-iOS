@@ -155,8 +155,8 @@ struct MessageRow: View {
     @ViewBuilder private func menu(_ message: Message) -> some View {
         let model = message.modelID.flatMap(engine.settings.model)?.title ?? message.modelName
         Section([message.createdAt.formatted(date: .abbreviated, time: .shortened), message.role == .assistant ? model : nil].compactMap { $0 }.joined(separator: " · ")) {
-            Button("Copy", systemImage: "square.on.square") { copy(message) }
-            Button("Select and Copy", systemImage: "selection.pin.in.out") { showsText = true }
+            Button("Copy", systemImage: "doc.on.doc") { copy(message) }
+            Button("Select and Copy", systemImage: "character.cursor.ibeam") { showsText = true }
             Button("Edit", systemImage: "pencil", action: edit)
             Button("Regenerate", systemImage: "arrow.clockwise") {
                 if message.role == .user { asksRegenerate = true } else { engine.regenerate(message.id, in: session) }
@@ -301,7 +301,7 @@ private struct CheckpointRow: View {
             HStack(spacing: 10) {
                 VStack { Divider() }
                 Button { withAnimation(.snappy) { isOpen.toggle() } } label: {
-                    Label("Context compressed", systemImage: "rectangle.compress.vertical").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    Label("Context compressed", systemImage: "arrow.down.right.and.arrow.up.left").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
@@ -340,7 +340,7 @@ struct CopySheet: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "xmark") { dismiss() } }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Copy All", systemImage: "square.on.square") {
+                        Button("Copy All", systemImage: "doc.on.doc") {
                             UIPasteboard.general.string = message.text
                             dismiss()
                         }

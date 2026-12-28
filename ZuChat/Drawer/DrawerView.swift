@@ -190,7 +190,7 @@ struct DrawerView: View {
             Button("Exit selection", systemImage: "xmark") { endSelection() }.frame(width: 44, height: 36)
             Text("\(selected.count) selected").font(.subheadline.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
             Spacer()
-            Button("Select All", systemImage: "checklist") {
+            Button("Select All", systemImage: "checkmark.circle") {
                 let all = Set(days.flatMap(\.chats).map(\.id))
                 withAnimation(.snappy) { selected = selected == all ? [] : all }
             }
@@ -240,7 +240,7 @@ struct DrawerView: View {
                 }
                 .padding(.leading, 12)
             }
-            Menu("Sort chats", systemImage: "line.3.horizontal.decrease") {
+            Menu("Sort chats", systemImage: "arrow.up.arrow.down") {
                 @Bindable var engine = engine
                 Picker("Sort chats", selection: $engine.settings.display.sort) {
                     Text("By last updated").tag(ChatSort.updated)
@@ -308,7 +308,7 @@ struct DrawerView: View {
                             Text(day.id)
                         }
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(theme.accent)
+                        .foregroundStyle(.secondary)
                         .padding(.horizontal, 14)
                         .padding(.top, 12)
                         .padding(.bottom, 4)
@@ -350,7 +350,7 @@ struct DrawerView: View {
             .padding(.vertical, found == nil ? 0 : 9)
             .frame(minHeight: 44)
             // Never see-through: iOS lifts the row out of the list for its menu and puts it back as it looks here
-            .background(isMarked ? theme.bubble : theme.drawer, in: .rect(cornerRadius: Corner.block))
+            .background(isMarked ? theme.fill : theme.drawer, in: .rect(cornerRadius: Corner.block))
             .contentShape(.rect(cornerRadius: Corner.block))
         }
         .buttonStyle(Bare())
@@ -360,7 +360,7 @@ struct DrawerView: View {
         .contextMenu {
             Button(chat.isPinned ? "Unpin the Chat" : "Pin the Chat", systemImage: chat.isPinned ? "pin.slash" : "pin") { withAnimation { engine.pin(chat.id, !chat.isPinned) } }
             Button("Regenerate title", systemImage: "arrow.clockwise") { Task { await engine.makeTitle(chat.id) } }
-            Button("Move to Assistant", systemImage: "arrowshape.turn.up.right") {
+            Button("Move to Assistant", systemImage: "person.2") {
                 moving = chat
                 movesToAssistant = true
             }
@@ -385,7 +385,7 @@ struct DrawerView: View {
             result += AttributedString(rest[..<start])
             var match = AttributedString(rest[rest.index(after: start)..<end])
             match.font = .footnote.bold()
-            match.foregroundColor = theme.accent
+            match.foregroundColor = .primary
             result += match
             rest = rest[rest.index(after: end)...]
         }
@@ -410,7 +410,7 @@ struct DrawerView: View {
             // Drops that touch when one is pulled run into each other
             GlassEffectContainer(spacing: 7) {
                 HStack(spacing: 8) {
-                    action("Assistant Settings", "person.crop.circle", .assistants)
+                    action("Assistant Settings", "person.2", .assistants)
                     action("Statistics", "chart.bar", .statistics)
                     action("Settings", "gearshape", .settings)
                 }
@@ -439,7 +439,7 @@ struct DrawerView: View {
         }
         .buttonStyle(Bare())
         .accessibilityHint("Changes the assistant")
-        .glassPanel(isPresented: $picksAssistant, staysInPlace: true) {
+        .glassPanel(isPresented: $picksAssistant, replacesButton: true) {
             AssistantPanel(selected: assistant.id) { id in
                 picksAssistant = false
                 if id != assistant.id { app.select(assistant: id) }

@@ -97,7 +97,7 @@ struct ModelIcon: View {
             Text(name.first.map { String($0).uppercased() } ?? "?")
                 .font(.system(size: size * 0.55, weight: .semibold))
                 .frame(width: size, height: size)
-                .background(theme.bubble, in: .circle)
+                .background(theme.fill, in: .circle)
         }
     }
 

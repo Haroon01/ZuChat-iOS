@@ -37,7 +37,7 @@ struct SafeModeView: View {
                 if let message { Section { Text(message).foregroundStyle(.secondary) } }
                 Section {
                     Text(report).font(.caption.monospaced()).textSelection(.enabled)
-                    Button("Copy", systemImage: "square.on.square") { UIPasteboard.general.string = report }
+                    Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = report }
                 } header: { Text("Crash Report") } footer: { Text("You can copy the error details and pass them on to have the fault fixed.") }
             }
             .navigationTitle("Safe Mode")

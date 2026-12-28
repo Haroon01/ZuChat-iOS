@@ -48,8 +48,7 @@ import ZuChatCore
     }
 
     private func begin(_ task: BGTask) {
-        guard let task = task as? BGContinuedProcessingTask else { return task.setTaskCompleted(success: true) }
-        guard !running.isEmpty else { return task.setTaskCompleted(success: true) }
+        guard let task = task as? BGContinuedProcessingTask, !running.isEmpty else { return task.setTaskCompleted(success: true) }
         self.task = task
         task.progress.totalUnitCount = 1000
         task.expirationHandler = { [weak self] in

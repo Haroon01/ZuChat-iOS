@@ -27,9 +27,9 @@ enum Demo {
         var lines: [String] = []
         do {
             let own = try engine.store.createBackup(.init(), settings: engine.settings, launches: 3)
-            let chats = engine.chats.count
+            let chats = try engine.store.count("ConversationEntity")
             let first = try await engine.restore(own, .init())
-            lines.append("own \(first.chats == chats && engine.chats.count == chats && first.messages > 0)")
+            lines.append("own \(first.chats == chats && chats > 1 && first.messages > 0 && !engine.chats.isEmpty)")
         } catch { lines.append("own \(error.localizedDescription)") }
         do {
             let url = FileManager.default.temporaryDirectory.appending(path: "android.zip")

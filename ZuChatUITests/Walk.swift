@@ -42,7 +42,9 @@ class Walk: XCTestCase {
 
     @MainActor func tap(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let named = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ","))
-        guard named.firstMatch.waitForExistence(timeout: 8) else {
+        // Lists only make the rows near the screen
+        for _ in 0..<4 where !named.firstMatch.waitForExistence(timeout: 3) { app.swipeUp(velocity: .slow) }
+        guard named.firstMatch.waitForExistence(timeout: 3) else {
             picture("missing \(name)")
             return XCTFail("\(name) is not on screen", file: file, line: line)
         }

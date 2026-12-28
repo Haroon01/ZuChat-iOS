@@ -36,6 +36,8 @@ struct KeyboardPull: UIViewRepresentable {
     /// iOS moves the keyboard with the finger only for a scroll view, so this one exists for its gesture alone
     final class Puller: UIScrollView, UIGestureRecognizerDelegate {
         weak var box: UIView?
+        /// The top edge of the open keyboard in the window
+        private var keyboardTop: Double?
 
         init() {
             super.init(frame: .zero)
@@ -45,6 +47,9 @@ struct KeyboardPull: UIViewRepresentable {
             contentInsetAdjustmentBehavior = .never
             scrollsToTop = false
             panGestureRecognizer.maximumNumberOfTouches = 1
+            for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidChangeFrameNotification] {
+                NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved), name: name, object: nil)
+            }
             #if DEBUG
             panGestureRecognizer.addTarget(self, action: #selector(trace))
             #endif
@@ -52,12 +57,17 @@ struct KeyboardPull: UIViewRepresentable {
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
+        @objc private func keyboardMoved(_ note: Notification) {
+            guard let window, let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            keyboardTop = window.convert(frame, from: window.screen.coordinateSpace).minY
+        }
+
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard recognizer === panGestureRecognizer, let window, let box else { return false }
             let place = touch.location(in: window), frame = box.convert(box.bounds, to: window)
             let isInside = frame.contains(place)
             // The keyboard starts to move when the finger is this far above it: at once on the box, and at the box's top edge elsewhere
-            let top = window.keyboardLayoutGuide.layoutFrame.minY
+            let top = keyboardTop ?? frame.maxY
             let padding = max(0, top - (isInside ? place.y : frame.minY))
             var view: UIView? = self
             while let current = view {
@@ -76,7 +86,8 @@ struct KeyboardPull: UIViewRepresentable {
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-            recognizer === panGestureRecognizer && other is UIPanGestureRecognizer && other.view is UITextView
+            // The list behind the box and the text in it wait until it is clear that this is no pull
+            recognizer === panGestureRecognizer && other is UIPanGestureRecognizer && other.view is UIScrollView
         }
 
         #if DEBUG
@@ -102,7 +113,7 @@ struct KeyboardPull: UIViewRepresentable {
         @objc private func sample() {
             guard let window, let box, let shown = box.layer.presentation(), let root = window.layer.presentation() else { return }
             let finger = panGestureRecognizer.location(in: window).y, top = shown.convert(shown.bounds, to: root).minY
-            samples.append("\(Int(finger)) \(Int(top)) \(Int(window.keyboardLayoutGuide.layoutFrame.minY))")
+            samples.append("\(Int(finger)) \(Int(top)) \(Int(keyboardTop ?? 0))")
         }
         #endif
     }

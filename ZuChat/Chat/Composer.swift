@@ -62,6 +62,9 @@ struct Composer: View {
         }
         .glassEffect(theme.glass, in: .rect(cornerRadius: Corner.box))
         .background { KeyboardPull() }
+        // The gaps between the buttons belong to the box, not to the chat behind it
+        .contentShape(.rect(cornerRadius: Corner.box))
+        .onTapGesture { isFocused = true }
         .padding(.horizontal, 10)
         .padding(.bottom, isFocused ? 8 : 2)
         .sheet(isPresented: $picksModel) {

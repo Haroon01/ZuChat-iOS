@@ -85,7 +85,7 @@ private struct SideBySide<Main: View>: View {
                 .accessibilityAction(.escape) { set(false) }
             ZStack {
                 main.accessibilityHidden(isShown)
-                Color.black.opacity((theme.isDark ? 0.3 : 0.1) * progress)
+                Color.black.opacity((theme.isDark ? 0.18 : 0.04) * progress)
                     .ignoresSafeArea()
                     .onTapGesture { set(false) }
                     .allowsHitTesting(progress > 0)

@@ -111,13 +111,23 @@ final class SheetController: UIViewController {
         carrier.bounds = CGRect(origin: .zero, size: bounds.size)
         carrier.center = CGPoint(x: bounds.midX, y: bounds.midY)
         for part in [sheet, main.view!, blur, shade, edge] where part.frame != carrier.bounds { part.frame = carrier.bounds }
-        sheet.layer.cornerRadius = corner
+        round(isRound)
         carrier.layer.shadowPath = UIBezierPath(roundedRect: carrier.bounds, cornerRadius: corner).cgPath
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         line.frame = carrier.bounds
         line.path = UIBezierPath(roundedRect: carrier.bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: corner - 0.5).cgPath
         CATransaction.commit()
+    }
+
+    private var isRound = false
+
+    /// Round only while the list can be seen. A sheet that fills the screen is square and leaves the corners to the screen itself:
+    /// the two curves never match to the last pixel, and the list showed through at the bottom.
+    func round(_ on: Bool) {
+        isRound = on
+        let new = on ? corner : 0
+        if sheet.layer.cornerRadius != new { sheet.layer.cornerRadius = new }
     }
 
     func place(_ progress: Double) {
@@ -175,6 +185,7 @@ extension UISpringTimingParameters {
         let now = sheet?.visible ?? 0
         stop()
         origin = now
+        sheet?.round(true)
         sheet?.place(now)
         sheet?.focus(now)
         #if DEBUG
@@ -195,9 +206,14 @@ extension UISpringTimingParameters {
         guard let sheet else { return }
         sheet.use(list: open)
         let end = open ? 1.0 : 0
-        guard end != sheet.progress else { return }
+        guard end != sheet.progress else {
+            // Touched, but not moved
+            if sheet.visible == end { sheet.round(open) }
+            return
+        }
         let now = sheet.visible, distance = end - now
         stop()
+        sheet.round(true)
         sheet.place(now)
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(distance) > 0.001 ? speed / distance : 0))
         animator.isInterruptible = true
@@ -207,6 +223,7 @@ extension UISpringTimingParameters {
             sheet.followFocus(false)
             sheet.focus(end)
             sheet.restFocus()
+            sheet.round(open)
         }
         animator.startAnimation()
         self.animator = animator

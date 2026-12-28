@@ -65,7 +65,7 @@ final class UseTests: Walk {
     /// The drawer uses the radius that iOS gives, which must be that of the screen
     @MainActor func testScreenCorners() {
         forget("corner.txt")
-        start("--dark")
+        start("--light")
         openDrawer()
         picture("use 11 drawer corners")
         // The main screen moves with the finger and gives way to the list
@@ -73,6 +73,15 @@ final class UseTests: Walk {
         start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)), withVelocity: 400, thenHoldForDuration: 0.1)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(app.buttons["Conversation list"].isHittable)
+        // The chat reaches into the corners, where the screen is round by itself
+        let image = app.screenshot().image.cgImage!
+        for (x, y) in [(1, 1), (image.width - 2, 1), (1, image.height - 2), (image.width - 2, image.height - 2)] {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            context.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
+            print("PLACE corner \(x) \(y): \(pixel)")
+        }
+        picture("use 11 corners at rest")
         let radii = (written("corner.txt") ?? "").split(separator: " ").compactMap { Double($0) }
         print("CORNERS \(radii)")
         XCTAssertEqual(radii.first ?? 0, radii.last ?? -1, accuracy: 0.5)

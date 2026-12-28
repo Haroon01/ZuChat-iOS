@@ -22,6 +22,12 @@ import ZuChatCore
     static let folder = URL.applicationSupportDirectory.appending(path: "ZuChat")
 
     init() {
+        #if DEBUG
+        if CommandLine.arguments.contains("--safe") {
+            state = .safeMode("A made-up report for the tests")
+            return
+        }
+        #endif
         if let report = CrashReport.start() {
             state = .safeMode(report)
         } else {

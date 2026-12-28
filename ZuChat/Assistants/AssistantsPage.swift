@@ -24,6 +24,7 @@ struct AssistantsPage: View {
             ForEach(shown) { assistant in
                 NavigationLink(value: Route.assistant(assistant.id)) { row(assistant) }
                     .listRowBackground(theme.card)
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 60 }
                     .contextMenu { actions(assistant) }
                     .swipeActions { actions(assistant) }
             }
@@ -72,6 +73,9 @@ struct AssistantsPage: View {
                     }
                 }
             }
+            Spacer(minLength: 0)
+            Menu("More options", systemImage: "ellipsis") { actions(assistant) }
+                .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary).frame(width: 36, height: 44)
         }
         .padding(.vertical, 4)
     }
@@ -180,6 +184,9 @@ struct AssistantBasicsPage: View {
     var body: some View {
         let assistant = engine.binding(assistant: id), value = assistant.wrappedValue
         Page("Basic Settings") {
+            AvatarEditor(name: value.title, avatar: assistant.avatar, size: 96, showsPencil: true)
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
             Section {
                 FieldRow(title: "Assistant Name", prompt: "Default Assistant", text: assistant.name)
                 Button { picksTags = true } label: {

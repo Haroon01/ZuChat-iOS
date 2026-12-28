@@ -6,6 +6,7 @@ struct SettingsPage: View {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     @State private var storage: String?
+    @State private var asksNotifications = false
 
     var body: some View {
         @Bindable var engine = engine
@@ -18,12 +19,27 @@ struct SettingsPage: View {
                     }
                 }
             }
+            if asksNotifications {
+                Section {
+                    Button {
+                        Task {
+                            engine.settings.display.notifies = await BackgroundReplies.askForNotifications()
+                            withAnimation { asksNotifications = false }
+                        }
+                    } label: { RowLabel("Notification", "Allow notifications to be told when a reply is finished", symbol: "bell") }
+                    .buttonStyle(.plain)
+                }
+            }
             Section("General Settings") {
-                Picker(selection: $engine.settings.colorMode) {
-                    Text("System").tag(ColorMode.system)
-                    Text("Light").tag(ColorMode.light)
-                    Text("Dark").tag(ColorMode.dark)
-                } label: { RowLabel("Color Mode", symbol: "circle.lefthalf.filled") }
+                VStack(alignment: .leading, spacing: 12) {
+                    RowLabel("Color Mode", symbol: engine.settings.colorMode == .dark ? "moon" : engine.settings.colorMode == .light ? "sun.max" : "circle.lefthalf.filled")
+                    Picker("Color Mode", selection: $engine.settings.colorMode) {
+                        Text("System").tag(ColorMode.system)
+                        Text("Light").tag(ColorMode.light)
+                        Text("Dark").tag(ColorMode.dark)
+                    }
+                    .pickerStyle(.segmented)
+                }
                 link("Preferences", "Theme, notifications, UI and general settings", "slider.horizontal.3", .preferences)
                 link("Assistant", "Set up personalized assistants (agents)", "face.smiling", .assistants)
             }
@@ -38,6 +54,7 @@ struct SettingsPage: View {
             Section("About") { link("About", "About this app", "hand.wave", .about) }
         }
         .task {
+            asksNotifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
             let files = engine.store.files
             storage = await Task.detached {
                 let list = files.list()
@@ -156,16 +173,22 @@ struct InterfacePage: View {
                 SwitchRow("Show Assistant Message Bubble", "Whether to show bubble background for assistant messages", isOn: display.replyBubble)
                 if shown.replyBubble { SwitchRow("Split Bubbles by Paragraph", "Show each paragraph of an assistant reply in its own bubble", isOn: display.splitsBubbles) }
                 SliderRow(title: "Bubble Opacity", value: display.bubbleOpacity, range: 0.1...1, step: 0.1)
+            }
+            Section {
                 SwitchRow("Chat List Model Icon", "Whether to display model icons in chat list messages", isOn: display.showsModelIcon)
                 SwitchRow("Show Model Name", "Whether to display model names in chat messages", isOn: display.showsModelName)
                 SwitchRow("Show Date and Time in Message", "Show date and time below each message", isOn: display.showsTime)
                 SwitchRow("Show Token & Context Stats", "Display token usage and message count", isOn: display.showsTokens)
+            }
+            Section {
                 SwitchRow("Show Thinking Content", "Whether to expand and show the thinking process by default during generation", isOn: display.showsThinking)
                 SwitchRow("Auto Collapse Thinking", "Automatically collapse thinking content after thinking is complete", isOn: display.closesThinking)
                 Picker("Thinking & tool steps style", selection: display.thinkingStyle) {
                     Text("Card").tag(ThinkingStyle.card)
                     Text("Text").tag(ThinkingStyle.text)
                 }
+            }
+            Section {
                 SwitchRow("Enable LaTeX Rendering", "Render mathematical expressions and formulas using LaTeX syntax", isOn: display.maths)
                 SwitchRow("Highlight Quoted Text", "Color text inside quotation marks with the theme color to make character dialogue stand out", isOn: display.highlightsQuotes)
             }

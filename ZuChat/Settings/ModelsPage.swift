@@ -80,9 +80,10 @@ struct ReasoningRow: View {
             HStack {
                 RowLabel("Thinking Budget")
                 Spacer()
-                Label(level.title, systemImage: level.symbol).foregroundStyle(.secondary)
+                HStack(spacing: 6) { Image(systemName: level.symbol); Text(level.title) }.foregroundStyle(.secondary)
             }
             .contentShape(.rect)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         }
         .buttonStyle(.plain)
         .sheet(isPresented: $picks) { ReasoningPicker(level: level) { level = $0 } }

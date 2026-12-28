@@ -8,7 +8,7 @@ final class PageTests: Walk {
         picture("\(mode) page history")
         back()
         tap("Search Chats")
-        app.typeText("salt")
+        app.typeText("dripping")
         picture("\(mode) page search")
         tap("Close")
         back()

@@ -99,7 +99,7 @@ enum Demo {
         let versions = Node(messages: [reply([.text("A shorter first answer.")]), reply([thinking, Part(.tool(time)), .text(markdown)])], selected: 1)
         try save("Everything Markdown can do", [Node(.user("Show me *everything* you can format")), versions], days: 0.1, pinned: true)
 
-        let chart = ToolCall(id: "b", name: LocalTools.chart, input: #"{"style":"bar","title":"Rainfall in mm","x_axis":{"labels":["Jan","Feb","Mar","Apr","May"]},"y_axis":{"title":"mm"},"series":[{"name":"Leeds","data":[72,55,58,60,54]},{"name":"London","data":[55,41,42,44,49]}]}"#, output: [.text("ok")])
+        let chart = ToolCall(id: "b", name: LocalTools.chart, input: #"{"style":"bar","title":"Rainfall in mm","x_axis":{"data":["Jan","Feb","Mar","Apr","May"]},"y_axis":{"title":"mm"},"series":[{"name":"Leeds","values":[72,55,58,60,54]},{"name":"London","values":[55,41,42,44,49]}]}"#, output: [.text("ok")])
         try save("Rainfall chart", [Node(.user("Chart the rainfall in Leeds and London")), Node(reply([Part(.tool(chart)), .text("Leeds is wetter in every month.")]))], days: 1)
         let asks = ToolCall(id: "c", name: LocalTools.askUser, input: #"{"questions":[{"id":"q1","question":"Which budget do you have in mind?","options":["Under £500","£500 to £1,000","More"],"selection_type":"single"}]}"#, approval: .pending)
         try save("Choosing a laptop", [Node(.user("Help me choose a laptop")), Node(reply([Part(.tool(asks))]))], days: 1.1)

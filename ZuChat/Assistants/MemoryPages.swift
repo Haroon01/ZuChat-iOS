@@ -37,10 +37,20 @@ struct AssistantMemoryPage: View {
                     Section(Self.title(folder)) {
                         ForEach(files) { file in
                             NavigationLink(value: Route.memoryFile(bank: bank, path: file.path)) {
+                                HStack {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(file.title).font(.body.weight(.medium))
                                     if !file.description.isEmpty { Text(file.description).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
                                     Text("Updated \(file.updatedAt.formatted(.relative(presentation: .named)))").font(.caption2).foregroundStyle(.tertiary)
+                                }
+                                Spacer(minLength: 0)
+                                Menu("More options", systemImage: "ellipsis") {
+                                    Button("Delete", systemImage: "trash", role: .destructive) {
+                                        deleted = file
+                                        asksDelete = true
+                                    }
+                                }
+                                .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary).frame(width: 36, height: 44)
                                 }
                             }
                             .swipeActions {

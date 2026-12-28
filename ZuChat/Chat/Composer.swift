@@ -243,8 +243,7 @@ private struct InputBox: UIViewRepresentable {
         #if DEBUG
         /// Writes down who closes the keyboard, for the tests
         override func resignFirstResponder() -> Bool {
-            let names = Thread.callStackSymbols.dropFirst().prefix(16).map { $0.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true).dropFirst().joined(separator: " ").prefix(100) }
-            Diary.note("closed by\n  " + names.joined(separator: "\n  "))
+            if isFirstResponder { Diary.note("closes") }
             return super.resignFirstResponder()
         }
 

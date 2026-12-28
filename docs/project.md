@@ -21,7 +21,9 @@ The chat list lies still under the chat, and only the chat moves (`SideBySide`).
 neither changes while a page comes or goes. The chat and each page opened from it have a navigation stack of their own with the bar of iOS;
 a page and its bar move as one, and no bar is ever hidden or shown during a swipe. `BoxMotion` and `BoxGestures` hold what a finger does with the message box.
 `Follower` moves the chat with the box. It keeps the point where the chat was when the box left its place and works out every other
-position from that, so the chat comes back to the same point. Only the box opens the keyboard; the chat just scrolls and bounces.
+position from that, so the chat comes back to the same point. After every change that no finger makes,
+`BoxMotion` raises `changes` a moment later: iOS sometimes draws a view with the old value in the middle of a change and then leaves it there.
+Only the box opens the keyboard; the chat just scrolls and bounces.
 Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS:
 letting them grow out of their button adds a second swipe that closes them too early.
 The search field filters the list in place by titles and by the index of all messages.

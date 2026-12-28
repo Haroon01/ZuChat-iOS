@@ -44,6 +44,10 @@ struct BoxGestures: UIViewRepresentable {
             let height = height(over: window.convert(end, from: window.screen.coordinateSpace).minY, in: window)
             #if DEBUG
             Diary.note("\(note.name == UIResponder.keyboardDidShowNotification ? "did show" : "did hide") \(Int(height)), box at \(Int(motion.keyboard)), text \(window.firstText != nil)")
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                Diary.note("later the box is at \(Int(self.convert(self.bounds, to: window).minY)) for \(Int(motion.keyboard))")
+            }
             #endif
             guard height != motion.keyboard, height == 0 || window.firstText?.isDescendant(of: page ?? window) == true && puller.isActive() else { return }
             motion.keyboardMoves(to: height)

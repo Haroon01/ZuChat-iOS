@@ -4,6 +4,7 @@ import SwiftUI
 struct Rider: View, Animatable {
     var lift: Double
     var keyboard: Double
+    let reserved: Double
     let motion: BoxMotion
     let isActive: Bool
     let jumps: Int
@@ -19,7 +20,7 @@ struct Rider: View, Animatable {
     var body: some View {
         Follower(isActive: isActive, jumps: jumps, box: Follower.Box(
             raised: BoxMotion.gap(max(0, lift, keyboard)), goal: BoxMotion.gap(max(0, motion.lift, motion.keyboard)),
-            reserved: BoxMotion.gap(max(0, motion.reserved)), full: BoxMotion.gap(motion.full), turn: turn, isEmpty: isEmpty, tail: tail
+            reserved: BoxMotion.gap(max(0, reserved)), full: BoxMotion.gap(motion.full), turn: turn, isEmpty: isEmpty, tail: tail
         ), motion: motion, onFar: { [motion] in if motion.showsEnd != $0 { motion.showsEnd = $0 } })
     }
 }
@@ -33,7 +34,10 @@ struct RidesBox: View {
     let isEmpty: Bool
     let tail: Place
 
-    var body: some View { Rider(lift: motion.lift, keyboard: motion.keyboard, motion: motion, isActive: isActive, jumps: jumps, turn: turn, isEmpty: isEmpty, tail: tail) }
+    var body: some View {
+        let _ = motion.changes
+        Rider(lift: motion.lift, keyboard: motion.keyboard, reserved: motion.reserved, motion: motion, isActive: isActive, jumps: jumps, turn: turn, isEmpty: isEmpty, tail: tail)
+    }
 }
 
 /// Glides the scroll view it lies in to its end for as long as it is active, so that growing text moves up smoothly instead of line by line.

@@ -307,10 +307,10 @@ final class UseTests: Walk {
     /// Scrolling up takes the keyboard and the box down, from anywhere in the chat
     /// The box has to lie on the keyboard, and the end of the chat on the box
     @MainActor private func checkKeyboard(_ low: Double, line: UInt = #line) {
-        let top = app.keyboards.firstMatch.frame.minY, box = app.textViews["message"].frame
+        let keyboard = app.keyboards.firstMatch, top = keyboard.exists ? keyboard.frame.minY : -1, box = app.textViews["message"].frame
         let stats = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'tok/s'")).allElementsBoundByIndex.last?.frame.maxY ?? -1
         print("BOX with the keyboard: keyboard \(top), box \(box.minY) was \(low), end of the chat \(stats)")
-        if !(app.keyboards.firstMatch.exists && box.minY < top - 60 && box.minY > top - 220 && stats > box.minY - 60 && stats < box.minY) {
+        if !(top > 0 && box.minY < top - 60 && box.minY > top - 220 && stats > box.minY - 60 && stats < box.minY) {
             print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
             picture("use 30 wrong place")
             XCTFail("The box or the chat is not on the keyboard", line: line)
@@ -326,10 +326,11 @@ final class UseTests: Walk {
         let box = app.textViews["message"], low = box.frame.minY
         let end = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'tok/s'"))
         let place = end.allElementsBoundByIndex.last?.frame.minY ?? 0
-        for round in 1...3 {
+        for round in 1...4 {
+            forget("diary.txt")
             box.tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
-            Thread.sleep(forTimeInterval: 2)
+            Thread.sleep(forTimeInterval: 3)
             checkKeyboard(low)
             if round == 1 { picture("use 32 opened by a tap") }
             let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
@@ -351,8 +352,12 @@ final class UseTests: Walk {
         let low = box.frame.minY
         box.tap()
         // The first keyboard of a simulator takes its time
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "A tap did not open the keyboard")
-        Thread.sleep(forTimeInterval: 2)
+        guard app.keyboards.firstMatch.waitForExistence(timeout: 30) else {
+            print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
+            picture("use 30 no keyboard")
+            return XCTFail("A tap did not open the keyboard")
+        }
+        Thread.sleep(forTimeInterval: 4)
         checkKeyboard(low)
         Thread.sleep(forTimeInterval: 1.5)
         XCTAssertFalse(app.buttons["Scroll to bottom"].exists, "The arrow is there with the keyboard")

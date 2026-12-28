@@ -15,6 +15,9 @@ import SwiftUI
     /// What the chat keeps free for the keyboard. Changes only when the keyboard goes somewhere, never with a finger:
     /// the whole chat is laid out again for it.
     private(set) var reserved = 0.0
+    /// Goes up after every change that is not made by a finger. Whatever moves with the box reads this too: iOS can draw a view in the
+    /// middle of such a change, with the old value, and then takes the change as done. The box stayed behind the keyboard that way.
+    private(set) var changes = 0
     /// The arrow above the box, which moves with it, and how often it was tapped
     var showsEnd = false
     private(set) var jumps = 0
@@ -49,7 +52,9 @@ import SwiftUI
             return false
         }
         let left = max(full - lift, 1)
-        withAnimation(.interpolatingSpring(duration: 0.36, bounce: 0, initialVelocity: min(max(speed / left, 0), 20))) { lift = full }
+        let spring = Animation.interpolatingSpring(duration: 0.36, bounce: 0, initialVelocity: min(max(speed / left, 0), 20))
+        withAnimation(spring) { lift = full }
+        remind(spring)
         return open()
     }
 
@@ -76,8 +81,12 @@ import SwiftUI
         Diary.note("moves to \(Int(height)), reserved \(Int(reserved)), lift \(Int(lift))")
         #endif
         withAnimation(Self.likeKeyboard, completionCriteria: .removed) { keyboard = height } completion: {
-            if self.keyboard == height, self.reserved != height { self.still { self.reserved = height } }
+            if self.keyboard == height, self.reserved != height {
+                self.still { self.reserved = height }
+                self.remind(nil)
+            }
         }
+        remind(Self.likeKeyboard)
         if height == 0 { if !isOpening { drop() } } else { after(0.6) { self.drop() } }
     }
 
@@ -105,7 +114,15 @@ import SwiftUI
     /// With the keyboard open nothing moves here, as the box lies on the higher of the two
     private func drop() {
         isOpening = false
-        if lift > 0 { withAnimation(.spring(duration: 0.35, bounce: 0)) { lift = 0 } }
+        guard lift > 0 else { return }
+        let spring = Animation.spring(duration: 0.35, bounce: 0)
+        withAnimation(spring) { lift = 0 }
+        remind(spring)
+    }
+
+    /// Has everything read again, in the same way as the change before. Nothing happens to those that know it already.
+    private func remind(_ animation: Animation?) {
+        DispatchQueue.main.async { if let animation { withAnimation(animation) { self.changes += 1 } } else { self.still { self.changes += 1 } } }
     }
 
     private func after(_ seconds: Double, _ action: @escaping @MainActor () -> Void) {
@@ -124,7 +141,9 @@ import SwiftUI
 
     func expand(_ open: Bool) {
         isExpanded = open
-        withAnimation(.spring(duration: 0.45, bounce: 0)) { stretch = open ? 1 : 0 }
+        let spring = Animation.spring(duration: 0.45, bounce: 0)
+        withAnimation(spring) { stretch = open ? 1 : 0 }
+        remind(spring)
     }
 
     func shrink(by distance: Double) {
@@ -148,7 +167,10 @@ import SwiftUI
 /// Puts the message box on the keyboard, or as high as a finger lifts it
 struct Lifted: ViewModifier {
     let motion: BoxMotion
-    func body(content: Content) -> some View { content.modifier(Raised(lift: motion.lift, keyboard: motion.keyboard)) }
+    func body(content: Content) -> some View {
+        let _ = motion.changes
+        content.modifier(Raised(lift: motion.lift, keyboard: motion.keyboard))
+    }
 
     private struct Raised: ViewModifier, Animatable {
         var lift: Double
@@ -166,13 +188,19 @@ struct Lifted: ViewModifier {
 /// Keeps space for the box and for a settled keyboard. The box only moves over it, which costs nothing.
 struct Reserved: ViewModifier {
     let motion: BoxMotion
-    func body(content: Content) -> some View { content.padding(.top, BoxMotion.gap(max(0, motion.reserved))) }
+    func body(content: Content) -> some View {
+        let _ = motion.changes
+        content.padding(.top, BoxMotion.gap(max(0, motion.reserved)))
+    }
 }
 
 /// Makes the text taller by what the box has grown
 struct Stretched: ViewModifier {
     let motion: BoxMotion
-    func body(content: Content) -> some View { Taller(extra: motion.stretch * motion.room) { content } }
+    func body(content: Content) -> some View {
+        let _ = motion.changes
+        Taller(extra: motion.stretch * motion.room) { content }
+    }
 
     private struct Taller: Layout {
         var extra: Double
@@ -195,6 +223,7 @@ struct ReachesUp: ViewModifier {
     let motion: BoxMotion
 
     func body(content: Content) -> some View {
+        let _ = motion.changes
         content
             .background(theme.background.opacity(0.55 * motion.stretch), in: .rect(cornerRadius: Corner.box))
             // Not interactive: that glass stretches under a finger by itself, against the finger that moves the box

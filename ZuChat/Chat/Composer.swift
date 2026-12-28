@@ -275,8 +275,12 @@ private struct InputBox: UIViewRepresentable {
             view.reloadInputViews()
         }
         if isFocused != view.isFirstResponder {
-            let focus = isFocused
-            Task { _ = focus ? view.becomeFirstResponder() : view.resignFirstResponder() }
+            let focus = isFocused, writer = context.coordinator
+            Task {
+                // Drawn anew just as the keyboard opened, this view may know less than the text itself
+                guard writer.parent.isFocused == focus, view.isFirstResponder != focus else { return }
+                _ = focus ? view.becomeFirstResponder() : view.resignFirstResponder()
+            }
         }
     }
 

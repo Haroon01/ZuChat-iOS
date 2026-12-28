@@ -51,9 +51,8 @@ jobs:
 
   # The gestures and pages that must never break, in a few minutes
   check:
-    # One after the other, the app first: GitHub drops a job that finds no free Mac for 15 minutes
+    # After the app: GitHub drops a job that finds no free Mac for 15 minutes, and the whole run can then start again at once
     needs: ipa
-    if: always()
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -84,7 +83,7 @@ jobs:
   walk:
     # Takes most of an hour, so only when a commit asks for it
     needs: check
-    if: always() && contains(github.event.head_commit.message, '[all tests]')
+    if: ${{ !cancelled() && needs.check.result != 'skipped' && contains(github.event.head_commit.message, '[all tests]') }}
     runs-on: xcode-27
     timeout-minutes: 90
     steps:

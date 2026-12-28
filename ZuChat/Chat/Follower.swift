@@ -150,6 +150,8 @@ struct Follower: UIViewRepresentable {
         private var isAtEnd = false
         /// A message was sent, and is on its way to the top
         private var isSent = false
+        /// For how long the list has not had the new message yet
+        private var waited = 0.0
         /// How fast the finger that let go of the chat was
         private var speed = 0.0
         var onFar: (Bool) -> Void = { _ in }
@@ -175,6 +177,7 @@ struct Follower: UIViewRepresentable {
             // Nothing else may move the chat while it is tied to the box, such as iOS making room for the keyboard
             watch = scroll.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated {
                 self?.place()
+                self?.hold()
                 self?.look()
             } }
             sizes = scroll.observe(\.contentSize, options: [.old, .new]) { [weak self] _, change in
@@ -237,7 +240,9 @@ struct Follower: UIViewRepresentable {
             guard let old, let scroll else { return }
             if new.turn != nil, new.turn != old.turn {
                 (isSent, isFree) = (true, false)
-                way = (Double(scroll.contentOffset.y), 0)
+                y = Double(scroll.contentOffset.y)
+                waited = 0
+                way = (y, 0)
                 #if DEBUG
                 Diary.note("sent, raised \(Int(new.raised)), offset \(Int(scroll.contentOffset.y)), riding \(isRiding)")
                 #endif
@@ -328,6 +333,7 @@ struct Follower: UIViewRepresentable {
                 guard own == turn, isRiding else { return }
                 place()
                 isRiding = false
+                if let scroll { y = Double(scroll.contentOffset.y) }
                 look()
                 #if DEBUG
                 if let scroll { Diary.note("arrives, raised \(Int(box?.raised ?? 0)), offset \(Int(scroll.contentOffset.y)), inset \(Int(scroll.adjustedContentInset.bottom))") }
@@ -349,8 +355,10 @@ struct Follower: UIViewRepresentable {
             guard let box else { return max(first, Double(scroll.contentSize.height + inset.bottom - scroll.bounds.height)) }
             if box.turn != nil {
                 guard isSent else { return nil }
-                // As far as the free space below it lets it go. A list that is scrolled up far makes it only on the way down.
+                // As far as the free space below it lets it go
                 if let view = box.question.view, view.window != nil { return max(first, Double(view.convert(view.bounds, to: scroll).minY) + first - 16) }
+                // It is there within a moment, unless the list is scrolled up far: that makes it only on the way down
+                if waited < 0.3 { return nil }
             }
             return max(first, end(of: scroll, box.raised))
         }
@@ -374,7 +382,20 @@ struct Follower: UIViewRepresentable {
             place()
         }
 
+        /// iOS puts a chat that lies at its end back there whenever its content changes size, also when it is told to keep the top.
+        /// With a message kept at the top, the growing reply would push that out of sight.
+        private func hold() {
+            guard let box, box.turn != nil, !isRiding, let scroll, !scroll.isTracking, !scroll.isDragging, !scroll.isDecelerating else { return }
+            let now = Double(scroll.contentOffset.y), end = Double(scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height)
+            guard abs(now - y) > 1.5, abs(now - end) < 2 else { return }
+            #if DEBUG
+            Diary.note("held at \(Int(y)), iOS wanted \(Int(now))")
+            #endif
+            scroll.contentOffset.y = y
+        }
+
         private func step(_ seconds: Double) {
+            if isSent { waited += seconds }
             if isRiding { return glideAlong(seconds) }
             guard let scroll, !scroll.isTracking, !scroll.isDecelerating else { return }
             if let box { cover = scroll.adjustedContentInset.bottom - box.raised }

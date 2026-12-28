@@ -38,7 +38,7 @@ struct MessageList: View {
         .onGeometryChange(for: Double.self) { isQuestion ? $0.size.height : 0 } action: { if $0 > 0 { questionHeight = $0 } }
         .id(node.id)
         .transition(.asymmetric(
-            insertion: node.message.role == .user ? .offset(y: 70).combined(with: .scale(0.92, anchor: .bottomTrailing)).combined(with: .opacity) : .opacity,
+            insertion: node.message.role == .user ? .offset(y: 70).combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)).combined(with: .opacity) : .opacity,
             removal: .opacity
         ))
         .onScrollVisibilityChange(threshold: 0.01) { if $0 { visible.insert(node.id) } else { visible.remove(node.id) } }
@@ -47,7 +47,7 @@ struct MessageList: View {
     @ViewBuilder private func ending(_ isRunning: Bool) -> some View {
         if isRunning {
             WaitingRow(status: session.status, isAlone: session.replyID == nil || session.chat.nodes.last?.message.isEmpty != false)
-                .transition(.opacity.combined(with: .scale(0.8, anchor: .leading)))
+                .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
         }
         if !isRunning, assistant.allowsChatPrompt {
             Button(session.chat.systemPrompt == nil ? "Set a system prompt for this chat" : "Edit this chat's system prompt", systemImage: "text.badge.star") {

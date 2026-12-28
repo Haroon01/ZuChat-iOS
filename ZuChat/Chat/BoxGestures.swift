@@ -142,7 +142,7 @@ struct BoxGestures: UIViewRepresentable {
             #if DEBUG
             guard let box, let window = box.window, let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
             // What was drawn for the finger's place before this one
-            let top = box.layer.presentation().map { $0.convert($0.bounds, to: window.layer.presentation()).minY } ?? 0
+            let top = box.layer.presentation().map { Double($0.convert($0.bounds, to: window.layer.presentation()).minY) } ?? 0
             samples.append("\(shrinks ? "shrink" : "lift") \(Int(pan.location(in: window).y)) \(Int(top))")
             if pan.state == .ended { try? samples.joined(separator: "\n").write(toFile: folder + "/box.txt", atomically: true, encoding: .utf8) }
             #endif

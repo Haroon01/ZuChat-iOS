@@ -25,7 +25,7 @@ struct Follower: UIViewRepresentable {
             didSet {
                 guard isActive != oldValue else { return }
                 if isActive {
-                    y = scroll?.contentOffset.y ?? 0
+                    y = Double(scroll?.contentOffset.y ?? 0)
                     clock.start { [weak self] in self?.step($0) }
                 } else {
                     clock.stop()

@@ -156,7 +156,7 @@ private struct SideBySide<Main: View>: View {
     private(set) var progress = 0.0
     /// What is on screen now, which differs from the progress during an animation
     @ObservationIgnored var visible = 0.0
-    @ObservationIgnored private var start = 0.0
+    @ObservationIgnored private var origin = 0.0
     @ObservationIgnored private let haptics = UIImpactFeedbackGenerator(style: .soft)
     #if DEBUG
     @ObservationIgnored var samples: [String] = []
@@ -165,11 +165,11 @@ private struct SideBySide<Main: View>: View {
     func start() {
         haptics.prepare()
         // A moving screen can be caught
-        start = visible
-        set(start)
+        origin = visible
+        set(origin)
     }
 
-    func move(_ distance: Double) { set(min(max(start + distance, 0), 1)) }
+    func move(_ distance: Double) { set(min(max(origin + distance, 0), 1)) }
 
     private func set(_ value: Double) {
         var transaction = Transaction(animation: nil)

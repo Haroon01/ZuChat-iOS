@@ -20,7 +20,7 @@ struct Rider: View, Animatable {
         Follower(isActive: isActive, jumps: jumps, box: Follower.Box(
             raised: BoxMotion.gap(max(0, lift, keyboard)), goal: BoxMotion.gap(max(0, motion.lift, motion.keyboard)),
             reserved: BoxMotion.gap(max(0, motion.reserved)), full: BoxMotion.gap(motion.full), turn: turn, isEmpty: isEmpty, tail: tail
-        ), onFar: { [motion] in if motion.showsEnd != $0 { motion.showsEnd = $0 } })
+        ), motion: motion, onFar: { [motion] in if motion.showsEnd != $0 { motion.showsEnd = $0 } })
     }
 }
 
@@ -43,6 +43,7 @@ struct Follower: UIViewRepresentable {
     /// Goes up when the end was asked for, which stops a scroll view that is still rolling
     var jumps = 0
     var box: Box?
+    var motion: BoxMotion?
     /// The end of the chat went out of sight, or came back
     var onFar: (Bool) -> Void = { _ in }
 
@@ -70,6 +71,7 @@ struct Follower: UIViewRepresentable {
         view.isActive = isActive
         view.onFar = onFar
         if let box { view.follow(box) }
+        motion?.onRise = { [weak view] in view?.begin(BoxMotion.gap($0)) }
     }
     static func dismantleUIView(_ view: Glider, coordinator: ()) {
         view.isActive = false
@@ -202,17 +204,7 @@ struct Follower: UIViewRepresentable {
             guard let old, let scroll else { return }
             if new.turn != nil, new.turn != old.turn, old.raised > 0.5 { isSent = true }
             guard old.raised != new.raised else { return }
-            if !isRiding {
-                cover = scroll.adjustedContentInset.bottom - old.raised
-                isRiding = true
-                wasDragged = false
-                isFree = false
-                let now = Double(scroll.contentOffset.y)
-                if old.raised < 0.5 {
-                    isSent = false
-                    way = (now, share(of: scroll, from: now, to: max(new.goal, new.full)))
-                } else if way.map({ abs($0.start + old.raised * $0.share - now) > 2 }) ?? true { way = back(in: scroll, from: old.raised) }
-            }
+            if !isRiding { begin(from: old.raised, to: max(new.goal, new.full)) }
             if isSent, new.turn != nil, new.goal < old.raised { isFree = true }
             if scroll.isTracking {
                 wasDragged = true
@@ -224,6 +216,29 @@ struct Follower: UIViewRepresentable {
                 if speed > 300 { isFree = true } else { scroll.setContentOffset(scroll.contentOffset, animated: false) }
             }
             place()
+        }
+
+        /// The keyboard comes up to this height, and the page has not made room for it yet
+        func begin(_ top: Double) {
+            attach()
+            if !isRiding, let box { begin(from: box.raised, to: top) }
+        }
+
+        /// The box leaves its place, or the keyboard
+        private func begin(from raised: Double, to top: Double) {
+            guard let scroll else { return }
+            cover = scroll.adjustedContentInset.bottom - raised
+            isRiding = true
+            wasDragged = false
+            isFree = false
+            let now = Double(scroll.contentOffset.y)
+            if raised < 0.5 {
+                isSent = false
+                way = (now, share(of: scroll, from: now, to: top))
+            } else if way.map({ abs($0.start + raised * $0.share - now) > 2 }) ?? true { way = back(in: scroll, from: raised) }
+            #if DEBUG
+            Diary.note("leaves \(Int(raised)) for \(Int(top)), offset \(Int(now)), cover \(Int(cover)), way \(way.map { "\(Int($0.start)) \(Int($0.share * 100))%" } ?? "none")")
+            #endif
         }
 
         /// Free space below the last message is used up by the box alone. Spread over its whole way, the chat never starts or stops with a jolt.
@@ -273,6 +288,9 @@ struct Follower: UIViewRepresentable {
                 place()
                 isRiding = false
                 look()
+                #if DEBUG
+                if let scroll { Diary.note("arrives, raised \(Int(box?.raised ?? 0)), offset \(Int(scroll.contentOffset.y)), inset \(Int(scroll.adjustedContentInset.bottom))") }
+                #endif
                 #if DEBUG
                 if let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] {
                     try? links.joined(separator: "\n").write(toFile: folder + "/link.txt", atomically: true, encoding: .utf8)

@@ -20,6 +20,8 @@ import SwiftUI
     private(set) var jumps = 0
     func jump() { jumps += 1 }
 
+    /// The keyboard is about to come up to this height
+    @ObservationIgnored var onRise: (Double) -> Void = { _ in }
     @ObservationIgnored private var isOpening = false
     @ObservationIgnored private var turn = 0
     /// How high the keyboard was the last time, which is where a lifted box ends
@@ -53,7 +55,8 @@ import SwiftUI
 
     private func open() -> Bool {
         isOpening = true
-        after(0.9) { self.drop() }
+        // The first keyboard after a start can take long, and holds up the app meanwhile: the second wait only begins after that
+        after(0.9) { self.after(0.5) { self.drop() } }
         return true
     }
 
@@ -64,7 +67,14 @@ import SwiftUI
             UserDefaults.standard.set(height, forKey: "keyboardHeight")
         }
         // The chat is laid out once: before the box goes up, and after it came down. In between nothing but layers move.
-        if height > reserved { still { reserved = height } }
+        if height > reserved {
+            // iOS moves the chat along when it gets this room, so the chat has to know its place before
+            onRise(height)
+            still { reserved = height }
+        }
+        #if DEBUG
+        Diary.note("moves to \(Int(height)), reserved \(Int(reserved)), lift \(Int(lift))")
+        #endif
         withAnimation(Self.likeKeyboard, completionCriteria: .removed) { keyboard = height } completion: {
             if self.keyboard == height, self.reserved != height { self.still { self.reserved = height } }
         }
@@ -224,6 +234,19 @@ struct ReachesUp: ViewModifier {
         let text = String(format: "%d frames, middle %.1f ms, slowest tenth from %.1f ms, slowest %.1f ms, %d over 8.3 ms",
                           sorted.count, sorted[sorted.count / 2], sorted[sorted.count * 9 / 10], sorted[sorted.count - 1], sorted.count { $0 > 8.3 })
         try? text.write(toFile: folder + "/work.txt", atomically: true, encoding: .utf8)
+    }
+}
+#endif
+
+#if DEBUG
+/// What happened around the message box and when, for the tests
+@MainActor enum Diary {
+    private static var lines: [String] = []
+
+    static func note(_ text: String) {
+        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+        lines.append("\(Int(CACurrentMediaTime() * 1000) % 1_000_000) \(text)")
+        try? lines.suffix(80).joined(separator: "\n").write(toFile: folder + "/diary.txt", atomically: true, encoding: .utf8)
     }
 }
 #endif

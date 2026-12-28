@@ -24,10 +24,6 @@ struct BoxGestures: UIViewRepresentable {
         let mover = Mover()
         var motion: BoxMotion?
         private let finger = Finger()
-        #if DEBUG
-        /// What iOS said about the keyboard, for the tests
-        private var news: [String] = []
-        #endif
 
         init() {
             super.init(frame: .zero)
@@ -37,16 +33,27 @@ struct BoxGestures: UIViewRepresentable {
             addSubview(puller)
             finger.box = self
             NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoves), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+            for name in [UIResponder.keyboardDidShowNotification, UIResponder.keyboardDidHideNotification] {
+                NotificationCenter.default.addObserver(self, selector: #selector(keyboardArrived), name: name, object: nil)
+            }
+        }
+
+        /// Makes sure that the box is where the keyboard is, should iOS have changed its mind on the way without saying so
+        @objc private func keyboardArrived(_ note: Notification) {
+            guard let window, let motion, !finger.isDown, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let height = height(over: window.convert(end, from: window.screen.coordinateSpace).minY, in: window)
+            #if DEBUG
+            Diary.note("\(note.name == UIResponder.keyboardDidShowNotification ? "did show" : "did hide") \(Int(height)), box at \(Int(motion.keyboard)), text \(window.firstText != nil)")
+            #endif
+            guard height != motion.keyboard, height == 0 || window.firstText?.isDescendant(of: page ?? window) == true && puller.isActive() else { return }
+            motion.keyboardMoves(to: height)
         }
 
         @objc private func keyboardMoves(_ note: Notification) {
             guard let window, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             let height = height(over: window.convert(end, from: window.screen.coordinateSpace).minY, in: window)
             #if DEBUG
-            if let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] {
-                news.append("\(Int(CACurrentMediaTime() * 1000) % 1_000_000) \(Int(height)) text \(window.firstText != nil) active \(puller.isActive())")
-                try? news.joined(separator: " | ").write(toFile: folder + "/keyboard.txt", atomically: true, encoding: .utf8)
-            }
+            Diary.note("will be \(Int(height)), text \(window.firstText != nil), active \(puller.isActive())")
             #endif
             // Keyboards for other text are not for the box
             guard height == 0 || window.firstText?.isDescendant(of: page ?? window) == true && puller.isActive() else { return }
@@ -86,6 +93,7 @@ struct BoxGestures: UIViewRepresentable {
         weak var box: Anchor?
         /// iOS has said where the keyboard goes next
         var hasNews = false
+        var isDown: Bool { pan.state == .began || pan.state == .changed }
         private weak var list: UIScrollView?
         private var padding = 0.0
         private var top = 0.0

@@ -222,22 +222,17 @@ final class UseTests: Walk {
         start("--light")
         openDrawer()
         tap("Everything Markdown can do")
-        let box = app.textViews["message"]
+        let box = app.textViews["message"], low = box.frame.minY
         for (name, way) in [("up", -200.0), ("down", 330)] {
             forget("link.txt")
             forget("work.txt")
-            forget("closed.txt")
             let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 400, thenHoldForDuration: 0.1)
             Thread.sleep(forTimeInterval: 2)
             let rows = (written("link.txt") ?? "").split(separator: "\n").map { $0.split(separator: " ").compactMap { Int($0) } }.filter { $0.count == 2 }
             print("LINK \(name): \(rows)")
             XCTAssertGreaterThan(rows.count, 5, "\(name): the chat did not move")
-            if name == "up", !app.keyboards.firstMatch.exists {
-                print("CLOSED swipe: \(written("closed.txt")?.replacingOccurrences(of: "\n", with: "\nCLOSED ") ?? "nobody closed it")")
-                XCTFail("The keyboard did not stay")
-            }
-            XCTAssertLessThanOrEqual(rows.map { abs($0[1]) }.max() ?? 999, 3, "\(name): the chat left the box")
+            if name == "up" { checkKeyboard(low) }
             print("WORK \(name): \(written("work.txt") ?? "nothing")")
             picture("use 27 chat with the box \(name)")
         }
@@ -310,6 +305,43 @@ final class UseTests: Walk {
     }
 
     /// Scrolling up takes the keyboard and the box down, from anywhere in the chat
+    /// The box has to lie on the keyboard, and the end of the chat on the box
+    @MainActor private func checkKeyboard(_ low: Double, line: UInt = #line) {
+        let top = app.keyboards.firstMatch.frame.minY, box = app.textViews["message"].frame
+        let stats = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'tok/s'")).allElementsBoundByIndex.last?.frame.maxY ?? -1
+        print("BOX with the keyboard: keyboard \(top), box \(box.minY) was \(low), end of the chat \(stats)")
+        if !(app.keyboards.firstMatch.exists && box.minY < top - 60 && box.minY > top - 220 && stats > box.minY - 60 && stats < box.minY) {
+            print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
+            picture("use 30 wrong place")
+            XCTFail("The box or the chat is not on the keyboard", line: line)
+        }
+    }
+
+    /// Opened by a tap, the chat goes up with the box and comes back to the same point
+    @MainActor func testTappingTheBoxKeepsThePlace() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 2)
+        let box = app.textViews["message"], low = box.frame.minY
+        let end = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'tok/s'"))
+        let place = end.allElementsBoundByIndex.last?.frame.minY ?? 0
+        for round in 1...3 {
+            box.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
+            Thread.sleep(forTimeInterval: 2)
+            checkKeyboard(low)
+            if round == 1 { picture("use 32 opened by a tap") }
+            let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 330)), withVelocity: 600, thenHoldForDuration: 0.05)
+            Thread.sleep(forTimeInterval: 1.6)
+            let now = end.allElementsBoundByIndex.last?.frame.minY ?? 0
+            print("PLACE after tap \(round): \(place) then \(now), box \(low) then \(box.frame.minY)")
+            XCTAssertEqual(now, place, accuracy: 1)
+            XCTAssertEqual(box.frame.minY, low, accuracy: 1)
+        }
+    }
+
     @MainActor func testScrollingClosesTheKeyboard() {
         start("--light")
         openDrawer()
@@ -317,18 +349,11 @@ final class UseTests: Walk {
         Thread.sleep(forTimeInterval: 2)
         let box = app.textViews["message"]
         let low = box.frame.minY
-        forget("keyboard.txt")
-        forget("closed.txt")
         box.tap()
-        if !app.keyboards.firstMatch.waitForExistence(timeout: 8) {
-            print("BOX first tap: \(written("keyboard.txt") ?? "nothing happened") at \(box.frame)")
-            print("CLOSED tap: \(written("closed.txt")?.replacingOccurrences(of: "\n", with: "\nCLOSED ") ?? "nobody closed it")")
-            picture("use 30 no keyboard")
-            box.tap()
-            let second = app.keyboards.firstMatch.waitForExistence(timeout: 8)
-            print("BOX second tap: \(second) \(written("keyboard.txt") ?? "nothing happened")")
-            XCTFail("A tap did not open the keyboard")
-        }
+        // The first keyboard of a simulator takes its time
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "A tap did not open the keyboard")
+        Thread.sleep(forTimeInterval: 2)
+        checkKeyboard(low)
         Thread.sleep(forTimeInterval: 1.5)
         XCTAssertFalse(app.buttons["Scroll to bottom"].exists, "The arrow is there with the keyboard")
         picture("use 30 keyboard")

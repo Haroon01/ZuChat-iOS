@@ -64,11 +64,11 @@ jobs:
         run: |
           mkdir -p out
           (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
-          only=(); for t in testSwipesDoNotLockTheApp testPagesLeaveTheDrawerOpen testSwipingUpOpensTheKeyboard testTheChatMovesWithTheBox testBarsWhileSwipingBack testAssistantPanel testArrowAndTimes testTheBoxLeavesTheChatInPlace testFlickingTheDrawer testOtherColours testThinkingOpensDownwards testScrollingClosesTheKeyboard; do only+=("-only-testing:ZuChatUITests/UseTests/$t"); done
+          only=(); for t in testSwipesDoNotLockTheApp testPagesLeaveTheDrawerOpen testSwipingUpOpensTheKeyboard testTheChatMovesWithTheBox testBarsWhileSwipingBack testAssistantPanel testArrowAndTimes testTheBoxLeavesTheChatInPlace testTappingTheBoxKeepsThePlace testFlickingTheDrawer testOtherColours testThinkingOpensDownwards testScrollingClosesTheKeyboard; do only+=("-only-testing:ZuChatUITests/UseTests/$t"); done
           xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -parallel-testing-enabled NO "${only[@]}" \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 \
-            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/build.log | grep --line-buffered -E 'error:|TEST|Test Case|Executed|LINK|BOX|WORK|PLACE|SLIDE|CLOSED' || true
+            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/build.log | grep --line-buffered -E 'error:|TEST|Test Case|Executed|LINK|BOX|WORK|PLACE|SLIDE|DIARY' || true
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true
           (cd shots && zip -qr ../out/screenshots.zip .) || true
           rm -rf out/tests.xcresult

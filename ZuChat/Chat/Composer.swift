@@ -243,11 +243,16 @@ private struct InputBox: UIViewRepresentable {
         #if DEBUG
         /// Writes down who closes the keyboard, for the tests
         override func resignFirstResponder() -> Bool {
-            if let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] {
-                let names = Thread.callStackSymbols.dropFirst().prefix(28).map { $0.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true).dropFirst().joined(separator: " ").prefix(110) }
-                try? names.joined(separator: "\n").write(toFile: folder + "/closed.txt", atomically: true, encoding: .utf8)
-            }
+            let names = Thread.callStackSymbols.dropFirst().prefix(16).map { $0.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true).dropFirst().joined(separator: " ").prefix(100) }
+            Diary.note("closed by\n  " + names.joined(separator: "\n  "))
             return super.resignFirstResponder()
+        }
+
+        override func becomeFirstResponder() -> Bool {
+            Diary.note("opens")
+            let done = super.becomeFirstResponder()
+            Diary.note("opened \(done)")
+            return done
         }
         #endif
         override func paste(_ sender: Any?) { if !onPaste() { super.paste(sender) } }

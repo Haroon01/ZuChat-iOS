@@ -3,6 +3,8 @@ import SwiftUI
 /// Glides the scroll view it lies in to its end for as long as it is active, so that growing text moves up smoothly instead of line by line
 struct Follower: UIViewRepresentable {
     let isActive: Bool
+    /// Goes up when the end was asked for, which stops a scroll view that is still rolling
+    let jumps: Int
 
     func makeUIView(context: Context) -> Glider {
         let view = Glider()
@@ -10,7 +12,13 @@ struct Follower: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: Glider, context: Context) { view.isActive = isActive }
+    func updateUIView(_ view: Glider, context: Context) {
+        if view.jumps != jumps {
+            view.jumps = jumps
+            view.stopRolling()
+        }
+        view.isActive = isActive
+    }
     static func dismantleUIView(_ view: Glider, coordinator: ()) { view.isActive = false }
 
     final class Glider: UIView {
@@ -20,6 +28,14 @@ struct Follower: UIViewRepresentable {
         #if DEBUG
         private var samples: [Int] = []
         #endif
+
+        var jumps = 0
+
+        func stopRolling() {
+            guard let scroll, !scroll.isTracking else { return }
+            scroll.setContentOffset(scroll.contentOffset, animated: false)
+            y = scroll.contentOffset.y
+        }
 
         var isActive = false {
             didSet {

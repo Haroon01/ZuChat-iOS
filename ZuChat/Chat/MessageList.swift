@@ -22,6 +22,7 @@ struct MessageList: View {
     @State private var asksPrompt = false
     /// Keeps gliding to the end a little longer than the reply is written, as its text comes in later
     @State private var isSettling = false
+    @State private var jumps = 0
     @State private var settles = 0
 
     /// This much of a long sent message stays in view
@@ -107,7 +108,7 @@ struct MessageList: View {
             .padding(.top, 12)
             .padding(.bottom, 24)
             .animation(.smooth(duration: 0.42), value: stage)
-            .background { Follower(isActive: glides) }
+            .background { Follower(isActive: glides, jumps: jumps) }
         }
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
@@ -170,8 +171,11 @@ struct MessageList: View {
         .overlay(alignment: .bottom) {
             if isFar, !glides {
                 Button("Scroll to bottom", systemImage: "arrow.down") {
+                    // Also while the chat still rolls from a flick, which would let go of the end again
+                    isMoving = false
                     isPinned = false
                     isAtBottom = true
+                    jumps += 1
                     settle()
                 }
                 .labelStyle(.iconOnly)

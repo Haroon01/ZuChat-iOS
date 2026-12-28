@@ -236,6 +236,12 @@ final class UseTests: Walk {
         Thread.sleep(forTimeInterval: 2.5)
         XCTAssertFalse(arrow.exists)
         picture("use 24 at the end again")
+        // Also while the chat still rolls
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        arrow.tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertFalse(arrow.exists, "The arrow did nothing while the chat was moving")
         openDrawer()
         tap("Choosing a laptop")
         Thread.sleep(forTimeInterval: 1)

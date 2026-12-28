@@ -21,6 +21,11 @@ The chat list lies still under the chat, and only the chat moves (`SideBySide`).
 neither changes while a page comes or goes. `BoxMotion` and `BoxGestures` hold what a finger does with the message box.
 The search field filters the list in place by titles and by the index of all messages.
 
+Deleted chats wait a few seconds in `Engine.removed` and can come back. Unsent text is kept in `drafts.json`. Notifications and the
+progress card of iOS never show anything from a chat, not even its title.
+
+Glass is for controls, panels and the message box. Text to read, settings cards and the small icons in a chat stay without it.
+
 ## Rules
 
 - The bundle id stays `com.hrn.zuchat`: a new version then installs over the old one and keeps its data.

@@ -169,9 +169,7 @@ struct MessageRow: View {
                 Text(message.createdAt.formatted(date: .abbreviated, time: .shortened)).font(.caption2).foregroundStyle(.tertiary).padding(.leading, 6)
             }
         }
-        .padding(.horizontal, 4)
-        .padding(.trailing, display.showsTime ? 10 : 0)
-        .glassEffect(theme.glass.interactive(), in: .capsule)
+        .padding(.horizontal, -8)
     }
 
     private func action(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
@@ -181,7 +179,7 @@ struct MessageRow: View {
             .foregroundStyle(.secondary)
             .frame(width: 38, height: 34)
             .contentShape(.rect)
-            .buttonStyle(.plain)
+            .buttonStyle(Springy())
     }
 
     // MARK: Doing

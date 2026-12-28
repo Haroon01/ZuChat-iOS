@@ -31,14 +31,12 @@ import ZuChatCore
         NotificationCenter.default.addObserver(self, selector: #selector(entered), name: UIApplication.willEnterForegroundNotification, object: nil)
     }
 
-    private func title(_ session: Session) -> String { session.chat.title.nonBlank ?? "New Chat" }
-
     private func started(_ session: Session) {
         UIApplication.shared.isIdleTimerDisabled = true
         running.insert(session.id)
         // iOS shows a progress card for these, so only replies that take a while ask for it
         guard canContinue, task == nil else { return }
-        let request = BGContinuedProcessingTaskRequest(identifier: Self.identifier, title: title(session), subtitle: "Writing a reply")
+        let request = BGContinuedProcessingTaskRequest(identifier: Self.identifier, title: "ZuChat", subtitle: "Writing a reply")
         request.strategy = .fail
         Task {
             try? await Task.sleep(for: .seconds(4))
@@ -88,8 +86,9 @@ import ZuChatCore
 
     private func notify(_ session: Session, _ failed: Bool) {
         let content = UNMutableNotificationContent()
-        content.title = title(session)
-        content.body = failed ? "The reply failed" : session.chat.isAwaitingApproval ? "Waiting for your answer" : session.chat.preview.nonBlank ?? "Reply finished"
+        // Nothing from the chat, not even its title, as others may see the screen
+        content.title = "ZuChat"
+        content.body = failed ? "The reply failed" : session.chat.isAwaitingApproval ? "Waiting for your answer" : "Reply finished"
         content.sound = .default
         content.userInfo = ["chat": session.id]
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: session.id, content: content, trigger: nil))

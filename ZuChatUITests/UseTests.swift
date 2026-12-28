@@ -193,6 +193,30 @@ final class UseTests: Walk {
         picture("use 20 small box again")
     }
 
+    @MainActor func testUndoAndDrafts() {
+        start("--light")
+        openDrawer()
+        let chat = app.buttons["Choosing a laptop"]
+        XCTAssertTrue(chat.waitForExistence(timeout: 5))
+        chat.press(forDuration: 1)
+        tap("Delete")
+        XCTAssertTrue(app.staticTexts["Chat deleted"].waitForExistence(timeout: 3))
+        XCTAssertFalse(chat.exists)
+        picture("use 21 undo")
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(chat.waitForExistence(timeout: 3))
+        chat.tap()
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("Half a thou")
+        Thread.sleep(forTimeInterval: 2.5)
+        app.terminate()
+        start("--light", "--keep")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(app.textViews["message"].value as? String, "Half a thou")
+        picture("use 22 draft after a restart")
+    }
+
     @MainActor func testBackupsRestore() {
         forget("backup.txt")
         start("--light", "--backup")

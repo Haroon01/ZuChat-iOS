@@ -95,8 +95,7 @@ struct MermaidView: View {
                 Button("Preview", systemImage: "arrow.up.left.and.arrow.down.right") { isLarge = true }
                     .labelStyle(.iconOnly)
                     .font(.footnote)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
+                    .buttonStyle(Springy())
                     .padding(8)
             }
             .contentShape(.rect)

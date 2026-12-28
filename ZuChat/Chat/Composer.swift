@@ -97,6 +97,10 @@ struct Composer: View {
         .fullScreenCover(isPresented: $editsReasoning) {
             FullScreenEditor(text: Binding { app.editedReasoning ?? "" } set: { app.editedReasoning = $0 }, prompt: "Reasoning content")
         }
+        .task(id: session.draft) {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { app.saveDrafts() }
+        }
         .modifier(AttachmentPickers(source: $attaching, onPick: add))
         .onChange(of: app.editing?.id) { if app.editing != nil { isFocused = true } }
         .onChange(of: session.isRunning, initial: true) { UIApplication.shared.isIdleTimerDisabled = session.isRunning }

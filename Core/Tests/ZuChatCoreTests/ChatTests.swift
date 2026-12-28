@@ -26,6 +26,24 @@ import Testing
         #expect(usage.models.map(\.name) == ["Test Model"])
     }
 
+    @Test func removedChatsCanComeBack() async throws {
+        let engine = try testEngine(FakeTransport([say("Hello"), say("Hello")]))
+        let first = engine.newChat(), second = engine.newChat()
+        for session in [first, second] {
+            engine.send([.text("Hi")], in: session)
+            await finish(session)
+        }
+        engine.remove([first.id])
+        #expect(engine.chats.map(\.id) == [second.id] && engine.removed.count == 1)
+        engine.restoreRemoved()
+        #expect(engine.chats.count == 2)
+        #expect(await engine.open(first.id)?.chat.messages.count == 2)
+        engine.remove([first.id, second.id])
+        engine.emptyBin()
+        #expect(engine.chats.isEmpty && engine.removed.isEmpty)
+        #expect(try engine.store.chat(first.id) == nil)
+    }
+
     @Test func versions() async throws {
         let transport = FakeTransport([say("One"), say("Two"), say("Three")])
         let engine = try testEngine(transport)

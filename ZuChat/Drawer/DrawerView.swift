@@ -20,6 +20,7 @@ struct DrawerView: View {
     @State private var searchesAll = false
     /// The chats that match the search, with the message that does unless it is the title. nil without a search.
     @State private var found: [ID: SearchResult?]?
+    @State private var searched: [ChatSummary] = []
     @State private var isSelecting = false
     @State private var selected: Set<ID> = []
     @State private var asksDeleteSelected = false
@@ -34,6 +35,19 @@ struct DrawerView: View {
             BackupCard().padding(.horizontal, 12)
             profile
             search
+            if let undo = app.undo {
+                HStack {
+                    Text(undo == 1 ? "Chat deleted" : "\(undo) chats deleted").font(.subheadline.weight(.medium)).monospacedDigit()
+                    Spacer()
+                    Button("Undo") { app.undoRemoving() }.font(.subheadline.weight(.semibold)).buttonStyle(.glass)
+                }
+                .padding(.leading, 18)
+                .padding(.trailing, 6)
+                .frame(height: 46)
+                .glassEffect(theme.glass, in: .capsule)
+                .padding(.horizontal, 12)
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
+            }
             Group { if isSelecting { selection } else if query.isBlank { folders } else { scope } }.transition(.opacity)
             list
             }
@@ -148,14 +162,19 @@ struct DrawerView: View {
         try? await Task.sleep(for: .milliseconds(90))
         guard !Task.isCancelled else { return }
         let store = engine.store, query = query, assistants = searchesAll ? nil : [engine.settings.assistantID]
-        let messages = await Task.detached { try? store.searchChats(query, assistants: assistants) }.value ?? [:]
+        let (messages, chats) = await Task.detached {
+            ((try? store.searchChats(query, assistants: assistants)) ?? [:], (try? store.chats(of: assistants?.first)) ?? [])
+        }.value
         guard !Task.isCancelled else { return }
         let words = query.split(whereSeparator: \.isWhitespace)
         var new: [ID: SearchResult?] = messages.mapValues { $0 }
-        for chat in engine.chats where new[chat.id] == nil && words.allSatisfy({ chat.title.localizedStandardContains($0) }) {
+        for chat in chats where new[chat.id] == nil && words.allSatisfy({ chat.title.localizedStandardContains($0) }) {
             new.updateValue(nil, forKey: chat.id)
         }
-        withAnimation(.snappy) { found = new }
+        withAnimation(.snappy) {
+            searched = chats
+            found = new
+        }
     }
 
     /// Takes the place of the folders during a search, which looks in all of them
@@ -184,7 +203,7 @@ struct DrawerView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 8)
         .confirmation("Confirm Delete", isPresented: $asksDeleteSelected, message: "The \(selected.count) selected conversations will be deleted. This can't be undone.") {
-            selected.forEach(app.remove)
+            app.remove(Array(selected))
             endSelection()
         }
     }
@@ -267,7 +286,8 @@ struct DrawerView: View {
     private var days: [Day] {
         let sort = engine.settings.display.sort
         let date = { (chat: ChatSummary) in sort == .updated ? chat.updatedAt : chat.createdAt }
-        let chats = engine.chats.filter { chat in
+        // Other assistants' chats are only loaded for a search
+        let chats = (found == nil ? engine.chats : searched.filter { !engine.removed.contains($0.id) }).filter { chat in
             if let found { found[chat.id] != nil } else { chat.assistantID == engine.settings.assistantID && chat.folderID == app.folder }
         }.sorted { date($0) > date($1) }
         var days: [Day] = []
@@ -358,7 +378,7 @@ struct DrawerView: View {
                     selected = [chat.id]
                 }
             }
-            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { app.remove(chat.id) } }
+            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { app.remove([chat.id]) } }
         }
     }
 

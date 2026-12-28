@@ -42,6 +42,8 @@ public struct Failure: Identifiable, Sendable, Hashable {
     public var settings: Settings { didSet { if settings != oldValue { settingsChanged(oldValue) } } }
     public private(set) var chats: [ChatSummary] = []
     public private(set) var folders: [Folder] = []
+    /// Deleted by the user but still there, so that they can come back
+    public private(set) var removed: Set<ID> = []
     public private(set) var failures: [Failure] = []
     public private(set) var sessions: [ID: Session] = [:]
 
@@ -95,7 +97,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     public func reload() {
         attempt("Failed to load chats") {
-            chats = try store.chats(of: settings.assistantID)
+            chats = try store.chats(of: settings.assistantID).filter { !removed.contains($0.id) }
             folders = try store.folders(of: settings.assistantID)
         }
     }
@@ -454,12 +456,34 @@ public struct Failure: Identifiable, Sendable, Hashable {
         reload()
     }
 
-    public func deleteChat(_ id: ID) {
-        sessions[id]?.task?.cancel()
-        sessions[id]?.saved = nil
-        sessions[id] = nil
-        attempt("Failed to delete the chat") { try store.deleteChat(id) }
+    /// Takes chats out of the list. They are deleted by `emptyBin`, and `restoreRemoved` brings them back until then.
+    public func remove(_ ids: [ID]) {
+        for id in ids {
+            guard let session = sessions[id] else { continue }
+            if session.isSaved { save(session) }
+            session.task?.cancel()
+            session.saved = nil
+            sessions[id] = nil
+        }
+        removed.formUnion(ids)
         reload()
+    }
+
+    public func restoreRemoved() {
+        removed = []
+        reload()
+    }
+
+    public func emptyBin() {
+        guard !removed.isEmpty else { return }
+        for id in removed { attempt("Failed to delete the chat") { try store.deleteChat(id) } }
+        removed = []
+        reload()
+    }
+
+    public func deleteChat(_ id: ID) {
+        remove([id])
+        emptyBin()
     }
 
     public func addFolder(_ name: String) {
@@ -522,6 +546,8 @@ public struct Failure: Identifiable, Sendable, Hashable {
     // MARK: Backups
 
     public func restore(_ archive: URL, _ contents: Store.BackupContents) async throws -> Store.Restored {
+        // Their ids can be in the backup too
+        emptyBin()
         for session in sessions.values { session.task?.cancel() }
         sessions = [:]
         saveTask?.cancel()

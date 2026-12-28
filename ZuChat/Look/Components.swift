@@ -26,6 +26,16 @@ struct Page<Content: View>: View {
     }
 }
 
+/// For plain icons in a chat, which is no place for glass: they give way under the finger and spring back
+struct Springy: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(.primary.opacity(configuration.isPressed ? 0.1 : 0), in: .circle)
+            .scaleEffect(configuration.isPressed ? 0.82 : 1)
+            .animation(.spring(duration: 0.28, bounce: 0.45), value: configuration.isPressed)
+    }
+}
+
 struct IconCircle: View {
     @Environment(\.theme) private var theme
     let symbol: String

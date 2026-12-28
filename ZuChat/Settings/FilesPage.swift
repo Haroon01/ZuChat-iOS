@@ -94,7 +94,7 @@ struct FilesPage: View {
                 .confirmation(
                     "Delete All Conversations", isPresented: $asksDeleteAll,
                     message: "Are you sure you want to delete all conversations of \(engine.settings.assistant.title)? This action cannot be undone."
-                ) { ownChats.forEach(app.remove) }
+                ) { app.remove(ownChats) }
         }
         .listRowBackground(theme.card)
     }

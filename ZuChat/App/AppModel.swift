@@ -24,6 +24,10 @@ enum Route: Hashable {
     private(set) var editing: Message?
     var editedReasoning: String?
     var toast: String?
+    /// Chats that were just deleted and can come back
+    private(set) var undo: Int?
+    @ObservationIgnored private var undoing: Task<Void, Never>?
+    @ObservationIgnored private var drafts = Drafts()
     @ObservationIgnored private let background: BackgroundReplies
 
     init(_ engine: Engine) {
@@ -32,7 +36,13 @@ enum Route: Hashable {
         session = engine.newChat()
         UserDefaults.standard.set(launches + 1, forKey: "launches")
         background.onOpen = { [weak self] id in Task { await self?.open(id) } }
-        if !newChatOnLaunch, let last = engine.chats.max(by: { $0.updatedAt < $1.updatedAt }) { Task { await open(last.id) } }
+        drafts = Drafts.load()
+        if let id = drafts.open, drafts.texts[id] != nil {
+            // Back to the message that was being written
+            Task { await open(id) }
+        } else if let text = drafts.new {
+            session.draft = text
+        } else if !newChatOnLaunch, let last = engine.chats.max(by: { $0.updatedAt < $1.updatedAt }) { Task { await open(last.id) } }
         Task {
             await engine.memory.resume()
         }
@@ -56,6 +66,7 @@ enum Route: Hashable {
         if editing != nil { endEditing() }
         path = []
         withAnimation(.smooth(duration: 0.3)) { isDrawerOpen = false }
+        if session.draft.isEmpty, let text = drafts.texts[session.id] { session.draft = text }
         self.session = session
         engine.close(except: session.id)
     }
@@ -109,14 +120,36 @@ enum Route: Hashable {
     }
 
     func deleteChat(_ id: ID) {
-        engine.deleteChat(id)
-        if id == session.id { show(engine.newChat(folder: folder)) }
+        let isShown = id == session.id
+        remove([id])
+        if isShown { show(session) }
     }
 
-    /// Deletes a chat from a list, which stays open
-    func remove(_ id: ID) {
-        engine.deleteChat(id)
-        if id == session.id { session = engine.newChat(folder: folder) }
+    /// Deletes chats from a list, which stays open. For a few seconds they can come back.
+    func remove(_ ids: [ID]) {
+        engine.remove(ids)
+        if ids.contains(session.id) { session = engine.newChat(folder: folder) }
+        withAnimation(.snappy) { undo = engine.removed.count }
+        undoing?.cancel()
+        undoing = Task {
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { emptyBin() }
+        }
+    }
+
+    func undoRemoving() {
+        undoing?.cancel()
+        withAnimation(.snappy) {
+            engine.restoreRemoved()
+            undo = nil
+        }
+    }
+
+    private func emptyBin() {
+        undoing?.cancel()
+        engine.removed.forEach { drafts.texts[$0] = nil }
+        engine.emptyBin()
+        withAnimation(.snappy) { undo = nil }
     }
 
     func say(_ text: String) {
@@ -131,13 +164,50 @@ enum Route: Hashable {
     func restored(_ launches: Int?) {
         if let launches { UserDefaults.standard.set(max(launches, self.launches), forKey: "launches") }
         folder = nil
+        undoing?.cancel()
+        undo = nil
         session = engine.newChat()
+    }
+
+    /// Keeps what was typed but not sent, in case iOS ends the app
+    func saveDrafts() {
+        guard editing == nil else { return }
+        for other in engine.sessions.values where other.isSaved { drafts.texts[other.id] = other.draft.nonBlank }
+        drafts.new = session.isSaved ? nil : session.draft.nonBlank
+        drafts.open = session.isSaved && session.draft.nonBlank != nil ? session.id : nil
+        drafts.save()
     }
 
     /// Saves everything before iOS may end the app
     func left() {
+        emptyBin()
+        saveDrafts()
         engine.saveAll()
         CrashReport.settled()
+    }
+}
+
+/// Messages that were typed but not sent
+struct Drafts: Codable, Equatable {
+    /// By chat
+    var texts: [ID: String] = [:]
+    /// In a chat that has no messages yet
+    var new: String?
+    /// The chat on screen, if something was typed in it
+    var open: ID?
+
+    private static var url: URL { Launch.folder.appending(path: CommandLine.arguments.contains("--demo") ? "demo-drafts.json" : "drafts.json") }
+
+    static func load() -> Drafts {
+        #if DEBUG
+        if CommandLine.arguments.contains("--demo"), !CommandLine.arguments.contains("--keep") { try? FileManager.default.removeItem(at: url) }
+        #endif
+        return (try? JSONDecoder().decode(Drafts.self, from: Data(contentsOf: url))) ?? Drafts()
+    }
+
+    func save() {
+        try? FileManager.default.createDirectory(at: Launch.folder, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(self).write(to: Self.url, options: .atomic)
     }
 }
 

@@ -101,8 +101,8 @@ private struct Fade: View {
 
     var body: some View {
         ZStack {
-            Blur(strength: 0.4)
-            color.opacity(0.72)
+            Rectangle().fill(.ultraThinMaterial)
+            color.opacity(0.66)
         }
         .mask {
             VStack(spacing: 0) {

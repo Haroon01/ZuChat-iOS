@@ -135,6 +135,7 @@ final class SheetController: UIViewController {
 
     /// Under a finger. iOS cannot move a blur by itself, so it follows the sheet from frame to frame while that is on its way.
     func focus(_ progress: Double) { blur.strength = progress * 0.32 }
+    func restFocus() { blur.rest() }
 
     func followFocus(_ on: Bool) {
         guard on else { return clock.stop() }
@@ -211,6 +212,7 @@ extension UISpringTimingParameters {
             guard let self, self.animator === animator else { return }
             sheet.followFocus(false)
             sheet.focus(end)
+            sheet.restFocus()
         }
         animator.startAnimation()
         self.animator = animator

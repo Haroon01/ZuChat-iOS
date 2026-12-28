@@ -12,6 +12,15 @@ final class BlurView: UIVisualEffectView {
         }
     }
 
+    /// It stays as it is now. For iOS an animation would otherwise be on its way for as long as the blur can be seen.
+    func rest() {
+        guard let animator else { return }
+        animator.stopAnimation(false)
+        animator.finishAnimation(at: .current)
+        self.animator = nil
+        if strength == 0 { effect = nil }
+    }
+
     init() {
         super.init(effect: nil)
         isUserInteractionEnabled = false
@@ -49,11 +58,4 @@ final class BlurView: UIVisualEffectView {
         prepare()
         animator?.fractionComplete = strength
     }
-}
-
-struct Blur: UIViewRepresentable {
-    let strength: Double
-
-    func makeUIView(context: Context) -> BlurView { BlurView() }
-    func updateUIView(_ view: BlurView, context: Context) { view.strength = strength }
 }

@@ -1,5 +1,7 @@
 #!/bin/bash
 # Attaches everything in out/ to the pre-release with the given name
+# Left behind when the tests ran out of time
+rm -rf out/tests.xcresult
 gh release delete "$1" --yes --cleanup-tag || true
 case "$1" in
     # The names hold the date, so the last one is the newest

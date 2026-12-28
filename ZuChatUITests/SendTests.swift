@@ -42,8 +42,19 @@ final class SendTests: Walk {
         waitForReply()
         Thread.sleep(forTimeInterval: 4)
         picture("pin 2 done")
-        let sent = app.staticTexts["Stay up there"].firstMatch
-        XCTAssertTrue(sent.exists && sent.frame.minY > 60 && sent.frame.minY < 330, "The message is at \(sent.frame)")
+        let sent = app.staticTexts["Stay up there"].firstMatch, place = sent.frame.minY
+        print("PLACE of the sent message: \(place)")
+        print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
+        XCTAssertTrue(place > 130 && place < 230, "The message is at \(sent.frame)")
+        // It is there again after the keyboard was open
+        box.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 3)
+        let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 330)), withVelocity: 600, thenHoldForDuration: 0.05)
+        Thread.sleep(forTimeInterval: 2)
+        picture("pin 3 after the keyboard")
+        XCTAssertEqual(sent.frame.minY, place, accuracy: 1)
     }
 
     @MainActor func testSheets() {

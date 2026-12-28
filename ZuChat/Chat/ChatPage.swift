@@ -8,7 +8,6 @@ struct ChatPage: View {
     let session: Session
     @State private var asksTitle = false
     @State private var title = ""
-    @State private var top = 110.0
     @State private var motion = BoxMotion()
     @Namespace private var glass
 
@@ -17,7 +16,6 @@ struct ChatPage: View {
         MessageList(session: session, assistant: assistant, motion: motion)
             .background {
                 Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                    if top != frame.minY { top = frame.minY }
                     if frame.height > 0 { app.peek.visible = frame.minY...frame.maxY }
                 }
             }
@@ -27,7 +25,7 @@ struct ChatPage: View {
                 GlassEffectContainer(spacing: 10) {
                     VStack(spacing: 8) {
                         FailureCards(chatID: session.id)
-                        Composer(session: session, motion: motion, top: top).glassEffectID("box", in: glass)
+                        Composer(session: session, motion: motion).glassEffectID("box", in: glass)
                     }
                     .overlay(alignment: .top) { EndArrow(motion: motion, glass: glass).alignmentGuide(.top) { $0[.bottom] + 14 } }
                 }

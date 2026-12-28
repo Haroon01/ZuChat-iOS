@@ -58,8 +58,10 @@ class Walk: XCTestCase {
     }
 
     @MainActor func waitForReply() {
-        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5), "No reply was started")
+        // On a slow simulator it can be over by now
+        _ = app.buttons["Stop"].waitForExistence(timeout: 2)
         XCTAssertTrue(app.buttons["Stop"].waitForNonExistence(timeout: 30), "The reply did not end")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'a made-up reply'")).firstMatch.exists, "There is no reply")
     }
 
     @MainActor func back() { app.navigationBars.buttons["BackButton"].firstMatch.tap() }

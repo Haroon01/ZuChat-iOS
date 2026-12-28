@@ -20,6 +20,8 @@ struct MessageList: View {
     @State private var fills = false
     /// Where the last message ends
     @State private var tail = Place()
+    /// Where the part of the sent message is that stays in view
+    @State private var question = Place()
     @State private var asksPrompt = false
     /// Keeps gliding to the end a little longer than the reply is written, as its text comes in later
     @State private var isSettling = false
@@ -36,7 +38,7 @@ struct MessageList: View {
             isWriting: session.isRunning && isLast && !session.isCompressing, isLast: isLast
         )
         .overlay(alignment: .bottom) {
-            if isQuestion { Color.clear.frame(height: min(Self.peek, max(1, questionHeight))).id("question").allowsHitTesting(false) }
+            if isQuestion { PlaceReader(place: question).frame(height: min(Self.peek, max(1, questionHeight))).allowsHitTesting(false) }
         }
         .onGeometryChange(for: Double.self) { isQuestion ? $0.size.height : 0 } action: { if $0 > 0 { questionHeight = $0 } }
         .modifier(Peeking(peek: app.peek, date: node.message.createdAt))
@@ -113,7 +115,7 @@ struct MessageList: View {
 
     var body: some View {
         let nodes = session.chat.nodes
-        let glides = (session.isRunning || isSettling) && isAtBottom && !isPinned
+        let glides = isPinned ? isSettling : (session.isRunning || isSettling) && isAtBottom
         let isRunning = session.isRunning
         // The last question and its reply are one item, at least as tall as the screen, so that the question can stay at the top
         let start = turn.flatMap { id in nodes.firstIndex { $0.id == id } } ?? nodes.count
@@ -134,7 +136,7 @@ struct MessageList: View {
             .padding(.top, 12)
             .padding(.bottom, 24)
             .animation(.smooth(duration: 0.42), value: stage)
-            .background { RidesBox(motion: motion, isActive: glides, jumps: jumps, turn: isPinned ? turn : nil, isEmpty: nodes.isEmpty, tail: tail) }
+            .background { RidesBox(motion: motion, isActive: glides, jumps: jumps, turn: isPinned ? turn : nil, isEmpty: nodes.isEmpty, tail: tail, question: question) }
         }
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(isAtBottom && !isPinned && !glides && !isMoving ? .bottom : .top, for: .sizeChanges)
@@ -148,11 +150,7 @@ struct MessageList: View {
             // Only a finger lets go of the end; a growing reply does not
             if new { isAtBottom = true } else if isMoving { isAtBottom = false }
         }
-        .onScrollGeometryChange(for: Double.self) { $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom } action: {
-            height = $1
-            // The screen grows when the keyboard closes after sending
-            if isPinned, motion.reserved == 0 { Task { withAnimation(.smooth(duration: 0.3)) { reader.scrollTo("question", anchor: .top) } } }
-        }
+        .onScrollGeometryChange(for: Double.self) { $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom } action: { height = $1 }
         .onScrollPhaseChange { _, phase, space in
             isMoving = phase == .interacting || phase == .decelerating
             if phase == .interacting {
@@ -170,13 +168,7 @@ struct MessageList: View {
                 turn = sent.id
                 isPinned = true
                 fills = true
-                Task {
-                    // The new item has to be laid out before it can be scrolled to
-                    try? await Task.sleep(for: .milliseconds(60))
-                    withAnimation(.smooth(duration: 0.45)) { reader.scrollTo("question", anchor: .top) }
-                    try? await Task.sleep(for: .milliseconds(600))
-                    if isPinned { withAnimation(.smooth(duration: 0.3)) { reader.scrollTo("question", anchor: .top) } }
-                }
+                settle()
             } else if new == old + 1, nodes.last?.message.role == .user {
                 isAtBottom = true
             }

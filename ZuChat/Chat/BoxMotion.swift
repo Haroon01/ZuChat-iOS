@@ -6,8 +6,12 @@ import SwiftUI
     private(set) var lift = 0.0
     /// 0 is the normal box and 1 fills the screen up to the top bar
     private(set) var stretch = 0.0
-    /// How much taller the box can get
-    @ObservationIgnored var room = 0.0
+    /// How much taller the box can get: up to the bar at the top, from where it lies now
+    private(set) var room = 0.0
+    /// How high the page is between that bar and the place of the box
+    @ObservationIgnored var space: () -> Double = { 0 }
+    /// Without what it was stretched
+    @ObservationIgnored private var height = 0.0
     private(set) var isExpanded = false
 
     /// How far the keyboard reaches over the bottom of the page
@@ -80,7 +84,10 @@ import SwiftUI
         #if DEBUG
         Diary.note("moves to \(Int(height)), reserved \(Int(reserved)), lift \(Int(lift))")
         #endif
-        withAnimation(Self.likeKeyboard, completionCriteria: .removed) { keyboard = height } completion: {
+        withAnimation(Self.likeKeyboard, completionCriteria: .removed) {
+            keyboard = height
+            if isExpanded { measure() }
+        } completion: {
             if self.keyboard == height, self.reserved != height {
                 self.still { self.reserved = height }
                 self.remind(nil)
@@ -139,7 +146,17 @@ import SwiftUI
 
     // MARK: Growing
 
+    /// The box without what it was stretched has this height, as with more text or a picture in it
+    func sized(_ new: Double) {
+        guard abs(new - height) > 0.5 else { return }
+        height = new
+        if isExpanded { measure() }
+    }
+
+    private func measure() { room = max(0, space() - height - Self.gap(max(0, keyboard))) }
+
     func expand(_ open: Bool) {
+        if open { measure() }
         isExpanded = open
         let spring = Animation.spring(duration: 0.45, bounce: 0)
         withAnimation(spring) { stretch = open ? 1 : 0 }

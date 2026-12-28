@@ -13,8 +13,6 @@ struct Composer: View {
     @State private var picksReasoning = false
     @State private var showsMore = false
     let motion: BoxMotion
-    /// Where the bar at the top ends
-    let top: Double
     @State private var attaching: AttachmentSource?
     /// Waits for the panel to be gone, as iOS shows one thing at a time
     @State private var chosen: AttachmentSource?
@@ -88,10 +86,7 @@ struct Composer: View {
         .contentShape(.rect(cornerRadius: Corner.box))
         .onTapGesture { isFocused = true }
         .modifier(ReachesUp(motion: motion))
-        .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { minY in
-            let room = max(0, minY - top - 8)
-            if motion.room != room { motion.room = room }
-        }
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { motion.sized($0) }
         .padding(.horizontal, 10)
         .fullScreenCover(isPresented: $editsReasoning) {
             FullScreenEditor(text: Binding { app.editedReasoning ?? "" } set: { app.editedReasoning = $0 }, prompt: "Reasoning content")

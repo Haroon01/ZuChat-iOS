@@ -12,6 +12,7 @@ struct BoxGestures: UIViewRepresentable {
     func makeUIView(context: Context) -> Anchor { Anchor() }
     func updateUIView(_ view: Anchor, context: Context) {
         view.motion = motion
+        motion.space = { [weak view] in view?.space ?? 0 }
         (view.puller.motion, view.puller.isActive) = (motion, isActive)
         (view.mover.motion, view.mover.isActive, view.mover.onOpen) = (motion, isActive, onOpen)
     }
@@ -67,7 +68,14 @@ struct BoxGestures: UIViewRepresentable {
 
         private func height(over top: Double, in window: UIWindow) -> Double { max(0, window.bounds.maxY - top - window.safeAreaInsets.bottom) }
 
-        private var page: UIView? { chat }
+        private var page: UIView? { chat?.view }
+
+        /// From below the bar at the top to where the box ends, with some air under the bar
+        var space: Double {
+            guard let window else { return 0 }
+            let bar = chat.map { $0.navigationBar.convert($0.navigationBar.bounds, to: window).maxY } ?? window.safeAreaInsets.top
+            return window.bounds.height - window.safeAreaInsets.bottom - 2 - bar - 8
+        }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
@@ -319,11 +327,11 @@ struct BoxGestures: UIViewRepresentable {
 }
 
 private extension UIView {
-    /// The view of the chat page
-    var chat: UIView? {
+    /// Holds the chat page and its bar
+    var chat: UINavigationController? {
         var next: UIResponder? = self
         while let current = next {
-            if let bars = current as? UINavigationController { return bars.view }
+            if let bars = current as? UINavigationController { return bars }
             next = current.next
         }
         return nil

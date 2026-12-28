@@ -23,7 +23,8 @@ a page and its bar move as one, and no bar is ever hidden or shown during a swip
 `Follower` moves the chat with the box. It keeps the point where the chat was when the box left its place and works out every other
 position from that, so the chat comes back to the same point. After every change that no finger makes,
 `BoxMotion` raises `changes` a moment later: iOS sometimes draws a view with the old value in the middle of a change and then leaves it there.
-Only the box opens the keyboard; the chat just scrolls and bounces.
+A message that is kept at the top is moved there by `Follower` too:
+two things that move the chat at once ended in the wrong place. Only the box opens the keyboard; the chat just scrolls and bounces.
 Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS:
 letting them grow out of their button adds a second swipe that closes them too early.
 The search field filters the list in place by titles and by the index of all messages.

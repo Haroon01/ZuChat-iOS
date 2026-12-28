@@ -11,6 +11,7 @@ struct Rider: View, Animatable {
     let turn: String?
     let isEmpty: Bool
     let tail: Place
+    let question: Place
 
     var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(lift, keyboard) }
@@ -20,7 +21,7 @@ struct Rider: View, Animatable {
     var body: some View {
         Follower(isActive: isActive, jumps: jumps, box: Follower.Box(
             raised: BoxMotion.gap(max(0, lift, keyboard)), goal: BoxMotion.gap(max(0, motion.lift, motion.keyboard)),
-            reserved: BoxMotion.gap(max(0, reserved)), full: BoxMotion.gap(motion.full), turn: turn, isEmpty: isEmpty, tail: tail
+            reserved: BoxMotion.gap(max(0, reserved)), full: BoxMotion.gap(motion.full), turn: turn, isEmpty: isEmpty, tail: tail, question: question
         ), motion: motion, onFar: { [motion] in if motion.showsEnd != $0 { motion.showsEnd = $0 } })
     }
 }
@@ -33,10 +34,11 @@ struct RidesBox: View {
     let turn: String?
     let isEmpty: Bool
     let tail: Place
+    let question: Place
 
     var body: some View {
         let _ = motion.changes
-        Rider(lift: motion.lift, keyboard: motion.keyboard, reserved: motion.reserved, motion: motion, isActive: isActive, jumps: jumps, turn: turn, isEmpty: isEmpty, tail: tail)
+        Rider(lift: motion.lift, keyboard: motion.keyboard, reserved: motion.reserved, motion: motion, isActive: isActive, jumps: jumps, turn: turn, isEmpty: isEmpty, tail: tail, question: question)
     }
 }
 
@@ -59,6 +61,8 @@ struct Follower: UIViewRepresentable {
         let isEmpty: Bool
         /// Lies where the last message ends: there can be free space below it
         let tail: Place
+        /// Lies on the part of that sent message that stays in view
+        let question: Place
     }
 
     func makeUIView(context: Context) -> Glider {
@@ -106,6 +110,7 @@ struct Follower: UIViewRepresentable {
                     clock.start { [weak self] in self?.step($0) }
                 } else {
                     clock.stop()
+                    isSent = false
                     look()
                     #if DEBUG
                     if samples.count > 30, let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] {
@@ -138,7 +143,7 @@ struct Follower: UIViewRepresentable {
         private var way: (start: Double, share: Double)?
         /// The chat was at its end when the box left
         private var isAtEnd = false
-        /// A message was sent while the keyboard was open, and is on its way to the top
+        /// A message was sent, and is on its way to the top
         private var isSent = false
         /// How fast the finger that let go of the chat was
         private var speed = 0.0
@@ -175,7 +180,7 @@ struct Follower: UIViewRepresentable {
 
         /// A chat that rode from its end keeps to it, should a picture or a diagram get its real height on the way
         private func contentGrew(by more: Double) {
-            if more != 0, isRiding, isAtEnd, !isFree, !isActive, let scroll, let way {
+            if more != 0, isRiding, isAtEnd, !isFree, !isActive, box?.turn == nil, let scroll, let way {
                 self.way?.start = max(way.start + more, -Double(scroll.adjustedContentInset.top))
                 place()
                 #if DEBUG
@@ -223,10 +228,15 @@ struct Follower: UIViewRepresentable {
             }
             attach()
             guard let old, let scroll else { return }
-            if new.turn != nil, new.turn != old.turn, old.raised > 0.5 { isSent = true }
+            if new.turn != nil, new.turn != old.turn {
+                (isSent, isFree) = (true, false)
+                way = (Double(scroll.contentOffset.y), 0)
+                #if DEBUG
+                Diary.note("sent, raised \(Int(new.raised)), offset \(Int(scroll.contentOffset.y)), riding \(isRiding)")
+                #endif
+            }
             guard old.raised != new.raised else { return }
             if !isRiding { begin(from: old.raised, to: max(new.goal, new.full)) }
-            if isSent, new.turn != nil, new.goal < old.raised { isFree = true }
             if scroll.isTracking {
                 wasDragged = true
             } else if wasDragged {
@@ -257,6 +267,9 @@ struct Follower: UIViewRepresentable {
             if raised < 0.5 {
                 isSent = false
                 way = (now, share(of: scroll, from: now, to: top))
+            } else if isSent {
+                // On its way to the top, whatever the box does
+                way = (now, 0)
             } else if way.map({ abs($0.start + raised * $0.share - now) > 2 }) ?? true { way = back(in: scroll, from: raised) }
             #if DEBUG
             Diary.note("leaves \(Int(raised)) for \(Int(top)), offset \(Int(now)), cover \(Int(cover)), way \(way.map { "\(Int($0.start)) \(Int($0.share * 100))%" } ?? "none")")
@@ -286,7 +299,6 @@ struct Follower: UIViewRepresentable {
             guard isRiding, !wasDragged, let box, let scroll, !scroll.isTracking else { return nil }
             if isFree {
                 // The box takes the end of the chat down with it, also while that still rolls
-                guard !isSent else { return nil }
                 let limit = last(of: scroll, box.raised)
                 return scroll.contentOffset.y > limit ? limit : nil
             }
@@ -324,10 +336,21 @@ struct Follower: UIViewRepresentable {
 
         // MARK: To the end
 
+        /// Where the chat glides to: its end, or a sent message that then stays at the top. Nowhere once that is there.
+        private func goal(in scroll: UIScrollView) -> Double? {
+            let inset = scroll.adjustedContentInset, first = -Double(inset.top)
+            guard let box else { return max(first, Double(scroll.contentSize.height + inset.bottom - scroll.bounds.height)) }
+            if box.turn != nil {
+                guard isSent else { return nil }
+                // As far as the free space below it lets it go. A list that is scrolled up far makes it only on the way down.
+                if let view = box.question.view, view.window != nil { return max(first, Double(view.convert(view.bounds, to: scroll).minY) + first - 16) }
+            }
+            return max(first, end(of: scroll, box.raised))
+        }
+
         /// A message was sent and the keyboard goes: the chat stays with the box, and the new message comes up at the same time
         private func glideAlong(_ seconds: Double) {
-            guard !isFree, !wasDragged, let box, let scroll, !scroll.isTracking, let way else { return }
-            let goal = max(-Double(scroll.adjustedContentInset.top), end(of: scroll, box.raised))
+            guard !isFree, !wasDragged, let box, let scroll, !scroll.isTracking, let way, let goal = goal(in: scroll) else { return }
             self.way?.start += (goal - way.start - box.raised * way.share) * (1 - exp(-seconds * 9))
             place()
         }
@@ -335,10 +358,8 @@ struct Follower: UIViewRepresentable {
         private func step(_ seconds: Double) {
             if isRiding { return glideAlong(seconds) }
             guard let scroll, !scroll.isTracking, !scroll.isDecelerating else { return }
-            let inset = scroll.adjustedContentInset
-            if let box { cover = inset.bottom - box.raised }
-            let last: Double = if let box { end(of: scroll, box.raised) } else { Double(scroll.contentSize.height + inset.bottom - scroll.bounds.height) }
-            let goal = max(-Double(inset.top), last)
+            if let box { cover = scroll.adjustedContentInset.bottom - box.raised }
+            guard let goal = goal(in: scroll) else { return }
             if abs(scroll.contentOffset.y - y) > 1.5 { y = scroll.contentOffset.y }
             let gap = goal - y
             y = abs(gap) < 0.4 ? goal : y + gap * (1 - exp(-seconds * 9))

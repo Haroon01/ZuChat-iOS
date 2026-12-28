@@ -98,10 +98,10 @@ struct MessageList: View {
         let start = turn.flatMap { id in nodes.firstIndex { $0.id == id } } ?? nodes.count
         ScrollViewReader { reader in
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 18) {
+            LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(nodes[..<start]) { row($0, nodes) }
                 if start < nodes.count {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 12) {
                         ForEach(nodes[start...]) { row($0, nodes) }
                         ending(isRunning)
                     }
@@ -245,14 +245,14 @@ private struct WaitingRow: View {
         HStack(spacing: 10) {
             Image(systemName: "ellipsis")
                 .font(.title2.weight(.bold))
-                .foregroundStyle(theme.accent)
+                .foregroundStyle(.secondary)
                 .symbolEffect(.variableColor.iterative.dimInactiveLayers, options: .repeating)
             if let status { Text(status).font(.footnote).foregroundStyle(.secondary).transition(.opacity) }
         }
         .frame(height: 28)
         .padding(.horizontal, isAlone ? 16 : 0)
         .padding(.vertical, isAlone ? 6 : 0)
-        .glassEffect(isAlone ? theme.glass : .identity, in: .capsule)
+        .background(isAlone ? AnyShapeStyle(theme.reply) : AnyShapeStyle(.clear), in: BubbleShape(isSent: false, hasTail: isAlone))
         .animation(.smooth, value: isAlone)
         .animation(.smooth, value: status)
         .accessibilityElement(children: .combine)

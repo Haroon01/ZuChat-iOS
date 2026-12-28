@@ -22,10 +22,10 @@ struct ThemePage: View {
                 if engine.settings.palette.accent != nil { optional("Different accent in dark mode", palette.accentDark, theme.accent) }
             } header: { Text("Accent colour") } footer: { Text("Only for what can be pressed. The first one is black or white, like the buttons of iOS.") }
             Section {
-                optional("Message bubbles", palette.bubble, theme.bubble)
+                optional("My message bubbles", palette.bubble, theme.bubble)
                 optional("Text in my messages", palette.bubbleText, theme.bubbleText)
                 optional("Background", palette.background, theme.background)
-            } header: { Text("More colours") } footer: { Text("Off means the greys of iOS. One background colour serves both modes: it is darkened in dark mode.") }
+            } header: { Text("More colours") } footer: { Text("Off means the colours of Messages. One background colour serves both modes: it is darkened in dark mode.") }
             Section {
                 SwitchRow("Pure black dark mode", "A black background saves power on this screen", isOn: palette.pureBlack)
                 SwitchRow("Tint the glass", "Give the message box and buttons a touch of a chosen accent colour", isOn: palette.tintsGlass)
@@ -70,15 +70,18 @@ struct ThemePage: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("What colour is the sky?")
                 .foregroundStyle(theme.bubbleText)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 11)
-                .background(theme.bubble.opacity(theme.bubbleOpacity), in: .rect(topLeadingRadius: Corner.block, bottomLeadingRadius: Corner.block, bottomTrailingRadius: Corner.block, topTrailingRadius: Corner.tail))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(theme.bubble.opacity(theme.bubbleOpacity), in: BubbleShape(isSent: true))
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text("Blue by day, thanks to scattered sunlight.")
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(theme.reply.opacity(theme.bubbleOpacity), in: BubbleShape(isSent: false))
             HStack {
                 Text("Chat with AI").foregroundStyle(.tertiary)
                 Spacer()
-                Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(theme.onAccent).frame(width: 32, height: 32).background(theme.accent, in: .circle)
+                Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(theme.bubbleText).frame(width: 32, height: 32).background(theme.bubble, in: .circle)
             }
             .padding(8)
             .padding(.leading, 8)

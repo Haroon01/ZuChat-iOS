@@ -194,8 +194,9 @@ public struct Display: JSONBacked {
     public var showsUserAvatar: Bool {
         get { raw["showUserAvatar", default: true] } set { raw["showUserAvatar", default: true] = newValue }
     }
+    /// An own key: replies are grey bubbles here unless that is turned off, whatever the Android app does
     public var replyBubble: Bool {
-        get { raw["showAssistantBubble", default: false] } set { raw["showAssistantBubble", default: false] = newValue }
+        get { raw["iosReplyBubble", default: true] } set { raw["iosReplyBubble", default: true] = newValue }
     }
     public var bubbleOpacity: Double {
         get { raw["bubbleOpacity", default: 1] } set { raw["bubbleOpacity", default: 1] = newValue }

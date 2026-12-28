@@ -25,14 +25,24 @@ struct MessageRow: View {
             VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
                 if !message.isEmpty { header(message, isUser, display) }
                 VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
-                    ForEach(groups(message.parts)) { group in
-                        content(group, message, isUser, display).transition(.opacity)
+                    let groups = groups(message.parts)
+                    // A reply is one bubble with its thinking, unless each paragraph gets its own
+                    if isUser || !display.replyBubble || display.splitsBubbles {
+                        ForEach(groups) { group in
+                            content(group, message, isUser, display, isLast: group.id == groups.last?.id).transition(.opacity)
+                        }
+                    } else if !groups.isEmpty {
+                        bubble(isUser: false, isWide: Self.isWide(groups)) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(groups) { group in content(group, message, false, display, isInside: true).transition(.opacity) }
+                            }
+                        }
                     }
                 }
                 .contentShape(.contextMenuPreview, .rect(cornerRadius: Corner.block))
                 // A reply that is still growing would move under its own menu
                 .contextMenu { if !(isLast && session.isRunning) { menu(message) } }
-                .padding(.leading, isUser ? 40 : 0)
+                .padding(isUser ? .leading : .trailing, isUser ? 56 : display.replyBubble ? 20 : 0)
                 if !message.citations.isEmpty { Citations(citations: message.citations) }
                 if display.showsTokens, let usage = message.usage, !isUser {
                     UsageLine(message: message, usage: usage, cost: engine.cost(of: message)).transition(.opacity)
@@ -86,9 +96,24 @@ struct MessageRow: View {
         return result
     }
 
-    @ViewBuilder private func content(_ group: Group, _ message: Message, _ isUser: Bool, _ display: Display) -> some View {
+    /// Long text and charts fill the width anyway, which saves measuring them
+    private static func isWide(_ groups: [Group]) -> Bool {
+        var length = 0
+        for group in groups {
+            switch group.kind {
+            case .chart: return true
+            case .steps: break
+            case .part(let part): if case .text(let text) = part.kind { length += text.count }
+            }
+        }
+        return length > 400
+    }
+
+    @ViewBuilder private func content(_ group: Group, _ message: Message, _ isUser: Bool, _ display: Display, isInside: Bool = false, isLast: Bool = true) -> some View {
         switch group.kind {
-        case .steps(let steps): StepsView(steps: steps, session: session, assistant: assistant, isWriting: isWriting)
+        case .steps(let steps):
+            let view = StepsView(steps: steps, session: session, assistant: assistant, isWriting: isWriting, isInside: display.replyBubble)
+            if isInside || !display.replyBubble { view } else { bubble(isUser: false, hasTail: isLast) { view } }
         case .chart(let data): ChartCard(data: data)
         case .part(let part):
             switch part.kind {
@@ -96,11 +121,12 @@ struct MessageRow: View {
                 let shown = text.applying(assistant.regexes, to: isUser ? .user : .assistant, visual: true)
                 let isGrowing = isWriting && group.id == message.parts.count - 1
                 if isUser {
-                    bubble(isUser: true) { MarkdownView(text: shown) }
+                    bubble(isUser: true, isWide: shown.count > 400, hasTail: isLast) { MarkdownView(text: shown) }
                         .onTapGesture(perform: edit)
-                } else if display.replyBubble {
-                    ForEach(Array((display.splitsBubbles ? Markdown.paragraphs(shown) : [shown]).enumerated()), id: \.offset) { _, text in
-                        bubble(isUser: false) { MarkdownView(text: text, isWriting: isGrowing) }
+                } else if display.replyBubble, !isInside {
+                    let texts = Markdown.paragraphs(shown)
+                    ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
+                        bubble(isUser: false, isWide: text.count > 400, hasTail: isLast && index == texts.count - 1) { MarkdownView(text: text, isWriting: isGrowing) }
                     }
                 } else {
                     MarkdownView(text: shown, isWriting: isGrowing)
@@ -112,17 +138,17 @@ struct MessageRow: View {
         }
     }
 
-    private func bubble(isUser: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+    private func bubble(isUser: Bool, isWide: Bool = false, hasTail: Bool = true, @ViewBuilder _ content: () -> some View) -> some View {
         content()
             .fixedSize(horizontal: false, vertical: true)
-            .modifier(HugsText())
+            .modifier(HugsText(isWide: isWide))
+            .environment(\.theme, theme.on(sent: isUser))
             .foregroundStyle(isUser ? theme.bubbleText : .primary)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
-            .background(
-                (isUser ? theme.bubble : theme.code).opacity(theme.bubbleOpacity),
-                in: .rect(topLeadingRadius: isUser ? Corner.block : Corner.tail, bottomLeadingRadius: Corner.block, bottomTrailingRadius: Corner.block, topTrailingRadius: isUser ? Corner.tail : Corner.block)
-            )
+            // Code and tables on the blue look as in the dark
+            .modifier(Darkens(isActive: isUser && theme.bubbleText == .white))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background((isUser ? theme.bubble : theme.reply).opacity(theme.bubbleOpacity), in: BubbleShape(isSent: isUser, hasTail: hasTail))
             .contentShape(.rect)
     }
 
@@ -200,13 +226,44 @@ struct MessageRow: View {
     }
 }
 
+private struct Darkens: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let isActive: Bool
+    func body(content: Content) -> some View { content.environment(\.colorScheme, isActive ? .dark : scheme) }
+}
+
+/// A bubble as in Messages, with a tail that points at its writer. The tail lies outside of the frame.
+nonisolated struct BubbleShape: Shape {
+    let isSent: Bool
+    var hasTail = true
+
+    func path(in rect: CGRect) -> Path {
+        let body = Path(roundedRect: rect, cornerRadius: min(20, rect.height / 2), style: .continuous)
+        guard hasTail else { return body }
+        // For the right side; the left one is its mirror image
+        let x = rect.maxX, y = rect.maxY
+        var tail = Path()
+        tail.move(to: CGPoint(x: x, y: y - 16))
+        tail.addCurve(to: CGPoint(x: x + 6, y: y), control1: CGPoint(x: x, y: y - 7), control2: CGPoint(x: x + 2, y: y - 2))
+        tail.addCurve(to: CGPoint(x: x - 11, y: y - 4), control1: CGPoint(x: x - 1, y: y + 1), control2: CGPoint(x: x - 7, y: y - 1))
+        tail.addLine(to: CGPoint(x: x - 16, y: y - 16))
+        tail.closeSubpath()
+        let whole = body.union(tail)
+        return isSent ? whole : whole.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: rect.minX + rect.maxX, ty: 0))
+    }
+}
+
 /// Text blocks fill the width they get; in a bubble they should be as wide as their text
 private struct HugsText: ViewModifier {
-    func body(content: Content) -> some View { Hugging { content } }
+    let isWide: Bool
+    func body(content: Content) -> some View { Hugging(isWide: isWide) { content } }
 
     private struct Hugging: Layout {
+        let isWide: Bool
+
         func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
             guard let view = subviews.first else { return .zero }
+            if isWide, let width = proposal.width, width.isFinite { return CGSize(width: width, height: view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height) }
             let ideal = view.sizeThatFits(.unspecified)
             let width = min(proposal.width ?? .infinity, ideal.width.rounded(.up))
             return view.sizeThatFits(ProposedViewSize(width: width, height: nil))

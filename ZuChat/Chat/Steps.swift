@@ -9,6 +9,8 @@ struct StepsView: View {
     let session: Session
     let assistant: Assistant
     let isWriting: Bool
+    /// In the bubble of its reply
+    let isInside: Bool
     @State private var showsAll = false
 
     var body: some View {
@@ -23,7 +25,7 @@ struct StepsView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "list.bullet.indent").frame(width: 20)
                         summary
-                        Spacer(minLength: 0)
+                        Spacer(minLength: 12)
                         Image(systemName: "chevron.down").font(.caption2.weight(.bold)).rotationEffect(.degrees(showsAll ? 180 : 0))
                     }
                     .font(.subheadline.weight(.medium))
@@ -51,8 +53,9 @@ struct StepsView: View {
         .padding(.horizontal, isCard ? 14 : 0)
         .padding(.vertical, isCard ? 1 : 0)
         // What closes is cut off at the edge of the card while the card shrinks
-        .clipShape(.rect(cornerRadius: isCard ? Corner.block : 0))
-        .glassEffect(isCard ? theme.glass : .identity, in: .rect(cornerRadius: Corner.block))
+        .clipShape(.rect(cornerRadius: !isCard ? 0 : isInside ? 14 : Corner.block))
+        .background(isCard && isInside ? AnyShapeStyle(.primary.opacity(0.06)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 14))
+        .glassEffect(isCard && !isInside ? theme.glass : .identity, in: .rect(cornerRadius: Corner.block))
     }
 
     @ViewBuilder private var summary: some View {
@@ -146,7 +149,7 @@ struct ThinkingStep: View {
                     let heading = isThinking ? Self.heading(reasoning.text) : nil
                     StepRow(symbol: "lightbulb", isRunning: isThinking, title: heading ?? Self.duration(seconds), isCard: isCard) {
                         if heading != nil { Text(String(format: "%.1fs", seconds)).font(.caption.monospacedDigit()) }
-                        Spacer(minLength: 0)
+                        Spacer(minLength: 12)
                         Image(systemName: "chevron.down").font(.caption2.weight(.bold)).rotationEffect(.degrees(isLong ? 180 : 0))
                     }
                 }

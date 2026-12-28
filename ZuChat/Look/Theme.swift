@@ -13,8 +13,10 @@ struct Theme: Equatable {
     var card = Color(uiColor: .secondarySystemGroupedBackground)
     /// Under the chat, which lies above it
     var drawer = Color(uiColor: .systemGroupedBackground)
-    var bubble = Color(uiColor: .systemGray5)
-    var bubbleText = Color.primary
+    /// Sent messages are blue and replies grey, as in Messages
+    var bubble = Color.blue
+    var bubbleText = Color.white
+    var reply = Color(uiColor: .systemGray5)
     /// What is selected, and small shapes behind text
     var fill = Color(uiColor: .systemGray5)
     var code = Color(uiColor: .secondarySystemBackground)
@@ -40,6 +42,18 @@ struct Theme: Equatable {
     ]
 
     init() {}
+
+    /// The same colours as they have to be on a bubble
+    func on(sent: Bool) -> Theme {
+        var theme = self
+        if sent {
+            theme.accent = bubbleText
+            theme.link = bubbleText
+            theme.code = .black.opacity(0.22)
+            theme.quiet = bubbleText.opacity(0.85)
+        } else { theme.code = background }
+        return theme
+    }
 
     /// Glass has no opacity of its own: clear glass, then the usual one, then more and more of the background in it
     private static func glass(_ opacity: Double, over background: RGB, accent: RGB?) -> Glass {
@@ -75,7 +89,7 @@ struct Theme: Equatable {
             page = .black
             card = RGB(0x1C1C1E).color
             code = (palette.pureBlack ? RGB(0x1C1C1E) : RGB(0x2C2C2E)).color
-            bubble = (palette.pureBlack ? RGB(0x2C2C2E) : RGB(0x3A3A3C)).color
+            reply = (palette.pureBlack ? RGB(0x262628) : RGB(0x313133)).color
         }
         if let own = palette.background.map(RGB.init) {
             // One choice for both modes: darkened when it is dark

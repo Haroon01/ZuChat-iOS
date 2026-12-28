@@ -182,9 +182,9 @@ final class StageController: UIViewController {
 
     private struct Flight {
         let shot: UIView
-        /// Where the words begin, and the text field around them, both in the chat
-        let start: CGPoint
-        let field: CGRect
+        /// Where the words begin, and the text field around them, on the page until it lands and then in the chat
+        var start: CGPoint
+        var field: CGRect
         let text: String
         let color: UIColor
         var isLanding = false
@@ -195,8 +195,9 @@ final class StageController: UIViewController {
     func launch(_ text: UITextView, color: UIColor) {
         end()
         guard !UIAccessibility.isReduceMotionEnabled, text.window != nil, let shot = text.snapshotView(afterScreenUpdates: false) else { return }
-        shot.frame = sky.convert(text.bounds, from: text)
-        sky.addSubview(shot)
+        // Not in the chat yet, which moves for the new message before anything is drawn
+        shot.frame = view.convert(text.bounds, from: text)
+        view.addSubview(shot)
         let inset = text.textContainerInset, side = text.textContainer.lineFragmentPadding
         let start = CGPoint(x: shot.frame.minX + inset.left + side, y: shot.frame.minY + inset.top - text.contentOffset.y)
         let own = Flight(shot: shot, start: start, field: shot.frame, text: text.text, color: color)
@@ -212,8 +213,16 @@ final class StageController: UIViewController {
     func land(on bubble: CGRect) {
         guard var flight, !flight.isLanding, bubble.width > 1 else { return }
         flight.isLanding = true
-        self.flight = flight
         let shot = flight.shot
+        follow()
+        flight.start = sky.convert(flight.start, from: view)
+        flight.field = sky.convert(flight.field, from: view)
+        shot.frame = flight.field
+        sky.addSubview(shot)
+        self.flight = flight
+        #if DEBUG
+        Diary.note("flies from \(Int(view.convert(flight.start, from: sky).y)) on the page, field at \(Int(view.convert(flight.field, from: sky).minY)), to \(Int(view.convert(bubble, from: sky).minY))")
+        #endif
         let inside = bubble.insetBy(dx: Bubble.side, dy: Bubble.top)
         let shape = CAShapeLayer()
         let from = CGRect(x: flight.field.minX + 8, y: flight.start.y - Bubble.top, width: max(bubble.width, view.bounds.width - 36), height: min(bubble.height, flight.field.height))
@@ -265,7 +274,7 @@ final class StageController: UIViewController {
         guard let flight else { return }
         self.flight = nil
         motion.flying = nil
-        let parts = sky.subviews, layers = (sky.layer.sublayers ?? []).filter { $0 is CAShapeLayer }
+        let parts = sky.subviews + [flight.shot], layers = (sky.layer.sublayers ?? []).filter { $0 is CAShapeLayer }
         if !flight.isLanding { return parts.forEach { $0.removeFromSuperview() } }
         Task {
             // Once it is drawn

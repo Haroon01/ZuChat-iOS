@@ -80,6 +80,12 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
     /// A swipe that starts on a button scrolls as well
     override func touchesShouldCancel(in view: UIView) -> Bool { true }
 
+    /// Comes after every movement, also those that iOS tells nobody of
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onScroll()
+    }
+
     // MARK: Its limits
 
     /// The bar above it, the box over its end, and how far that is above its place

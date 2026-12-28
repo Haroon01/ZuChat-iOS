@@ -96,7 +96,7 @@ struct BoxGestures: UIViewRepresentable {
             let place = touch.location(in: window), frame = box.convert(box.bounds, to: window)
             (self.top, rest) = (top, motion.keyboard)
             // The same as the puller tells iOS
-            padding = max(0, top - (frame.contains(place) ? place.y : frame.minY))
+            padding = Puller.padding(from: place.y, to: top, isOnBox: frame.contains(place))
             list = nil
             var view = touch.view
             while let current = view, list == nil {
@@ -111,13 +111,16 @@ struct BoxGestures: UIViewRepresentable {
         @objc private func moved(_ pan: UIPanGestureRecognizer) {
             guard let box, let motion = box.motion else { return }
             switch pan.state {
-            case .began: hasNews = false
+            case .began:
+                hasNews = false
+                motion.isTouched(true)
             case .changed:
                 guard !hasNews, box.puller.isDraggedNow || list?.isDragging == true else { return }
                 motion.keyboardFollows(max(0, rest - max(0, pan.location(in: pan.view).y + padding - top)))
             case .ended, .cancelled, .failed:
                 // iOS now closes the keyboard or puts it back, and says so unless it hardly moved
                 let rest = self.rest
+                motion.isTouched(false)
                 Task {
                     try? await Task.sleep(for: .milliseconds(120))
                     if !hasNews, motion.keyboard > 0, motion.keyboard != rest { motion.keyboardMoves(to: rest) }
@@ -196,12 +199,14 @@ struct BoxGestures: UIViewRepresentable {
             switch pan.state {
             case .began:
                 pan.setTranslation(.zero, in: pan.view)
+                motion.isTouched(true)
                 #if DEBUG
                 samples = []
                 #endif
             case .changed:
                 if shrinks { motion.shrink(by: way) } else if motion.lift(by: -way) { onOpen() }
             case .ended, .cancelled, .failed:
+                motion.isTouched(false)
                 if shrinks { motion.endShrink(speed: speed) } else if motion.endLift(speed: pan.state == .ended ? -speed : 0) { onOpen() }
             default: break
             }
@@ -223,6 +228,10 @@ struct BoxGestures: UIViewRepresentable {
         /// The top edge of the open keyboard in the window
         private(set) var keyboardTop: Double?
         var isDraggedNow: Bool { panGestureRecognizer.state == .began || panGestureRecognizer.state == .changed }
+
+        /// The keyboard starts to move when the finger is this far above it: at once, wherever the finger is.
+        /// A chat starts to scroll only after 10 points, and the keyboard with it.
+        static func padding(from finger: Double, to top: Double, isOnBox: Bool) -> Double { max(0, top - finger - (isOnBox ? 0 : 10)) }
 
         init() {
             super.init(frame: .zero)
@@ -251,9 +260,7 @@ struct BoxGestures: UIViewRepresentable {
             guard isActive(), recognizer === panGestureRecognizer, let window, let box else { return false }
             let place = touch.location(in: window), frame = box.convert(box.bounds, to: window)
             let isInside = frame.contains(place)
-            // The keyboard starts to move when the finger is this far above it: at once on the box, and at the box's top edge elsewhere
-            let top = keyboardTop ?? frame.maxY
-            let padding = max(0, top - (isInside ? place.y : frame.minY))
+            let padding = Self.padding(from: place.y, to: keyboardTop ?? frame.maxY, isOnBox: isInside)
             var view: UIView? = self
             while let current = view {
                 current.keyboardLayoutGuide.keyboardDismissPadding = padding

@@ -3,6 +3,7 @@ import ZuChatCore
 
 /// Thinking and tool calls: a card with a line for each step, or plain lines of text
 struct StepsView: View {
+    @Environment(\.staysInPlace) private var staysInPlace
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
     let steps: [Part]
@@ -21,7 +22,7 @@ struct StepsView: View {
         let hidden = showsAll ? 0 : max(0, steps.count - shown)
         VStack(alignment: .leading, spacing: 2) {
             if steps.count > max(shown, 1) {
-                Button { withAnimation(.snappy) { showsAll.toggle() } } label: {
+                Button { toggle { showsAll.toggle() } } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "list.bullet.indent").frame(width: 20)
                         summary
@@ -56,6 +57,12 @@ struct StepsView: View {
         .clipShape(.rect(cornerRadius: !isCard ? 0 : isInside ? 14 : Corner.block))
         .background(isCard && isInside ? AnyShapeStyle(Color.primary.opacity(0.06)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 14))
         .glassEffect(isCard && !isInside ? theme.glass : .identity, in: .rect(cornerRadius: Corner.block))
+    }
+
+    private func toggle(_ change: @escaping () -> Void) {
+        staysInPlace()
+        // Once the list knows
+        Task { withAnimation(.snappy, change) }
     }
 
     @ViewBuilder private var summary: some View {
@@ -130,6 +137,7 @@ extension StepRow where Extra == EmptyView {
 }
 
 struct ThinkingStep: View {
+    @Environment(\.staysInPlace) private var staysInPlace
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
     let reasoning: Reasoning
@@ -141,7 +149,7 @@ struct ThinkingStep: View {
         let isThinking = reasoning.finishedAt == nil
         let isLong = isOpen ?? false
         VStack(alignment: .leading, spacing: 4) {
-            Button { withAnimation(.snappy) { isOpen = !isLong } } label: {
+            Button { toggle { isOpen = !isLong } } label: {
                 TimelineView(.periodic(from: .now, by: isThinking ? 0.1 : 3600)) { time in
                     let seconds = (reasoning.finishedAt ?? time.date).timeIntervalSince(reasoning.createdAt)
                     let heading = isThinking ? Self.heading(reasoning.text) : nil
@@ -161,6 +169,12 @@ struct ThinkingStep: View {
                     .transition(.opacity)
             }
         }
+    }
+
+    private func toggle(_ change: @escaping () -> Void) {
+        staysInPlace()
+        // Once the list knows
+        Task { withAnimation(.snappy, change) }
     }
 
     private var shown: String { reasoning.text.applying(assistant.regexes, to: .assistant, visual: true) }
@@ -312,6 +326,7 @@ private struct ToolSheet: View {
 
 /// Questions of the assistant, answered in the chat
 private struct QuestionStep: View {
+    @Environment(\.staysInPlace) private var staysInPlace
     @Environment(\.theme) private var theme
     let tool: ToolCall
     let isCard: Bool
@@ -320,11 +335,17 @@ private struct QuestionStep: View {
     @State private var picked: [String: [String]] = [:]
     @State private var isOpen: Bool?
 
+    private func toggle(_ change: @escaping () -> Void) {
+        staysInPlace()
+        // Once the list knows
+        Task { withAnimation(.snappy, change) }
+    }
+
     var body: some View {
         let questions = Question.list(tool.arguments)
         let isShown = isOpen ?? (isCard || tool.isPending)
         VStack(alignment: .leading, spacing: 10) {
-            Button { withAnimation(.snappy) { isOpen = !isShown } } label: {
+            Button { toggle { isOpen = !isShown } } label: {
                 StepRow(symbol: "questionmark.bubble", isRunning: !tool.isExecuted && !tool.isPending, title: questions.count == 1 ? questions[0].text : questions.isEmpty ? "…" : "Ask \(questions.count) questions", isCard: isCard)
             }
             .buttonStyle(.plain)

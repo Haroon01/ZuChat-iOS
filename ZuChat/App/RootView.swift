@@ -7,7 +7,6 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     /// Replaced by the real one as soon as iOS tells it
     @State private var screenCorner = 55.0
-    @State private var panels = PanelHost()
 
     var body: some View {
         ThemeReader {
@@ -18,10 +17,8 @@ struct RootView: View {
                 Pages(first: app.path.first) { Home(width: width, corner: screenCorner) } page: { Destination(route: $0) }.ignoresSafeArea()
             }
             .background { ScreenCornerReader(radius: $screenCorner) }
-            .overlay { PanelLayer(screenCorner: screenCorner) }
             .overlay(alignment: .top) { if let toast = app.toast { ToastView(text: toast).padding(.top, 8) } }
         }
-        .environment(panels)
         #if DEBUG
         .preferredColorScheme(Demo.scheme)
         #endif
@@ -72,7 +69,6 @@ private struct Destination: View {
 /// The chat with its list, and what moves them: a button, or a swipe to the right anywhere on the chat
 private struct Home: View {
     @Environment(AppModel.self) private var app
-    @Environment(PanelHost.self) private var panels
     let width: Double
     /// Told by iOS only after the first frame, so it is asked for here again
     @State var corner: Double
@@ -88,7 +84,7 @@ private struct Home: View {
         .background { ScreenCornerReader(radius: $corner) }
         .background {
             SwipeReader(
-                isActive: { [app, panels] in app.path.isEmpty && !panels.isOpen }, isOpen: { [app] in app.isDrawerOpen },
+                isActive: { [app] in app.path.isEmpty }, isOpen: { [app] in app.isDrawerOpen },
                 onStart: started, onChange: { slide.move($0 / width) }, onEnd: ended, onPeek: { app.peek.pull(-$0) }, onPeekEnd: { app.peek.end() }
             )
         }
@@ -188,6 +184,7 @@ private struct SwipeReader: UIViewRepresentable {
             let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
             pan.delegate = self
             pan.maximumNumberOfTouches = 1
+            pan.startsAfter(6)
             return pan
         }()
 
@@ -218,7 +215,7 @@ private struct SwipeReader: UIViewRepresentable {
             let speed = pan.velocity(in: window), isOpen = isOpen()
             // The glass buttons under the list stretch with the finger instead
             if isOpen, pan.location(in: window).y > window.bounds.maxY - 150 { return false }
-            guard abs(speed.x) > abs(speed.y) * 1.3, !isOpen || speed.x < 0 else { return false }
+            guard abs(speed.x) > abs(speed.y) * (isOpen ? 0.8 : 1.1), !isOpen || speed.x < 0 else { return false }
             peeks = !isOpen && speed.x < 0
             // Wide code, tables and rows of chips scroll sideways themselves
             var view = window.hitTest(pan.location(in: window), with: nil)

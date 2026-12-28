@@ -8,14 +8,13 @@ import ZuChatCore
 struct Pages<Home: View, Page: View>: UIViewControllerRepresentable {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
-    @Environment(PanelHost.self) private var panels
     /// The page that is open, or the one below it
     let first: Route?
     @ViewBuilder let home: Home
     @ViewBuilder let page: (Route) -> Page
 
     func makeUIViewController(context: Context) -> PageController {
-        let base = UIHostingController(rootView: Hosted { home }.environment(app).environment(engine).environment(panels))
+        let base = UIHostingController(rootView: Hosted { home }.environment(app).environment(engine))
         // The keyboard is left to the views
         base.safeAreaRegions = .container
         let controller = PageController(rootViewController: base)
@@ -26,7 +25,7 @@ struct Pages<Home: View, Page: View>: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: PageController, context: Context) {
         controller.show(first) { route in
-            let host = UIHostingController(rootView: Hosted { PageStack(first: route, page: page) }.environment(app).environment(engine).environment(panels))
+            let host = UIHostingController(rootView: Hosted { PageStack(first: route, page: page) }.environment(app).environment(engine))
             host.view.backgroundColor = .systemGroupedBackground
             return host
         }
@@ -74,6 +73,16 @@ final class PageController: UINavigationController, UINavigationControllerDelega
         interactiveContentPopGestureRecognizer?.delegate = self
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // The stacks of the pages too
+        var open: [UIViewController] = [self]
+        while let next = open.popLast() {
+            if let stack = next as? UINavigationController { stack.interactiveContentPopGestureRecognizer?.startsAfter(5) }
+            open += next.children
+        }
+    }
+
     /// The pages have bars; this one stays away, whatever they ask for
     override func setNavigationBarHidden(_ hidden: Bool, animated: Bool) { super.setNavigationBarHidden(true, animated: false) }
 
@@ -97,7 +106,7 @@ final class PageController: UINavigationController, UINavigationControllerDelega
         guard viewControllers.count > 1, depth() == 1, transitionCoordinator == nil, presentedViewController == nil else { return false }
         guard recognizer !== interactivePopGestureRecognizer, let pan = recognizer as? UIPanGestureRecognizer else { return true }
         let speed = pan.velocity(in: view)
-        guard speed.x > abs(speed.y) * 1.3 else { return false }
+        guard speed.x > abs(speed.y) * 0.8 else { return false }
         // What moves sideways itself goes first
         var current = view.hitTest(pan.location(in: view), with: nil)
         while let next = current {
@@ -110,5 +119,16 @@ final class PageController: UINavigationController, UINavigationControllerDelega
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
         other is UIPanGestureRecognizer && other.view is UIScrollView
+    }
+}
+
+extension UIGestureRecognizer {
+    /// How far a finger has to move before a swipe starts, 10 points on iOS. A quick flick is shorter than that and would tap what is
+    /// under it. iOS has no public setting for it, so nothing happens where this one is missing.
+    func startsAfter(_ way: Double) {
+        let name = NSSelectorFromString("_setHysteresis:")
+        guard responds(to: name), let method = method(for: name) else { return }
+        typealias Setter = @convention(c) (NSObject, Selector, CGFloat) -> Void
+        unsafeBitCast(method, to: Setter.self)(self, name, way)
     }
 }

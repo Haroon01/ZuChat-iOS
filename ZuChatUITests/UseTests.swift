@@ -220,6 +220,48 @@ final class UseTests: Walk {
         XCTAssertFalse(app.keyboards.firstMatch.exists)
     }
 
+    /// The bar of the thinking stays under the finger when it opens and when it closes
+    @MainActor func testThinkingOpensDownwards() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(app.buttons["Scroll to bottom"].exists, "The arrow is there at the end of the chat")
+        let bars = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Thought for'"))
+        for _ in 0..<8 where !bars.allElementsBoundByIndex.contains(where: { $0.isHittable && $0.frame.minY > 160 && $0.frame.maxY < 560 }) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 220)), withVelocity: 500, thenHoldForDuration: 0.2)
+        }
+        guard let bar = bars.allElementsBoundByIndex.first(where: { $0.isHittable && $0.frame.minY > 160 && $0.frame.maxY < 560 }) else { return XCTFail("No thinking found") }
+        let place = bar.frame.minY
+        for name in ["opened", "closed"] {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: place + 20)).tap()
+            Thread.sleep(forTimeInterval: 1.2)
+            picture("use 29 thinking \(name)")
+            XCTAssertTrue(bars.allElementsBoundByIndex.contains { abs($0.frame.minY - place) < 3 }, "\(name): the bar moved away")
+        }
+    }
+
+    /// Scrolling up takes the keyboard and the box down, from anywhere in the chat
+    @MainActor func testScrollingClosesTheKeyboard() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        let box = app.textViews["message"]
+        let low = box.frame.minY
+        box.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(app.buttons["Scroll to bottom"].exists, "The arrow is there with the keyboard")
+        picture("use 30 keyboard")
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 230)), withVelocity: 400, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard stayed")
+        XCTAssertEqual(box.frame.minY, low, accuracy: 3)
+        picture("use 31 after scrolling")
+    }
+
     @MainActor func testStretchingTheMessageBox() {
         start("--dark")
         openDrawer()

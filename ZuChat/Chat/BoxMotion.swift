@@ -63,15 +63,20 @@ import SwiftUI
             full = height
             UserDefaults.standard.set(height, forKey: "keyboardHeight")
         }
-        withAnimation(Self.likeKeyboard) {
-            keyboard = height
-            reserved = height
+        // The chat is laid out once: before the box goes up, and after it came down. In between nothing but layers move.
+        if height > reserved { still { reserved = height } }
+        withAnimation(Self.likeKeyboard, completionCriteria: .removed) { keyboard = height } completion: {
+            if self.keyboard == height, self.reserved != height { self.still { self.reserved = height } }
         }
         if height == 0 { if !isOpening { drop() } } else { after(0.6) { self.drop() } }
     }
 
     /// The keyboard is under a finger
     func keyboardFollows(_ height: Double) { if height != keyboard { still { keyboard = height } } }
+
+    @ObservationIgnored private let clock = FrameClock()
+    /// iOS draws 120 times a second only for its own scrolling unless it is asked to
+    func isTouched(_ on: Bool) { if on { clock.start { _ in } } else { clock.stop() } }
 
     /// With the keyboard open nothing moves here, as the box lies on the higher of the two
     private func drop() {
@@ -137,13 +142,7 @@ struct Lifted: ViewModifier {
 /// Keeps space for the box and for a settled keyboard. The box only moves over it, which costs nothing.
 struct Reserved: ViewModifier {
     let motion: BoxMotion
-    func body(content: Content) -> some View { content.modifier(Above(height: motion.reserved)) }
-
-    private struct Above: ViewModifier, Animatable {
-        var height: Double
-        var animatableData: Double { get { height } set { height = newValue } }
-        func body(content: Content) -> some View { content.padding(.top, BoxMotion.gap(max(0, height))) }
-    }
+    func body(content: Content) -> some View { content.padding(.top, BoxMotion.gap(max(0, motion.reserved))) }
 }
 
 /// Makes the text taller by what the box has grown

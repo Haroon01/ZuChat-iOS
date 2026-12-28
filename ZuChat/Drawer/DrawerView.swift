@@ -72,8 +72,8 @@ struct DrawerView: View {
             if app.folder == deleted.id { app.folder = nil }
             engine.deleteFolder(deleted.id)
         }
-        .glassPanel(isPresented: $movesToFolder) { FolderSheet(chat: moving) }
-        .glassPanel(isPresented: $movesToAssistant) {
+        .glassPanel(isPresented: $movesToFolder, grows: false) { FolderSheet(chat: moving) }
+        .glassPanel(isPresented: $movesToAssistant, grows: false) {
             AssistantSheet(title: "Move to Assistant", selected: moving?.assistantID) { id in
                 guard let moving else { return }
                 engine.move(moving.id, toAssistant: id)
@@ -430,16 +430,11 @@ struct DrawerView: View {
                 Text(assistant.title).font(.body.weight(.medium)).lineLimit(1)
                 Spacer(minLength: 0)
             }
-            // The same gap all around the avatar
-            .padding(.leading, 9)
-            .padding(.trailing, 18)
-            .frame(height: 54)
-            .contentShape(.capsule)
-            .glassEffect(theme.glass.interactive(), in: .capsule)
+            .frame(height: 40)
         }
-        .buttonStyle(Bare())
+        .glassButton(theme.glass)
         .accessibilityHint("Changes the assistant")
-        .glassPanel(isPresented: $picksAssistant, replacesButton: true) {
+        .glassPanel(isPresented: $picksAssistant) {
             AssistantPanel(selected: assistant.id) { id in
                 picksAssistant = false
                 if id != assistant.id { app.select(assistant: id) }
@@ -452,10 +447,9 @@ struct DrawerView: View {
 
     private func action(_ title: String, _ symbol: String, _ route: Route) -> some View {
         Button { app.path.append(route) } label: {
-            Image(systemName: symbol).font(.body.weight(.medium)).frame(maxWidth: .infinity).frame(height: 46).contentShape(.capsule).glassEffect(theme.glass.interactive(), in: .capsule)
+            Image(systemName: symbol).font(.body.weight(.medium)).frame(maxWidth: .infinity).frame(height: 32)
         }
-        // Without an effect of its own, which would hold back that of the glass
-        .buttonStyle(Bare())
+        .glassButton(theme.glass)
         .accessibilityLabel(title)
     }
 }

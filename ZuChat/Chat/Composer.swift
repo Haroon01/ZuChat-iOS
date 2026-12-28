@@ -4,7 +4,6 @@ import ZuChatCore
 /// The message box: text on top, and below it the model, thinking, attachments and send buttons
 struct Composer: View {
     @Environment(AppModel.self) private var app
-    @Environment(PanelHost.self) private var panels
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
     @Bindable var session: Session
@@ -17,6 +16,8 @@ struct Composer: View {
     /// Where the bar at the top ends
     let top: Double
     @State private var attaching: AttachmentSource?
+    /// Waits for the panel to be gone, as iOS shows one thing at a time
+    @State private var chosen: AttachmentSource?
 
     var body: some View {
         let model = engine.settings.model(of: session.chat)
@@ -68,10 +69,13 @@ struct Composer: View {
                 }
                 Spacer()
                 icon("More options", "plus") { showsMore = true }.font(.title3)
-                    .glassPanel(isPresented: $showsMore) {
+                    .glassPanel(isPresented: $showsMore, onClosed: {
+                        attaching = chosen
+                        chosen = nil
+                    }) {
                         MoreSheet(session: session) { source in
+                            chosen = source
                             showsMore = false
-                            attaching = source
                         }
                     }
                 sendButton
@@ -79,7 +83,7 @@ struct Composer: View {
             .buttonStyle(Springy())
             .padding([.horizontal, .bottom], Corner.boxGap)
         }
-        .background { BoxGestures(motion: motion, isActive: { [app, panels] in !app.isDrawerOpen && app.path.isEmpty && !panels.isOpen }) { isFocused = true } }
+        .background { BoxGestures(motion: motion, isActive: { [app] in !app.isDrawerOpen && app.path.isEmpty }) { isFocused = true } }
         // The gaps between the buttons belong to the box, not to the chat behind it
         .contentShape(.rect(cornerRadius: Corner.box))
         .onTapGesture { isFocused = true }

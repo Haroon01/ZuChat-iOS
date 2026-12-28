@@ -31,13 +31,13 @@ extension View {
     func glassButton(_ glass: Glass, _ shape: ButtonBorderShape = .capsule) -> some View { buttonStyle(.glass(glass)).buttonBorderShape(shape) }
 }
 
-/// For plain icons in a chat, which is no place for glass: they give way under the finger and spring back
+/// For plain icons in a chat, which is no place for glass: they swell under the finger as glass does
 struct Springy: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(.primary.opacity(configuration.isPressed ? 0.1 : 0), in: .circle)
-            .scaleEffect(configuration.isPressed ? 0.82 : 1)
-            .animation(.spring(duration: 0.28, bounce: 0.45), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 1.18 : 1)
+            .animation(.spring(duration: 0.32, bounce: 0.5), value: configuration.isPressed)
     }
 }
 

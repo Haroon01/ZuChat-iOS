@@ -11,6 +11,7 @@ struct ChatPage: View {
     @State private var asksDelete = false
     @State private var top = 110.0
     @State private var motion = BoxMotion()
+    @Namespace private var glass
 
     var body: some View {
         let assistant = engine.settings.assistant(session.chat.assistantID)
@@ -23,11 +24,14 @@ struct ChatPage: View {
             }
             .background { ChatBackground(assistant: assistant).ignoresSafeArea() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 8) {
-                    FailureCards(chatID: session.id)
-                    Composer(session: session, motion: motion, top: top)
+                // The arrow comes out of the box as a drop, and runs back into it
+                GlassEffectContainer(spacing: 10) {
+                    VStack(spacing: 8) {
+                        FailureCards(chatID: session.id)
+                        Composer(session: session, motion: motion, top: top).glassEffectID("box", in: glass)
+                    }
+                    .overlay(alignment: .top) { EndArrow(motion: motion, glass: glass).alignmentGuide(.top) { $0[.bottom] + 10 } }
                 }
-                .overlay(alignment: .top) { EndArrow(motion: motion).alignmentGuide(.top) { $0[.bottom] + 10 } }
                 .modifier(Lifted(motion: motion))
                 .modifier(Reserved(motion: motion))
             }

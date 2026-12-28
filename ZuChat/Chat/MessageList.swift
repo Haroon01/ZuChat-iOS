@@ -8,11 +8,8 @@ struct MessageList: View {
     let session: Session
     let assistant: Assistant
     let motion: BoxMotion
-    @State private var position = ScrollPosition()
     @State private var isAtBottom = true
     @State private var isMoving = false
-    /// Scrolled up, away from the end
-    @State private var isFar = false
     @State private var height = 600.0
     /// The sent message that starts the last item
     @State private var turn: ID?
@@ -45,7 +42,7 @@ struct MessageList: View {
         .modifier(Peeking(peek: app.peek, date: node.message.createdAt))
         .id(node.id)
         .transition(.asymmetric(
-            insertion: node.message.role == .user ? .offset(y: 70).combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)).combined(with: .opacity) : .opacity,
+            insertion: node.message.role == .user ? .offset(y: 70).combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)).combined(with: .opacity) : .identity,
             removal: .opacity
         ))
     }
@@ -56,9 +53,27 @@ struct MessageList: View {
         return !text.isBlank
     }
 
+    /// There is no reply yet
+    private var startsReply: Bool {
+        let display = engine.settings.display
+        return !session.isCompressing && display.replyBubble && !display.splitsBubbles && session.chat.nodes.last?.message.role == .user
+    }
+
+    /// The reply shows the dots in its own bubble
+    private var hasDots: Bool {
+        guard !session.isCompressing, let last = session.chat.nodes.last?.message else { return false }
+        return MessageRow.waits(last, engine.settings.display)
+    }
+
     @ViewBuilder private func ending(_ isRunning: Bool) -> some View {
-        if isRunning, !isReading {
-            WaitingRow(status: session.status).transition(.opacity.combined(with: .scale(scale: 0.6, anchor: .bottomLeading)))
+        if isRunning, !isReading, !hasDots {
+            Group {
+                if startsReply {
+                    // Looks as the reply will at first, which then takes its place
+                    MessageRow(node: Node(Message(id: "waiting", role: .assistant, parts: [], modelID: engine.settings.model(of: session.chat)?.id)), session: session, assistant: assistant, isWriting: true, isLast: true)
+                } else { WaitingRow(status: session.status) }
+            }
+            .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.6, anchor: .bottomLeading)), removal: startsReply ? .identity : .opacity))
         }
         if !isRunning, assistant.allowsChatPrompt {
             Button(session.chat.systemPrompt == nil ? "Set a system prompt for this chat" : "Edit this chat's system prompt", systemImage: "text.quote") {
@@ -118,9 +133,8 @@ struct MessageList: View {
             .padding(.top, 12)
             .padding(.bottom, 24)
             .animation(.smooth(duration: 0.42), value: stage)
-            .background { RidesBox(motion: motion, isActive: glides, jumps: jumps, isPinned: isPinned, tail: tail) }
+            .background { RidesBox(motion: motion, isActive: glides, jumps: jumps, isPinned: isPinned, isEmpty: nodes.isEmpty, tail: tail) }
         }
-        .scrollPosition($position)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(isAtBottom && !isPinned && !glides && !isMoving ? .bottom : .top, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
@@ -167,16 +181,6 @@ struct MessageList: View {
             }
         }
         .onChange(of: isRunning) { settle() }
-        .onChange(of: motion.reserved) {
-            guard motion.reserved > 0, fills else { return }
-            // The box has pushed the free space away, which can go once everything is in its place
-            isPinned = false
-            isAtBottom = true
-            Task {
-                try? await Task.sleep(for: .milliseconds(700))
-                if !isPinned { fills = false }
-            }
-        }
         .task(id: settles) {
             guard isSettling else { return }
             try? await Task.sleep(for: .seconds(1.6))
@@ -190,23 +194,35 @@ struct MessageList: View {
             try? await Task.sleep(for: .milliseconds(120))
             reader.scrollTo(node.id, anchor: .top)
         }
-        // Only where a finger or a pinned message left the end behind, not while something else moves it
-        .onChange(of: isFar && (!isAtBottom || isPinned) && !glides && !nodes.isEmpty, initial: true) { motion.showsEnd = $1 }
-        .onChange(of: motion.jumps) {
-            // Also while the chat still rolls from a flick, which would let go of the end again
-            isMoving = false
-            isPinned = false
-            isAtBottom = true
-            jumps += 1
-            settle()
+        // Read there and not here, as this whole list would be done again
+        .background {
+            Listener(motion: motion) {
+                guard fills else { return }
+                // The box has pushed the free space away, which can go once everything is in its place
+                isPinned = false
+                isAtBottom = true
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    if !isPinned { fills = false }
+                }
+            } onJump: {
+                // Also while the chat still rolls from a flick, which would let go of the end again
+                isMoving = false
+                isPinned = false
+                isAtBottom = true
+                jumps += 1
+                settle()
+            }
+        }
+        // What is opened by hand grows downwards, away from the finger
+        .environment(\.staysInPlace) {
+            isAtBottom = false
+            isSettling = false
         }
         .overlay {
             if nodes.isEmpty, !isRunning { Text("New chat").font(.subheadline).foregroundStyle(.tertiary).allowsHitTesting(false).transition(.opacity) }
         }
         .animation(.smooth(duration: 0.3), value: nodes.isEmpty)
-        .onScrollGeometryChange(for: Bool.self) { space in
-            space.contentSize.height + space.contentInsets.bottom - space.contentOffset.y - space.containerSize.height > 160
-        } action: { isFar = $1 }
         .sensoryFeedback(trigger: session.chat.nodes.last?.message.text.count ?? 0) { old, new in
             engine.settings.display.haptics && isRunning && new > old ? .impact(flexibility: .soft, intensity: 0.4) : nil
         }
@@ -219,10 +235,29 @@ struct MessageList: View {
     }
 }
 
+/// Hears of the keyboard and the arrow for the list
+private struct Listener: View {
+    let motion: BoxMotion
+    let onKeyboard: () -> Void
+    let onJump: () -> Void
+
+    var body: some View {
+        Color.clear
+            .onChange(of: motion.reserved) { if motion.reserved > 0 { onKeyboard() } }
+            .onChange(of: motion.jumps) { onJump() }
+    }
+}
+
+extension EnvironmentValues {
+    /// Keeps the chat where it is while something in it opens or closes
+    @Entry var staysInPlace: @MainActor () -> Void = {}
+}
+
 /// Leads back to the end of the chat. Lies on the message box and moves with it.
 struct EndArrow: View {
     @Environment(\.theme) private var theme
     let motion: BoxMotion
+    let glass: Namespace.ID
 
     var body: some View {
         ZStack {
@@ -232,10 +267,10 @@ struct EndArrow: View {
                     .font(.body.weight(.semibold))
                     .glassButton(theme.glass, .circle)
                     .controlSize(.large)
-                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    .glassEffectID("arrow", in: glass)
             }
         }
-        .animation(.spring(duration: 0.25, bounce: 0.2), value: motion.showsEnd)
+        .animation(.spring(duration: 0.42, bounce: 0.3), value: motion.showsEnd)
     }
 }
 

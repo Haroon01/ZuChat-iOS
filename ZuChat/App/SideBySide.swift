@@ -8,7 +8,6 @@ import ZuChatCore
 struct SideBySide<List: View, Main: View>: UIViewControllerRepresentable {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
-    @Environment(PanelHost.self) private var panels
     @Environment(\.theme) private var theme
     let slide: Slide
     let width: Double
@@ -29,7 +28,7 @@ struct SideBySide<List: View, Main: View>: UIViewControllerRepresentable {
     }
 
     private func part(_ content: some View) -> some View {
-        Hosted { content }.environment(app).environment(engine).environment(panels)
+        Hosted { content }.environment(app).environment(engine)
     }
 
     func updateUIViewController(_ controller: SheetController, context: Context) {
@@ -94,10 +93,10 @@ final class SheetController: UIViewController {
         loadViewIfNeeded()
         view.backgroundColor = UIColor(theme.drawer)
         sheet.backgroundColor = UIColor(theme.background)
-        carrier.layer.shadowOpacity = theme.isDark ? 0.38 : 0.13
+        carrier.layer.shadowOpacity = theme.isDark ? 0.42 : 0.143
         let tones: [UIColor] = theme.isDark
-            ? [.white.withAlphaComponent(0.22), .white.withAlphaComponent(0.08), .white.withAlphaComponent(0.15)]
-            : [.black.withAlphaComponent(0.08), .black.withAlphaComponent(0.04), .black.withAlphaComponent(0.07)]
+            ? [.white.withAlphaComponent(0.242), .white.withAlphaComponent(0.088), .white.withAlphaComponent(0.165)]
+            : [.black.withAlphaComponent(0.088), .black.withAlphaComponent(0.044), .black.withAlphaComponent(0.077)]
         light.colors = tones.map(\.cgColor)
         guard width != self.width || corner != self.corner || theme.isDark != isDark else { return }
         (self.width, self.corner, isDark) = (width, corner, theme.isDark)
@@ -126,7 +125,7 @@ final class SheetController: UIViewController {
     func place(_ progress: Double) {
         self.progress = progress
         carrier.transform = CGAffineTransform(translationX: width * progress, y: 0)
-        shade.alpha = progress * (isDark ? 0.09 : 0.03)
+        shade.alpha = progress * (isDark ? 0.099 : 0.033)
         edge.alpha = min(1, progress * 4)
     }
 

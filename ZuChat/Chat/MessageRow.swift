@@ -14,6 +14,8 @@ struct MessageRow: View {
     @State private var showsText = false
     @State private var asksRegenerate = false
     @State private var asksDelete = false
+    /// Was drawn once, with the dots: a reply that begins with its text grows out of them too
+    @State private var hasBegun = false
 
     var body: some View {
         let message = node.message
@@ -23,20 +25,31 @@ struct MessageRow: View {
         } else {
             let isUser = message.role == .user
             let groups = shownGroups(message.parts)
+            let waits = isWriting && (Self.waits(message, display) || !hasBegun && Self.canWait(message, display) && message.text.count < 80)
             VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
-                if !groups.isEmpty { header(message, isUser, display) }
+                if !groups.isEmpty || waits { header(message, isUser, display) }
                 VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
                     // A reply is one bubble with its thinking, unless each paragraph gets its own
                     if isUser || !display.replyBubble || display.splitsBubbles {
                         ForEach(groups) { group in
                             content(group, message, isUser, display, isLast: group.id == groups.last?.id).transition(.opacity)
                         }
-                    } else if !groups.isEmpty {
-                        bubble(isUser: false, isWide: Self.isWide(groups)) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                ForEach(groups) { group in content(group, message, false, display, isInside: true).transition(.opacity) }
+                    } else if waits || !groups.isEmpty {
+                        // The bubble of the dots becomes that of the text: it stays the same one and only grows
+                        HStack(spacing: 10) {
+                            bubble(isUser: false, isWide: Self.isWide(groups), isTyping: waits) {
+                                ZStack(alignment: .topLeading) {
+                                    if waits { TypingDots().transition(.opacity) } else {
+                                        VStack(alignment: .leading, spacing: 10) {
+                                            ForEach(groups) { group in content(group, message, false, display, isInside: true).transition(.opacity) }
+                                        }
+                                        .transition(.opacity)
+                                    }
+                                }
                             }
+                            if waits, let status = session.status { Text(status).font(.footnote).foregroundStyle(.secondary).transition(.opacity) }
                         }
+                        .animation(.spring(duration: 0.45, bounce: 0.24), value: waits)
                     }
                 }
                 .contentShape(.contextMenuPreview, .rect(cornerRadius: 18))
@@ -49,6 +62,10 @@ struct MessageRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
+            .task {
+                try? await Task.sleep(for: .milliseconds(40))
+                hasBegun = true
+            }
             .environment(\.openURL, OpenURLAction { url in
                 if url.scheme == "zuchat-citation" { return openCitation(String(url.absoluteString.dropFirst(16)), message) }
                 return .systemAction
@@ -109,6 +126,17 @@ struct MessageRow: View {
         return length > 400
     }
 
+    private static func canWait(_ message: Message, _ display: Display) -> Bool { message.role == .assistant && display.replyBubble && !display.splitsBubbles }
+
+    /// The reply has its bubble already, but nothing to read in it yet
+    static func waits(_ message: Message, _ display: Display) -> Bool {
+        guard canWait(message, display) else { return false }
+        return !message.parts.contains { part in
+            if let tool = part.tool { return tool.isPending || tool.name == LocalTools.chart && tool.isExecuted }
+            return part.reasoning == nil && part.serverTool == nil && part.isUserContent
+        }
+    }
+
     /// Thinking stays hidden behind the three dots until there is something to read below it, or something to decide
     private func shownGroups(_ parts: [Part]) -> [Group] {
         var shown = groups(parts)
@@ -145,7 +173,7 @@ struct MessageRow: View {
         }
     }
 
-    private func bubble(isUser: Bool, isWide: Bool = false, hasTail: Bool = true, @ViewBuilder _ content: () -> some View) -> some View {
+    private func bubble(isUser: Bool, isWide: Bool = false, hasTail: Bool = true, isTyping: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
         content()
             .fixedSize(horizontal: false, vertical: true)
             .modifier(HugsText(isWide: isWide))
@@ -153,9 +181,15 @@ struct MessageRow: View {
             .foregroundStyle(isUser ? theme.bubbleText : .primary)
             // Code and tables on the blue look as in the dark
             .modifier(Darkens(isActive: isUser && theme.bubbleText == .white))
-            .padding(.horizontal, 13)
-            .padding(.vertical, 8)
-            .background(isUser ? theme.bubble : theme.reply, in: BubbleShape(isSent: isUser, hasTail: hasTail))
+            .padding(.horizontal, Bubble.side)
+            .padding(.vertical, Bubble.top)
+            .background {
+                ZStack(alignment: .bottomLeading) {
+                    BubbleShape(isSent: isUser, hasTail: hasTail && !isTyping)
+                    if isTyping { TypingTail().transition(.scale(scale: 0.2, anchor: .topTrailing)) }
+                }
+                .foregroundStyle(isUser ? theme.bubble : theme.reply)
+            }
             .contentShape(.rect)
     }
 
@@ -269,6 +303,35 @@ nonisolated struct BubbleShape: Shape {
 /// The bubble in which someone is typing in Messages
 struct TypingBubble: View {
     @Environment(\.theme) private var theme
+
+    var body: some View {
+        TypingDots()
+            .padding(.horizontal, Bubble.side)
+            .padding(.vertical, Bubble.top)
+            .background {
+                ZStack(alignment: .bottomLeading) {
+                    Capsule()
+                    TypingTail()
+                }
+                .foregroundStyle(theme.reply)
+            }
+            .padding(.bottom, 6)
+    }
+}
+
+/// Two drops that lead away from the bubble
+private struct TypingTail: View {
+    var body: some View {
+        ZStack {
+            Circle().frame(width: 12, height: 12).offset(x: 0, y: 1)
+            Circle().frame(width: 5.5, height: 5.5).offset(x: -8, y: 9)
+        }
+        .frame(width: 12, height: 12)
+    }
+}
+
+/// The three dots, with a wave that runs through them from left to right
+struct TypingDots: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
@@ -276,25 +339,22 @@ struct TypingBubble: View {
             let t = time.date.timeIntervalSinceReferenceDate
             HStack(spacing: 4.5) {
                 ForEach(0..<3) { index in
-                    // A wave that runs through the dots from left to right
                     let phase: Double = t / 1.2 - Double(index) * 0.2
                     let wave: Double = isStill ? 0.5 : (1 + sin(phase * 2 * Double.pi)) / 2
                     Circle().fill(Color(uiColor: .systemGray)).opacity(0.35 + wave * 0.65).frame(width: 9, height: 9)
                 }
             }
-            .frame(width: 60, height: 36)
-            .background {
-                ZStack {
-                    Capsule()
-                    Circle().frame(width: 12, height: 12).position(x: 6, y: 31)
-                    Circle().frame(width: 5.5, height: 5.5).position(x: -2, y: 39)
-                }
-                .foregroundStyle(theme.reply)
-            }
-            .scaleEffect(isStill ? 1.0 : 1 + 0.015 * sin(t * 3.5), anchor: .bottomLeading)
         }
-        .padding(.bottom, 6)
+        // As tall as a line of text, so that the bubble only gets wider for the first words
+        .frame(height: 22)
+        .accessibilityLabel("Generating")
     }
+}
+
+/// The room around the text of a bubble
+enum Bubble {
+    static let side = 16.0
+    static let top = 11.0
 }
 
 /// Text blocks fill the width they get; in a bubble they should be as wide as their text

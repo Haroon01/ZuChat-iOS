@@ -1,7 +1,7 @@
 import SwiftUI
 import ZuChatCore
 
-/// The assistants to choose from, on the glass that the assistant button grows into
+/// The assistants to choose from, in the sheet that the assistant button grows into
 struct AssistantPanel: View {
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
@@ -52,55 +52,5 @@ struct AssistantPanel: View {
         .buttonStyle(.plain)
         .background(assistant.id == selected ? AnyShapeStyle(Color.primary.opacity(0.1)) : AnyShapeStyle(.clear), in: .capsule)
         .accessibilityAddTraits(assistant.id == selected ? .isSelected : [])
-    }
-}
-
-/// Follows a finger downwards, from the first moment and also on a list that is at its start
-struct PullDown: UIGestureRecognizerRepresentable {
-    let onChange: (Double) -> Void
-    let onEnd: (_ way: Double, _ speed: Double) -> Void
-
-    init(onChange: @escaping (Double) -> Void, onEnd: @escaping (_ way: Double, _ speed: Double) -> Void) {
-        self.onChange = onChange
-        self.onEnd = onEnd
-    }
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Judge { Judge() }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
-        pan.maximumNumberOfTouches = 1
-        pan.delegate = context.coordinator
-        return pan
-    }
-
-    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
-        // Measured on the window, as the view itself moves
-        let way = max(0, pan.translation(in: pan.view?.window).y)
-        switch pan.state {
-        case .began: pan.setTranslation(.zero, in: pan.view?.window)
-        case .changed: onChange(way)
-        case .ended: onEnd(way, pan.velocity(in: pan.view?.window).y)
-        case .cancelled, .failed: onEnd(0, 0)
-        default: break
-        }
-    }
-
-    final class Judge: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = recognizer as? UIPanGestureRecognizer, let window = pan.view?.window else { return false }
-            let speed = pan.velocity(in: window)
-            guard speed.y > abs(speed.x) else { return false }
-            var view = window.hitTest(pan.location(in: window), with: nil)
-            while let current = view {
-                if let scroll = current as? UIScrollView, scroll.contentOffset.y > -scroll.adjustedContentInset.top + 1 { return false }
-                view = current.superview
-            }
-            return true
-        }
-
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-            other is UIPanGestureRecognizer && other.view is UIScrollView
-        }
     }
 }

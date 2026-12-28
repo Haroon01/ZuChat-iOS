@@ -130,7 +130,7 @@ private struct SideBySide<Main: View>: View {
 }
 
 /// A rectangle without the rounded rectangle of the same size inside it
-private struct OutsideCorners: Shape {
+private nonisolated struct OutsideCorners: Shape {
     let radius: Double
 
     func path(in rect: CGRect) -> Path {

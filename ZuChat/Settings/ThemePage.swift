@@ -67,7 +67,7 @@ struct ThemePage: View {
                 .foregroundStyle(theme.bubbleText)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
-                .background(theme.bubble.opacity(theme.bubbleOpacity), in: .rect(topLeadingRadius: 24, bottomLeadingRadius: 24, bottomTrailingRadius: 24, topTrailingRadius: 8))
+                .background(theme.bubble.opacity(theme.bubbleOpacity), in: .rect(topLeadingRadius: Corner.block, bottomLeadingRadius: Corner.block, bottomTrailingRadius: Corner.block, topTrailingRadius: Corner.tail))
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text("Blue by day, thanks to scattered sunlight.")
             HStack {

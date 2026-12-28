@@ -1,7 +1,7 @@
 import SwiftUI
 import ZuChatCore
 
-/// The chat list that slides in from the left
+/// The chat list under the main screen
 struct DrawerView: View {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
@@ -105,7 +105,7 @@ struct DrawerView: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .background(theme.code, in: .capsule)
+        .background(theme.card, in: .capsule)
         .padding(.horizontal, 12)
     }
 
@@ -158,7 +158,7 @@ struct DrawerView: View {
             .font(.footnote.weight(.medium))
             .padding(.horizontal, 13)
             .padding(.vertical, 8)
-            .background(isSelected ? theme.bubble : theme.code, in: .capsule)
+            .background(isSelected ? theme.bubble : theme.card, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -228,8 +228,8 @@ struct DrawerView: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 44)
-            .background(chat.id == app.session.id ? AnyShapeStyle(theme.bubble) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 22))
-            .contentShape(.rect(cornerRadius: 22))
+            .background(chat.id == app.session.id ? AnyShapeStyle(theme.bubble) : AnyShapeStyle(.clear), in: .rect(cornerRadius: Corner.block))
+            .contentShape(.rect(cornerRadius: Corner.block))
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -277,7 +277,7 @@ struct DrawerView: View {
                     .accessibilityLabel("Settings of \(assistant.title)")
             }
             .buttonStyle(.plain)
-            .background(theme.code, in: .capsule)
+            .background(theme.card, in: .capsule)
             HStack(spacing: 8) {
                 action("Assistant Settings", "person.crop.circle", .assistants)
                 action("Statistics", "chart.bar", .statistics)

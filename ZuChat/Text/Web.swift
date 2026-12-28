@@ -100,7 +100,7 @@ struct MermaidView: View {
             }
             .contentShape(.rect)
             .onTapGesture { isLarge = true }
-            .background(theme.code, in: .rect(cornerRadius: 18))
+            .background(theme.code, in: .rect(cornerRadius: Corner.block))
             .accessibilityLabel("Diagram")
             .fullScreenCover(isPresented: $isLarge) { LargeDiagram(html: page(fits: false), scripts: [Self.library, Self.start]) }
         }

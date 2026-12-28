@@ -5,21 +5,23 @@ struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     @Environment(\.scenePhase) private var phase
+    /// Replaced by the real one as soon as iOS tells it
+    @State private var screenCorner = 55.0
 
     var body: some View {
         @Bindable var app = app
         ThemeReader {
             GeometryReader { space in
                 let width = min(space.size.width * 0.84, 360)
-                ZStack(alignment: .leading) {
+                SideBySide(width: width, corner: screenCorner) {
                     NavigationStack(path: $app.path) {
                         ChatPage(session: app.session)
                             .id(app.session.id)
                             .navigationDestination(for: Route.self) { Destination(route: $0) }
                     }
-                    DrawerFrame(width: width)
                 }
             }
+            .background { ScreenCornerReader(radius: $screenCorner) }
             .overlay(alignment: .top) { if let toast = app.toast { ToastView(text: toast).padding(.top, 8) } }
         }
         .preferredColorScheme(engine.settings.colorMode.scheme)
@@ -58,35 +60,55 @@ private struct Destination: View {
     }
 }
 
-/// Slides the chat list in from the left, by button or by swiping right anywhere on the chat
-private struct DrawerFrame: View {
+/// The chat list lies under the main screen, which moves right to show it, by button or by swiping right anywhere on the chat
+private struct SideBySide<Main: View>: View {
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     let width: Double
+    /// The main screen keeps the corners of the iPhone's screen when it moves
+    let corner: Double
+    @ViewBuilder let main: Main
     @State private var drag = 0.0
     @State private var isDragging = false
 
     var body: some View {
-        // Hidden while a page is open, and back when it closes, as on Android
+        // Closed while a page is open, and back when it closes, as on Android
         let isShown = app.isDrawerOpen && app.path.isEmpty
         let progress = min(max((isShown ? 1 : 0) + drag / width, 0), 1)
         ZStack(alignment: .leading) {
-            Color.black.opacity(0.32 * progress)
-                .ignoresSafeArea()
-                .onTapGesture { set(false) }
-                .allowsHitTesting(progress > 0)
-                .accessibilityHidden(true)
+            theme.drawer.ignoresSafeArea()
             DrawerView()
                 .frame(width: width)
                 .ignoresSafeArea(edges: .bottom)
-                .background { theme.drawer.clipShape(.rect(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 34, topTrailingRadius: 34)).ignoresSafeArea() }
-                .offset(x: (progress - 1) * (width + 12))
+                .offset(x: (progress - 1) * width * 0.25)
                 .accessibilityHidden(progress == 0)
                 .accessibilityAction(.escape) { set(false) }
+            ZStack {
+                main.accessibilityHidden(isShown)
+                Color.black.opacity((theme.isDark ? 0.3 : 0.1) * progress)
+                    .ignoresSafeArea()
+                    .onTapGesture { set(false) }
+                    .allowsHitTesting(progress > 0)
+                    .accessibilityHidden(true)
+                edge.opacity(progress > 0 ? 1 : 0)
+            }
+            .offset(x: progress * width)
         }
         .background { SwipeReader(isActive: app.path.isEmpty, isOpen: isShown, onChange: changed, onEnd: ended) }
-        .animation(isDragging ? nil : .spring(duration: 0.36, bounce: 0.12), value: progress)
+        // Without a bounce, as that would show the list on the other side
+        .animation(isDragging ? nil : .spring(duration: 0.34, bounce: 0), value: progress)
         .onChange(of: isShown) { if isShown { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } }
+    }
+
+    /// Paints over what is outside the rounded corners. Clipping the screen would also cut the glass off from what is behind it.
+    private var edge: some View {
+        ZStack {
+            OutsideCorners(radius: corner).fill(theme.drawer, style: FillStyle(eoFill: true))
+            RoundedRectangle(cornerRadius: corner).strokeBorder(.primary.opacity(theme.isDark ? 0.14 : 0.08), lineWidth: 0.5)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func set(_ open: Bool) { app.isDrawerOpen = open }
@@ -104,6 +126,17 @@ private struct DrawerFrame: View {
         let open = end > 0.5
         if open != app.isDrawerOpen { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
         set(open)
+    }
+}
+
+/// A rectangle without the rounded rectangle of the same size inside it
+private nonisolated struct OutsideCorners: Shape {
+    let radius: Double
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        path.addPath(RoundedRectangle(cornerRadius: radius).path(in: rect))
+        return path
     }
 }
 

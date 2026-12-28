@@ -22,22 +22,22 @@ struct Composer: View {
             if app.editing != nil { editingBar }
             ZStack(alignment: .topLeading) {
                 if session.draft.isEmpty {
-                    Text("Chat with AI").foregroundStyle(.tertiary).padding(.leading, 18).padding(.top, 14).allowsHitTesting(false).accessibilityHidden(true)
+                    Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(.tertiary).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
                 }
                 InputBox(text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, onPaste: paste) { send(reply: true) }
                     .padding(.trailing, isFocused ? 34 : 0)
             }
             .overlay(alignment: .topTrailing) {
                 if isFocused {
-                    icon("Full screen", "arrow.up.left.and.arrow.down.right") { isFullScreen = true }.font(.footnote).padding(.top, 3)
+                    icon("Full screen", "arrow.up.left.and.arrow.down.right") { isFullScreen = true }.font(.footnote).padding(.top, 7).padding(.trailing, 2)
                 }
             }
-            HStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 0) {
                 Button { picksModel = true } label: {
                     Group {
-                        if let model { ModelIcon(name: model.slug, size: 22) } else { Image(systemName: "cpu") }
+                        if let model { ModelIcon(name: model.slug, size: 24) } else { Image(systemName: "cpu") }
                     }
-                    .frame(width: 42, height: 42)
+                    .frame(width: 44, height: 44)
                     .contentShape(.circle)
                 }
                 .accessibilityLabel(model.map { "Chat Model: \($0.title)" } ?? "Select Model")
@@ -46,9 +46,9 @@ struct Composer: View {
                     Button { picksReasoning = true } label: {
                         Image(systemName: level.symbol)
                             .foregroundStyle(level == .off ? AnyShapeStyle(.secondary) : AnyShapeStyle(theme.accent))
-                            .frame(width: 36, height: 36)
+                            .frame(width: 38, height: 38)
                             .background(level == .off ? AnyShapeStyle(.clear) : AnyShapeStyle(theme.bubble), in: .circle)
-                            .frame(width: 42, height: 42)
+                            .frame(width: 44, height: 44)
                             .contentShape(.circle)
                     }
                     .accessibilityLabel("Reasoning: \(level.title)")
@@ -58,10 +58,9 @@ struct Composer: View {
                 sendButton
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, 6)
-            .padding(.bottom, 6)
+            .padding([.horizontal, .bottom], Corner.boxGap)
         }
-        .glassEffect(theme.glass, in: .rect(cornerRadius: 28))
+        .glassEffect(theme.glass, in: .rect(cornerRadius: Corner.box))
         .background { KeyboardPull() }
         .padding(.horizontal, 10)
         .padding(.bottom, isFocused ? 8 : 2)
@@ -92,7 +91,7 @@ struct Composer: View {
     }
 
     private func icon(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol, action: action).labelStyle(.iconOnly).frame(width: 42, height: 42).contentShape(.rect).buttonStyle(.plain)
+        Button(title, systemImage: symbol, action: action).labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(.rect).buttonStyle(.plain)
     }
 
     private var isEmpty: Bool { session.draft.isBlank && session.attachments.isEmpty }
@@ -100,11 +99,11 @@ struct Composer: View {
     private var sendButton: some View {
         let stops = session.isRunning && app.editing == nil
         return Image(systemName: stops ? "stop.fill" : "arrow.up")
-            .font(.system(size: stops ? 15 : 18, weight: .bold))
+            .font(.system(size: stops ? 16 : 19, weight: .bold))
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(stops ? .red : isEmpty ? Color.secondary : theme.onAccent)
-            .frame(width: 40, height: 40)
-            .background(stops ? AnyShapeStyle(.red.opacity(0.18)) : isEmpty ? AnyShapeStyle(.quaternary) : AnyShapeStyle(theme.accent), in: .rect(cornerRadius: stops ? 13 : 20))
+            .frame(width: Corner.control * 2, height: Corner.control * 2)
+            .background(stops ? AnyShapeStyle(.red.opacity(0.18)) : isEmpty ? AnyShapeStyle(.quaternary) : AnyShapeStyle(theme.accent), in: .rect(cornerRadius: stops ? 14 : Corner.control))
             .scaleEffect(stops || !isEmpty ? 1 : 0.92)
             .animation(.snappy, value: isEmpty)
             .animation(.snappy, value: stops)
@@ -130,9 +129,9 @@ struct Composer: View {
             if app.editedReasoning != nil { Button("Edit reasoning") { editsReasoning = true }.font(.subheadline) }
             icon("Cancel Edit", "xmark") { app.endEditing() }.font(.footnote.weight(.semibold))
         }
-        .padding(.leading, 18)
+        .padding(.leading, 20)
         .padding(.trailing, 4)
-        .background(theme.bubble.opacity(0.6), in: .rect(topLeadingRadius: 28, bottomLeadingRadius: 8, bottomTrailingRadius: 8, topTrailingRadius: 28))
+        .background(theme.bubble.opacity(0.6), in: .rect(topLeadingRadius: Corner.box, bottomLeadingRadius: Corner.tail, bottomTrailingRadius: Corner.tail, topTrailingRadius: Corner.box))
     }
 
     private var attachments: some View {
@@ -140,14 +139,14 @@ struct Composer: View {
             HStack(spacing: 10) {
                 ForEach(session.attachments, id: \.self) { part in
                     Group {
-                        if let url = part.imageURL { PictureTile(url: url, side: 64) } else {
+                        if let url = part.imageURL { PictureTile(url: url, side: 64, corner: Corner.inside(Corner.box, gap: 14)) } else {
                             VStack(spacing: 6) {
                                 Image(systemName: FileChip.symbol(part)).font(.title3)
                                 Text(FileChip.name(part)).font(.caption2).lineLimit(1).truncationMode(.middle)
                             }
                             .padding(8)
                             .frame(width: 96, height: 64)
-                            .background(theme.bubble, in: .rect(cornerRadius: 18))
+                            .background(theme.bubble, in: .rect(cornerRadius: Corner.inside(Corner.box, gap: 14)))
                         }
                     }
                     .overlay(alignment: .topTrailing) {
@@ -217,6 +216,9 @@ private struct InputBox: UIViewRepresentable {
     let onPaste: () -> Bool
     let onReturn: () -> Void
 
+    /// A little larger than body text, and still following the text size set in iOS
+    static var font: UIFont { UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 18)) }
+
     final class Box: UITextView {
         var onPaste: () -> Bool = { false }
         override func paste(_ sender: Any?) { if !onPaste() { super.paste(sender) } }
@@ -231,9 +233,9 @@ private struct InputBox: UIViewRepresentable {
         let view = Box()
         view.delegate = context.coordinator
         view.backgroundColor = .clear
-        view.font = .preferredFont(forTextStyle: .body)
+        view.font = Self.font
         view.adjustsFontForContentSizeCategory = true
-        view.textContainerInset = UIEdgeInsets(top: 14, left: 13, bottom: 6, right: 13)
+        view.textContainerInset = UIEdgeInsets(top: 18, left: 15, bottom: 12, right: 15)
         view.showsVerticalScrollIndicator = false
         view.accessibilityLabel = "Message"
         view.accessibilityIdentifier = "message"

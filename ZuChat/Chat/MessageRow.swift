@@ -121,7 +121,7 @@ struct MessageRow: View {
             .padding(.vertical, 11)
             .background(
                 (isUser ? theme.bubble : theme.code).opacity(theme.bubbleOpacity),
-                in: .rect(topLeadingRadius: isUser ? 24 : 8, bottomLeadingRadius: 24, bottomTrailingRadius: 24, topTrailingRadius: isUser ? 8 : 24)
+                in: .rect(topLeadingRadius: isUser ? Corner.block : Corner.tail, bottomLeadingRadius: Corner.block, bottomTrailingRadius: Corner.block, topTrailingRadius: isUser ? Corner.tail : Corner.block)
             )
             .contentShape(.rect)
     }
@@ -339,7 +339,7 @@ private struct CheckpointRow: View {
                     .buttonBorderShape(.capsule)
                 }
                 .padding(14)
-                .background(theme.code, in: .rect(cornerRadius: 20))
+                .background(theme.code, in: .rect(cornerRadius: Corner.block))
             }
         }
     }

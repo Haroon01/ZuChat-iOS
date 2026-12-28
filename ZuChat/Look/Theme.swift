@@ -42,6 +42,7 @@ struct Theme: Equatable {
             background = .white
             page = RGB(0xF2F2F7).color
             card = .white
+            drawer = page
             code = RGB(0xF2F2F7).color
             bubble = RGB(0xFFFFFF).mixed(with: main, 0.13).color
         }

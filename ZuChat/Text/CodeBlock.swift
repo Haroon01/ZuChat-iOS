@@ -61,7 +61,7 @@ struct CodeBlock: View {
             }
         }
         .background(theme.code)
-        .clipShape(.rect(cornerRadius: 18))
+        .clipShape(.rect(cornerRadius: Corner.block))
         .fileExporter(
             isPresented: $isSaving, document: TextFile(text: code), contentType: .plainText,
             defaultFilename: "code.\(Self.suffix(language))"

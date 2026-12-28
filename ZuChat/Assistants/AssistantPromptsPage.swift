@@ -35,7 +35,7 @@ struct AssistantPromptsPage: View {
                     Text(value.rendered("Hello!", role: .user))
                         .foregroundStyle(theme.bubbleText)
                         .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(theme.bubble, in: .rect(cornerRadius: 18))
+                        .background(theme.bubble, in: .rect(cornerRadius: Corner.block))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     Text(value.rendered("Hi, how can I help?", role: .assistant))
                 }

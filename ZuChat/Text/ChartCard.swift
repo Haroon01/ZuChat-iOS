@@ -27,7 +27,7 @@ struct ChartCard: View {
                 .frame(height: 260)
         }
         .padding(16)
-        .background(theme.code, in: .rect(cornerRadius: 22))
+        .background(theme.code, in: .rect(cornerRadius: Corner.block))
     }
 
     @ViewBuilder private var chart: some View {

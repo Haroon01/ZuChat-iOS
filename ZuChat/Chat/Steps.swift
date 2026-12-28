@@ -50,7 +50,7 @@ struct StepsView: View {
         }
         .padding(.horizontal, isCard ? 14 : 0)
         .padding(.vertical, isCard ? 6 : 0)
-        .background { if isCard { RoundedRectangle(cornerRadius: 22).fill(theme.code.opacity(theme.bubbleOpacity)) } }
+        .background { if isCard { RoundedRectangle(cornerRadius: Corner.block).fill(theme.code.opacity(theme.bubbleOpacity)) } }
     }
 
     @ViewBuilder private var summary: some View {

@@ -112,6 +112,7 @@ struct MessageList: View {
         }
         // Read there and not here, as this whole list would be done again
         .background { Listener(motion: motion) { scroll.jump() } }
+        .autocorrectionDisabled(engine.settings.usesPrivateKeyboard(for: assistant.id))
         .environment(\.motion, motion)
         .environment(\.chatScroll, scroll)
         .sheet(isPresented: $asksPrompt) {

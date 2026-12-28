@@ -12,6 +12,8 @@ struct DrawerView: View {
     @State private var picksAssistant = false
     @State private var renamed: Folder?
     @State private var asksName = false
+    @State private var titled: ChatSummary?
+    @State private var asksTitle = false
     @State private var asksNickname = false
     @State private var text = ""
     @State private var query = ""
@@ -48,6 +50,7 @@ struct DrawerView: View {
                 app.select(assistant: $0.id)
             }
         }
+        .textPrompt("Rename Chat", isPresented: $asksTitle, text: $text, placeholder: "Title") { if let titled, let title = $0.trimmed.nonBlank { engine.rename(titled.id, title) } }
         .textPrompt("Nickname", isPresented: $asksNickname, text: $text, placeholder: "Nickname") { engine.settings.display.nickname = $0.trimmed }
         .textPrompt(renamed == nil ? "New Folder" : "Rename Folder", isPresented: $asksName, text: $text, placeholder: "Folder name") { name in
             guard let name = name.trimmed.nonBlank else { return }
@@ -387,6 +390,11 @@ struct DrawerView: View {
         .contentShape(.contextMenuPreview, .rect(cornerRadius: Corner.block))
         .contextMenu {
             Button(chat.isPinned ? "Unpin the Chat" : "Pin the Chat", systemImage: chat.isPinned ? "pin.slash" : "pin") { withAnimation { engine.pin(chat.id, !chat.isPinned) } }
+            Button("Rename", systemImage: "pencil") {
+                titled = chat
+                text = chat.title
+                asksTitle = true
+            }
             Button("Regenerate title", systemImage: "arrow.clockwise") { Task { await engine.makeTitle(chat.id) } }
             Button("Move to Assistant", systemImage: "person.2") {
                 moving = chat

@@ -31,7 +31,8 @@ struct ChatPage: View {
                 .modifier(Lifted(motion: motion))
                 .modifier(Reserved(motion: motion))
             }
-            .safeAreaBar(edge: .top, spacing: 0) { bar(assistant) }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { bar(assistant) }
             .textPrompt("Edit title", isPresented: $asksTitle, text: $title) { engine.rename(session.id, $0.trimmed) }
             .confirmation("Confirm Delete", isPresented: $asksDelete, message: "Delete this conversation? This cannot be undone.") {
                 app.deleteChat(session.id)
@@ -39,30 +40,24 @@ struct ChatPage: View {
             .autocorrectionDisabled(engine.settings.usesPrivateKeyboard(for: assistant.id))
     }
 
-    /// Not the bar of iOS: that one needs a navigation stack of its own, and those cannot lie in each other
-    private func bar(_ assistant: Assistant) -> some View {
-        HStack(spacing: 12) {
-            Button("Conversation list", systemImage: "sidebar.leading") { app.isDrawerOpen = true }.glassButton(theme.glass, .circle)
-            titleButton(assistant)
-            HStack(spacing: 8) {
-                Button("New conversation", systemImage: "square.and.pencil") { app.newChat() }
-                Menu("More options", systemImage: "ellipsis") {
-                    Button("Rename", systemImage: "pencil", action: rename)
-                    Button("Delete", systemImage: "trash", role: .destructive) { asksDelete = true }
-                }
-                .disabled(session.chat.nodes.isEmpty)
-            }
-            .glassButton(theme.glass, .circle)
+    @ToolbarContentBuilder private func bar(_ assistant: Assistant) -> some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button("Conversation list", systemImage: "sidebar.leading") { app.isDrawerOpen = true }
         }
-        .labelStyle(BarIcon())
-        .controlSize(.large)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 6)
+        ToolbarItem(placement: .principal) { titleButton(assistant) }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button("New conversation", systemImage: "square.and.pencil") { app.newChat() }
+            Menu("More options", systemImage: "ellipsis") {
+                Button("Rename", systemImage: "pencil", action: rename)
+                Button("Delete", systemImage: "trash", role: .destructive) { asksDelete = true }
+            }
+            .disabled(session.chat.nodes.isEmpty)
+        }
     }
 
     private func titleButton(_ assistant: Assistant) -> some View {
         Button(action: rename) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(session.chat.title.nonBlank ?? "New Chat").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                 if let model = engine.settings.model(of: session.chat), let provider = engine.settings.provider(of: model) {
                     Text("\(assistant.title) / \(model.title) (\(provider.name))").font(.caption2).foregroundStyle(.secondary)
@@ -82,11 +77,6 @@ struct ChatPage: View {
         title = session.chat.title
         asksTitle = true
     }
-}
-
-/// All icons of the bar are the same size, whatever their symbol
-private struct BarIcon: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.icon.font(.body.weight(.medium)).frame(width: 20, height: 24) }
 }
 
 struct ChatBackground: View {

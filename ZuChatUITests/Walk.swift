@@ -62,7 +62,7 @@ class Walk: XCTestCase {
         XCTAssertTrue(app.buttons["Stop"].waitForNonExistence(timeout: 30), "The reply did not end")
     }
 
-    @MainActor func back() { app.navigationBars.buttons.firstMatch.tap() }
+    @MainActor func back() { app.navigationBars.buttons["BackButton"].firstMatch.tap() }
 
     @MainActor func openDrawer() {
         let button = app.buttons["Conversation list"]

@@ -182,7 +182,6 @@ extension View {
 
 struct ProviderPage: View {
     private enum Tab { case configuration, models }
-    @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     let id: ID
@@ -238,7 +237,8 @@ struct ProviderPage: View {
         .sheet(isPresented: $tests) { if let provider = draft ?? saved { TestSheet(provider: provider) } }
         .confirmation("Confirm Delete", isPresented: $asksDelete, message: "Are you sure you want to delete this provider? This action cannot be undone.") {
             draft = nil
-            dismiss()
+            // The page may have been opened from the chat, without another one below it
+            if !app.path.isEmpty { app.path.removeLast() }
             engine.settings.providers.removeAll { $0.id == id }
         }
         // On the page, as a section would give these to each of its rows

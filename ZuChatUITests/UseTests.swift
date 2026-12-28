@@ -173,6 +173,33 @@ final class UseTests: Walk {
         }
     }
 
+    /// The bar stays as it is in the middle of a swipe back, with a large title and a small one
+    @MainActor func testBarsWhileSwipingBack() {
+        start("--light")
+        openDrawer()
+        tap("Settings")
+        for (page, isDeep) in [("Settings", false), ("Preferences", true)] {
+            if isDeep { tap(page) }
+            XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5))
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.6))
+            // Given up after a third of the way
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)), withVelocity: 200, thenHoldForDuration: 0.6)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertTrue(app.navigationBars[page].exists, "\(page) should have stayed")
+            XCTAssertTrue(app.navigationBars.buttons["BackButton"].isHittable)
+            picture("use 28 after a swipe back from \(page)")
+        }
+        back()
+        Thread.sleep(forTimeInterval: 0.8)
+        // From the middle of the page
+        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
+        middle.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.6)), withVelocity: 1200, thenHoldForDuration: 0)
+        XCTAssertTrue(app.buttons["Statistics"].waitForExistence(timeout: 5), "The swipe did not go back")
+        tap("Statistics")
+        XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 5), "Nothing answers after the swipe")
+        back()
+    }
+
     /// The end of the chat stays on the box while that is lifted and pulled down
     @MainActor func testTheChatMovesWithTheBox() {
         start("--light")
@@ -224,7 +251,7 @@ final class UseTests: Walk {
                 .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x + 0.55, dy: 0.5)), withVelocity: 900, thenHoldForDuration: 0)
             Thread.sleep(forTimeInterval: 0.8)
             app.buttons["Statistics"].tap()
-            guard app.navigationBars.firstMatch.waitForExistence(timeout: 5) else { return XCTFail("\(name): the list does not answer") }
+            guard app.navigationBars["Statistics"].waitForExistence(timeout: 5) else { return XCTFail("\(name): the list does not answer") }
             back()
             Thread.sleep(forTimeInterval: 0.8)
             let button = app.buttons.matching(NSPredicate(format: "label == 'Default Assistant'")).firstMatch

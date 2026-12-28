@@ -17,8 +17,9 @@ what is not needed: no extensions, web server, MCP, web search services, skills,
 
 ## Moving between screens
 
-The chat list lies still under the chat, and only the chat moves (`SideBySide`). Pages open in a navigation stack around both, so
-neither changes while a page comes or goes. `BoxMotion` and `BoxGestures` hold what a finger does with the message box.
+The chat list lies still under the chat, and only the chat moves (`SideBySide`). Pages open above both (`Pages`), so
+neither changes while a page comes or goes. The chat and each page opened from it have a navigation stack of their own with the bar of iOS;
+a page and its bar move as one, and no bar is ever hidden or shown during a swipe. `BoxMotion` and `BoxGestures` hold what a finger does with the message box.
 The search field filters the list in place by titles and by the index of all messages.
 
 Deleted chats wait a few seconds in `Engine.removed` and can come back. Unsent text is kept in `drafts.json`. Notifications and the

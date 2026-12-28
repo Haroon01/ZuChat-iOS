@@ -10,18 +10,12 @@ struct RootView: View {
     @State private var panels = PanelHost()
 
     var body: some View {
-        @Bindable var app = app
         ThemeReader {
             GeometryReader { space in
                 // The strip of the chat that stays in view ends just past the battery in the status bar
                 let width = space.size.width - 32
                 // Pages lie above both the chat and the list, which stay as they are until the page is gone
-                NavigationStack(path: $app.path) {
-                    // No other navigation stack in this one: iOS would not find the pages
-                    Home(width: width, corner: screenCorner)
-                    .toolbarVisibility(.hidden, for: .navigationBar)
-                    .navigationDestination(for: Route.self) { Destination(route: $0) }
-                }
+                Pages(first: app.path.first) { Home(width: width, corner: screenCorner) } page: { Destination(route: $0) }.ignoresSafeArea()
             }
             .background { ScreenCornerReader(radius: $screenCorner) }
             .overlay { PanelLayer(screenCorner: screenCorner) }
@@ -80,7 +74,8 @@ private struct Home: View {
     @Environment(AppModel.self) private var app
     @Environment(PanelHost.self) private var panels
     let width: Double
-    let corner: Double
+    /// Told by iOS only after the first frame, so it is asked for here again
+    @State var corner: Double
     @State private var slide = Slide()
 
     var body: some View {
@@ -90,6 +85,7 @@ private struct Home: View {
             OpenChat()
         }
         .ignoresSafeArea()
+        .background { ScreenCornerReader(radius: $corner) }
         .background {
             SwipeReader(
                 isActive: { [app, panels] in app.path.isEmpty && !panels.isOpen }, isOpen: { [app] in app.isDrawerOpen },
@@ -120,7 +116,10 @@ private struct Home: View {
 /// Asks for the chat itself, so that another one does not touch anything else
 private struct OpenChat: View {
     @Environment(AppModel.self) private var app
-    var body: some View { ChatPage(session: app.session).id(app.session.id) }
+    var body: some View {
+        // Its own stack, for a real bar. Nothing is ever pushed here.
+        NavigationStack { ChatPage(session: app.session).id(app.session.id).ignoresSafeArea(.keyboard, edges: .bottom) }
+    }
 }
 
 private extension UIApplication {

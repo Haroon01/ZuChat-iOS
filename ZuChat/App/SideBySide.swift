@@ -28,7 +28,7 @@ struct SideBySide<List: View, Main: View>: UIViewControllerRepresentable {
     }
 
     private func part(_ content: some View) -> some View {
-        ThemeReader { content }.environment(app).environment(engine).environment(panels)
+        Hosted { content }.environment(app).environment(engine).environment(panels)
     }
 
     func updateUIViewController(_ controller: SheetController, context: Context) {
@@ -87,23 +87,6 @@ final class SheetController: UIViewController {
         carrier.layer.shadowOffset = CGSize(width: -5, height: 0)
         carrier.layer.shadowRadius = 22
         place(0)
-    }
-
-    // The gestures of iOS that go back a page jam everything when they start here, where there is no page to go back to
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        allowGoingBack(false)
-    }
-
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-        allowGoingBack(true)
-    }
-
-    private func allowGoingBack(_ isAllowed: Bool) {
-        navigationController?.interactivePopGestureRecognizer?.isEnabled = isAllowed
-        navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = isAllowed
     }
 
     func look(width: Double, corner: Double, theme: Theme) {

@@ -132,6 +132,8 @@ struct Follower: UIViewRepresentable {
         /// Where the chat is while the box is in its place, and how much of the box's way it goes along. Kept until the chat itself is
         /// scrolled, so that it comes back to the same point however often the box goes up and down.
         private var way: (start: Double, share: Double)?
+        /// The chat was at its end when the box left
+        private var isAtEnd = false
         /// A message was sent while the keyboard was open, and is on its way to the top
         private var isSent = false
         /// How fast the finger that let go of the chat was
@@ -160,8 +162,23 @@ struct Follower: UIViewRepresentable {
                 self?.place()
                 self?.look()
             } }
-            sizes = scroll.observe(\.contentSize) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } }
+            sizes = scroll.observe(\.contentSize, options: [.old, .new]) { [weak self] _, change in
+                let more = Double((change.newValue?.height ?? 0) - (change.oldValue?.height ?? 0))
+                MainActor.assumeIsolated { self?.contentGrew(by: more) }
+            }
             scroll.panGestureRecognizer.addTarget(self, action: #selector(dragged))
+        }
+
+        /// A chat that rode from its end keeps to it, should a picture or a diagram get its real height on the way
+        private func contentGrew(by more: Double) {
+            if more != 0, isRiding, isAtEnd, !isFree, !isActive, let scroll, let way {
+                self.way?.start = max(way.start + more, -Double(scroll.adjustedContentInset.top))
+                place()
+                #if DEBUG
+                Diary.note("grew by \(Int(more))")
+                #endif
+            }
+            look()
         }
 
         func letGo() {
@@ -232,6 +249,7 @@ struct Follower: UIViewRepresentable {
             wasDragged = false
             isFree = false
             let now = Double(scroll.contentOffset.y)
+            isAtEnd = abs(now - last(of: scroll, raised)) < 3
             if raised < 0.5 {
                 isSent = false
                 way = (now, share(of: scroll, from: now, to: top))

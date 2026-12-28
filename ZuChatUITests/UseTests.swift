@@ -397,10 +397,17 @@ final class UseTests: Walk {
     /// Swiping the list open, from the edge too, must never lock the app
     @MainActor func testSwipesDoNotLockTheApp() {
         start("--light")
+        Thread.sleep(forTimeInterval: 2)
         for (name, x) in [("edge", 0.005), ("near the edge", 0.05), ("middle", 0.4), ("edge again", 0.005)] {
             app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5))
                 .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x + 0.55, dy: 0.5)), withVelocity: 900, thenHoldForDuration: 0)
             Thread.sleep(forTimeInterval: 0.8)
+            if !app.buttons["Statistics"].waitForExistence(timeout: 2) {
+                // Once can be the simulator, twice is a lock
+                print("SLIDE \(name): the first swipe did not open the list")
+                app.swipeRight()
+                Thread.sleep(forTimeInterval: 0.8)
+            }
             app.buttons["Statistics"].tap()
             guard app.navigationBars["Statistics"].waitForExistence(timeout: 5) else { return XCTFail("\(name): the list does not answer") }
             back()

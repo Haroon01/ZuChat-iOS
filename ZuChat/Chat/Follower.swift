@@ -12,6 +12,7 @@ struct Rider: View, Animatable {
     let isEmpty: Bool
     let tail: Place
     let question: Place
+    let onDrag: () -> Void
 
     var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(lift, keyboard) }
@@ -22,7 +23,7 @@ struct Rider: View, Animatable {
         Follower(isActive: isActive, jumps: jumps, box: Follower.Box(
             raised: BoxMotion.gap(max(0, lift, keyboard)), goal: BoxMotion.gap(max(0, motion.lift, motion.keyboard)),
             reserved: BoxMotion.gap(max(0, reserved)), full: BoxMotion.gap(motion.full), turn: turn, isEmpty: isEmpty, tail: tail, question: question
-        ), motion: motion, onFar: { [motion] in if motion.showsEnd != $0 { motion.showsEnd = $0 } })
+        ), motion: motion, onDrag: onDrag, onFar: { [motion] in if motion.showsEnd != $0 { motion.showsEnd = $0 } })
     }
 }
 
@@ -35,10 +36,11 @@ struct RidesBox: View {
     let isEmpty: Bool
     let tail: Place
     let question: Place
+    let onDrag: () -> Void
 
     var body: some View {
         let _ = motion.changes
-        Rider(lift: motion.lift, keyboard: motion.keyboard, reserved: motion.reserved, motion: motion, isActive: isActive, jumps: jumps, turn: turn, isEmpty: isEmpty, tail: tail, question: question)
+        Rider(lift: motion.lift, keyboard: motion.keyboard, reserved: motion.reserved, motion: motion, isActive: isActive, jumps: jumps, turn: turn, isEmpty: isEmpty, tail: tail, question: question, onDrag: onDrag)
     }
 }
 
@@ -50,6 +52,8 @@ struct Follower: UIViewRepresentable {
     var jumps = 0
     var box: Box?
     var motion: BoxMotion?
+    /// A finger moves the chat
+    var onDrag: () -> Void = {}
     /// The end of the chat went out of sight, or came back
     var onFar: (Bool) -> Void = { _ in }
 
@@ -78,6 +82,7 @@ struct Follower: UIViewRepresentable {
         }
         view.isActive = isActive
         view.onFar = onFar
+        view.onDrag = onDrag
         if let box { view.follow(box) }
         motion?.onRise = { [weak view] in view?.begin(BoxMotion.gap($0)) }
     }
@@ -148,6 +153,7 @@ struct Follower: UIViewRepresentable {
         /// How fast the finger that let go of the chat was
         private var speed = 0.0
         var onFar: (Bool) -> Void = { _ in }
+        var onDrag: () -> Void = {}
         private var isFar = false
         private var sizes: NSKeyValueObservation?
         /// The finger moves the chat itself
@@ -197,6 +203,7 @@ struct Follower: UIViewRepresentable {
         }
 
         @objc private func dragged(_ pan: UIPanGestureRecognizer) {
+            if pan.state == .began { onDrag() }
             if pan.state == .ended { speed = pan.velocity(in: pan.view?.window).y }
         }
 
@@ -348,9 +355,21 @@ struct Follower: UIViewRepresentable {
             return max(first, end(of: scroll, box.raised))
         }
 
+        #if DEBUG
+        private var told = 0.0
+        private func tell(_ goal: Double, _ scroll: UIScrollView) {
+            guard box?.turn != nil, abs(goal - told) > 2 else { return }
+            told = goal
+            Diary.note("goal \(Int(goal)), offset \(Int(scroll.contentOffset.y)), content \(Int(scroll.contentSize.height)), marked \(box?.question.view?.window != nil)")
+        }
+        #endif
+
         /// A message was sent and the keyboard goes: the chat stays with the box, and the new message comes up at the same time
         private func glideAlong(_ seconds: Double) {
             guard !isFree, !wasDragged, let box, let scroll, !scroll.isTracking, let way, let goal = goal(in: scroll) else { return }
+            #if DEBUG
+            tell(goal, scroll)
+            #endif
             self.way?.start += (goal - way.start - box.raised * way.share) * (1 - exp(-seconds * 9))
             place()
         }
@@ -360,6 +379,9 @@ struct Follower: UIViewRepresentable {
             guard let scroll, !scroll.isTracking, !scroll.isDecelerating else { return }
             if let box { cover = scroll.adjustedContentInset.bottom - box.raised }
             guard let goal = goal(in: scroll) else { return }
+            #if DEBUG
+            tell(goal, scroll)
+            #endif
             if abs(scroll.contentOffset.y - y) > 1.5 { y = scroll.contentOffset.y }
             let gap = goal - y
             y = abs(gap) < 0.4 ? goal : y + gap * (1 - exp(-seconds * 9))

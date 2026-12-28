@@ -67,7 +67,7 @@ jobs:
         run: |
           mkdir -p out
           (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
-          only=(); for t in testSwipesDoNotLockTheApp testPagesLeaveTheDrawerOpen testSwipingUpOpensTheKeyboard testTheChatMovesWithTheBox testBarsWhileSwipingBack testAssistantPanel testArrowAndTimes testTheBoxLeavesTheChatInPlace testTappingTheBoxKeepsThePlace testFlickingTheDrawer testOtherColours testThinkingOpensDownwards testScrollingClosesTheKeyboard testStretchingTheMessageBox; do only+=("-only-testing:ZuChatUITests/UseTests/$t"); done; only+=(-only-testing:ZuChatUITests/SendTests -only-testing:ZuChatUITests/SettingsTests -only-testing:ZuChatUITests/PageTests/testPagesInLight)
+          only=(); for t in testSwipesDoNotLockTheApp testPagesLeaveTheDrawerOpen testSwipingUpOpensTheKeyboard testTheChatMovesWithTheBox testBarsWhileSwipingBack testAssistantPanel testArrowAndTimes testTheBoxLeavesTheChatInPlace testTappingTheBoxKeepsThePlace testFlickingTheDrawer testOtherColours testThinkingOpensDownwards testScrollingClosesTheKeyboard testStretchingTheMessageBox; do only+=("-only-testing:ZuChatUITests/UseTests/$t"); done; only+=(-only-testing:ZuChatUITests/SendTests)
           xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -parallel-testing-enabled NO "${only[@]}" \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 360 \

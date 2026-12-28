@@ -136,7 +136,7 @@ struct MessageList: View {
             .padding(.top, 12)
             .padding(.bottom, 24)
             .animation(.smooth(duration: 0.42), value: stage)
-            .background { RidesBox(motion: motion, isActive: glides, jumps: jumps, turn: isPinned ? turn : nil, isEmpty: nodes.isEmpty, tail: tail, question: question) }
+            .background { RidesBox(motion: motion, isActive: glides, jumps: jumps, turn: isPinned ? turn : nil, isEmpty: nodes.isEmpty, tail: tail, question: question) { isPinned = false } }
         }
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(isAtBottom && !isPinned && !glides && !isMoving ? .bottom : .top, for: .sizeChanges)
@@ -153,8 +153,11 @@ struct MessageList: View {
         .onScrollGeometryChange(for: Double.self) { $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom } action: { height = $1 }
         .onScrollPhaseChange { _, phase, space in
             isMoving = phase == .interacting || phase == .decelerating
+            #if DEBUG
+            Diary.note("chat \(phase), pinned \(isPinned)")
+            #endif
+            // Only a drag lets go of a message at the top (onDrag), not everything that iOS calls interacting
             if phase == .interacting {
-                isPinned = false
                 let end = space.geometry.contentSize.height + space.geometry.contentInsets.bottom
                 isAtBottom = space.geometry.contentOffset.y + space.geometry.containerSize.height >= end - 40
             }
@@ -164,8 +167,11 @@ struct MessageList: View {
         .onChange(of: nodes.count) { old, new in
             guard new > old, isRunning, let sent = nodes.last(where: { $0.message.role == .user && !$0.message.isCheckpoint }) else { return }
             if engine.settings.display.scrollMode == .pin {
-                questionHeight = 0
-                turn = sent.id
+                // Comes twice, for the message and for its reply
+                if turn != sent.id {
+                    questionHeight = 0
+                    turn = sent.id
+                }
                 isPinned = true
                 fills = true
                 settle()

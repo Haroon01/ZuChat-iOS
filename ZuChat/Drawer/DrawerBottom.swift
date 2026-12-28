@@ -30,8 +30,8 @@ struct DrawerBottom: View {
                 .transition(.opacity)
             }
             // One piece of glass for iOS to draw, whose drops run into each other
-            GlassEffectContainer(spacing: 14) {
-                HStack(spacing: 8) {
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 12) {
                     who(assistant, isSmall)
                     if !isSmall {
                         page("Statistics", "chart.bar", .statistics)

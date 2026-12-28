@@ -187,8 +187,8 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
     private var y = 0.0
 
     private func move(to new: Double) {
-        let old = abs(contentOffset.y - y) > 1.5 ? Double(contentOffset.y) : y
-        if let way { self.way = (way.start + new - old, way.share) }
+        // From where it was put last: iOS itself may have moved it since, as the chat got shorter
+        if let way { self.way = (way.start + new - y, way.share) }
         y = new
         if contentOffset.y != new { contentOffset.y = new }
     }
@@ -258,6 +258,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
     func leaves(for top: Double) {
         let now = Double(contentOffset.y)
         if let way, abs(way.start + raised * way.share - now) < 2 { return }
+        y = now
         if raised < 0.5 {
             // Free space below the last message is used up by the box alone. Spread over its whole way, the chat never starts or stops with a jolt.
             let free = max(0, now - (high + cover - bounds.height))

@@ -317,6 +317,7 @@ final class UseTests: Walk {
             print("LINK \(name): \(rows)")
             XCTAssertGreaterThan(rows.count, 5, "\(name): the chat did not move")
             if name == "up" { checkKeyboard(low) }
+            XCTAssertLessThanOrEqual(rows.map { abs($0[1]) }.max() ?? 99, 3, "\(name): the end of the chat left the box")
             print("WORK \(name): \(written("work.txt") ?? "nothing")")
             picture("use 27 chat with the box \(name)")
         }

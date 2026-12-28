@@ -14,29 +14,19 @@ permissions:
 
 env:
   GH_TOKEN: ${{ github.token }}
-  # One pre-release per branch, machine and part, replaced by each build
+  # One pre-release per branch and part, replaced by each build
   TAG: build-${{ github.ref_name }}
 
 jobs:
   # The IPA is unsigned: SideStore signs it on the phone
   ipa:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: xcode-27
-            target: '27.0'
-          # Starts sooner when the Xcode 27 machines are busy. Its apps run on iOS 27 as well
-          - os: macos-26
-            target: '26.0'
-    runs-on: ${{ matrix.os }}
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Build the IPA
         run: |
           mkdir -p out
-          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = .*;/IPHONEOS_DEPLOYMENT_TARGET = ${{ matrix.target }};/' ZuChat.xcodeproj/project.pbxproj
           xcodebuild -version | tee out/build.log
           xcodebuild -project ZuChat.xcodeproj -scheme ZuChat -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build >> out/build.log 2>&1 || true
@@ -52,10 +42,10 @@ jobs:
           unzip -l out/ZuChat.ipa
       - name: Publish the results
         if: always()
-        run: .github/publish.sh "${TAG//\//-}-${{ matrix.os }}"
+        run: .github/publish.sh "${TAG//\//-}-ipa"
 
   core:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -75,17 +65,15 @@ jobs:
       fail-fast: false
       matrix:
         part: [ChatTests, SendTests, PageTests, SettingsTests]
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Test the app in the simulator
         run: |
           mkdir -p out
-          # Simulators are only offered when the project itself allows their version
-          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = .*;/IPHONEOS_DEPLOYMENT_TARGET = 26.0;/' ZuChat.xcodeproj/project.pbxproj
-          (xcrun simctl boot 'iPhone 17 Pro' && xcrun simctl bootstatus 'iPhone 17 Pro') > /dev/null 2>&1 &
-          xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+          (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
+          xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -only-testing:ZuChatUITests/${{ matrix.part }} -parallel-testing-enabled NO \
             -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
           grep -E 'error:|TEST|Test Case|Executed' out/build.log || true

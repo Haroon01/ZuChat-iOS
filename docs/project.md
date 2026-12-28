@@ -25,5 +25,5 @@ what is not needed: no extensions, web server, MCP, web search services, skills,
 
 ## Building
 
-GitHub builds every push on two kinds of Mac and attaches `ZuChat.ipa`, the log and pictures of every page to a pre-release named
+GitHub builds every push with Xcode 27 and attaches `ZuChat.ipa`, the log and pictures of every page to pre-releases named
 after the branch. The IPA is unsigned; SideStore signs it. `swift test --package-path Core` tests the core on a Mac or on Linux.

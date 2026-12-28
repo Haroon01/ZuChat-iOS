@@ -24,15 +24,15 @@ struct MessageList: View {
     private static let peek = 120.0
 
     private func row(_ node: Node, _ nodes: [Node]) -> some View {
-        let isLast = node.id == nodes.last?.id
+        let isLast = node.id == nodes.last?.id, isQuestion = node.id == turn
         return MessageRow(
             node: node, session: session, assistant: assistant,
             isWriting: session.isRunning && isLast && !session.isCompressing, isLast: isLast
         )
         .overlay(alignment: .bottom) {
-            if node.id == turn { Color.clear.frame(height: min(Self.peek, max(1, questionHeight))).id("question").allowsHitTesting(false) }
+            if isQuestion { Color.clear.frame(height: min(Self.peek, max(1, questionHeight))).id("question").allowsHitTesting(false) }
         }
-        .onGeometryChange(for: Double.self) { node.id == turn ? $0.size.height : 0 } action: { if $0 > 0 { questionHeight = $0 } }
+        .onGeometryChange(for: Double.self) { isQuestion ? $0.size.height : 0 } action: { if $0 > 0 { questionHeight = $0 } }
         .id(node.id)
         .onScrollVisibilityChange(threshold: 0.01) { if $0 { visible.insert(node.id) } else { visible.remove(node.id) } }
     }

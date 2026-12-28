@@ -20,11 +20,19 @@ what is not needed: no extensions, web server, MCP, web search services, skills,
 The chat list lies still under the chat, and only the chat moves (`SideBySide`). Pages open above both (`Pages`), so
 neither changes while a page comes or goes. The chat and each page opened from it have a navigation stack of their own with the bar of iOS;
 a page and its bar move as one, and no bar is ever hidden or shown during a swipe. `BoxMotion` and `BoxGestures` hold what a finger does with the message box.
-`Follower` moves the chat with the box. It keeps the point where the chat was when the box left its place and works out every other
-position from that, so the chat comes back to the same point. After every change that no finger makes,
-`BoxMotion` raises `changes` a moment later: iOS sometimes draws a view with the old value in the middle of a change and then leaves it there.
-A message that is kept at the top is moved there by `Follower` too:
-two things that move the chat at once ended in the wrong place. Only the box opens the keyboard; the chat just scrolls and bounces.
+
+The chat is a scroll view of UIKit (`ChatScroll`) with the messages in it as one SwiftUI view (`MessageList`), and the message box is a second
+one above it. `StageController` moves both, as layers: the way up to the keyboard is an animation that iOS runs by itself, so it goes on while the
+app is busy, and no message is laid out again. Only `ChatScroll` changes the scroll position. SwiftUI's own scroll view did that too, on
+every change of its size, and the two ended in the wrong place. It keeps the point where the chat was when the box left its place and works out every other
+position from that, so the chat comes back to the same point. `RowStack` writes down where each message is; when something above the screen
+grows, the scroll position grows with it. Long chats start with their last messages (`Shelf`), and earlier ones are added on the way up.
+A sent message flies from the text field into the chat in `StageController.launch` and `land`; its real bubble stays unseen until then.
+
+Only stretching the box over the chat is up to SwiftUI. After every such change that no finger makes, `BoxMotion` raises `changes` a moment later:
+iOS sometimes draws a view with the old value in the middle of a change and then leaves it there.
+Only the box opens the keyboard; the chat just scrolls and bounces.
+`DrawerBars` moves the bars over the chat list while that is scrolled.
 Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS:
 letting them grow out of their button adds a second swipe that closes them too early.
 The search field filters the list in place by titles and by the index of all messages.
@@ -54,7 +62,7 @@ read once a day, splits that into input and output, and gives an estimate for re
 
 ## Building
 
-GitHub builds every push with Xcode 27 and attaches `ZuChat.ipa`, the log and pictures of every page to pre-releases named
+A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. GitHub builds every other push with Xcode 27 and attaches `ZuChat.ipa`, the log and pictures of every page to pre-releases named
 after the branch. The release with the app is called ZuChat and shows the newest file of `changelog/`. Each
 release gets its own `release-YYYY-MM-DD-HHMM.md` (UTC) with everything that changed since the one before. `swift test --package-path Core` tests the core on a Mac or on Linux.
 

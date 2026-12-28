@@ -52,8 +52,6 @@ enum Demo {
         if CommandLine.arguments.contains("--grey") { settings.display.greyDark = true }
         if CommandLine.arguments.contains("--sms") { settings.display.greenBubbles = true }
         settings.display.nickname = "Sam"
-        settings.display.showsModelIcon = true
-        settings.display.showsModelName = true
         settings.backupReminder.enabled = true
         var provider = settings.providers[0]
         provider.enabled = true
@@ -133,7 +131,7 @@ enum Demo {
         let asks = ToolCall(id: "c", name: LocalTools.askUser, input: #"{"questions":[{"id":"q1","question":"Which budget do you have in mind?","options":["Under £500","£500 to £1,000","More"],"selection_type":"single"}]}"#, approval: .pending)
         try save("Choosing a laptop", [Node(.user("Help me choose a laptop")), Node(reply([Part(.tool(asks))]))], days: 1.1)
         try save("Pancakes for four", [Node(.user("Pancakes for four people")), Node(reply([.text("200 g plain flour, 4 eggs, 500 ml milk and a pinch of salt.")]))], days: 0.5, assistant: cook.id)
-        for (index, title) in ["Fixing a dripping tap", "Notes on Rust lifetimes", "Birthday ideas", "Reading list", "Explain compound interest", "Email to the landlord"].enumerated() {
+        for (index, title) in ["Fixing a dripping tap", "Notes on Rust lifetimes", "Birthday ideas", "Reading list", "Explain compound interest", "Email to the landlord", "Bike or bus", "Sourdough starter", "What is a monad", "Gift for a runner", "Packing list", "Shelf with a French cleat", "Learning chess openings", "Names for a cat", "Train to Inverness", "Better sleep", "Sorting old photos", "Two-stroke engines"].enumerated() {
             try save(title, [Node(.user(title)), Node(reply([.text("Here is a made-up reply about this.")]))], days: Double(index * 3 + 2))
         }
 

@@ -10,7 +10,6 @@ struct AssistantPanel: View {
     let onEdit: (ID) -> Void
     let onAdd: () -> Void
     @State private var tags: Set<ID> = []
-    @State private var height = 200.0
 
     var body: some View {
         VStack(spacing: 8) {
@@ -26,15 +25,14 @@ struct AssistantPanel: View {
                         .padding(.trailing, Corner.boxGap + 4)
                 }
             if !engine.settings.tags.isEmpty { TagFilter(tags: $tags).padding(.horizontal, 12) }
+            let shown = engine.settings.assistants.filter { tags.isEmpty || !tags.isDisjoint(with: $0.tags) }
             ScrollView {
-                VStack(spacing: 2) {
-                    ForEach(engine.settings.assistants.filter { tags.isEmpty || !tags.isDisjoint(with: $0.tags) }) { row($0) }
-                }
+                VStack(spacing: 2) { ForEach(shown) { row($0) } }
                 .padding(.horizontal, Corner.boxGap)
                 .padding(.bottom, 22)
-                .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
             }
-            .frame(height: min(height, 480))
+            // Known before it is drawn, so that the sheet opens at its height
+            .frame(height: min(Double(shown.count) * 56 + 20, 480))
         }
         .frame(maxWidth: .infinity)
     }

@@ -130,10 +130,10 @@ struct ContextLabel: View {
         let ratio = limit > 0 ? Double(tokens) / Double(limit) : 0
         if tokens > 0 {
             HStack(spacing: 4) {
-                Text(limit > 0 ? "\(tokens.short) / \(limit.short)" : "\(tokens.short) tokens").foregroundStyle(ratio > 0.8 ? AnyShapeStyle(.orange) : AnyShapeStyle(.tertiary))
-                if let cost = engine.cost(of: session.chat) { Text("· " + cost.total.dollars).foregroundStyle(.tertiary) }
+                Text(limit > 0 ? "\(tokens.short) / \(limit.short)" : "\(tokens.short) tokens").foregroundStyle(ratio > 0.8 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                if let cost = engine.cost(of: session.chat) { Text("· " + cost.total.dollars).foregroundStyle(.secondary) }
             }
-            .font(.caption2)
+            .font(.caption)
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.8)

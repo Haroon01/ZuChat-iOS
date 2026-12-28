@@ -118,31 +118,33 @@ struct BackupPage: View {
 /// Shown in the drawer when the last backup is too long ago
 struct BackupCard: View {
     @Environment(AppModel.self) private var app
-    @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
-    @State private var isDismissed = false
+    let days: Int?
+    let onDismiss: () -> Void
+
+    /// Whether it is time, and for how many days there was none; nil if there never was one
+    static func isDue(_ reminder: BackupReminder) -> (Bool, days: Int?) {
+        let days = Int((Date.now.millis - reminder.lastBackup) / 86_400_000)
+        return (reminder.enabled && days >= Int(reminder.days), reminder.lastBackup == 0 ? nil : days)
+    }
 
     var body: some View {
-        let reminder = engine.settings.backupReminder
-        let days = (Date.now.millis - reminder.lastBackup) / 86_400_000
-        if reminder.enabled, days >= reminder.days, !isDismissed {
-            HStack(spacing: 10) {
-                Button { app.path.append(.backup) } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "externaldrive.badge.timemachine").foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Backup Reminder").font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
-                            Text(reminder.lastBackup == 0 ? "Never backed up" : "Last backup \(days) days ago").font(.footnote)
-                        }
-                        Spacer()
+        HStack(spacing: 10) {
+            Button { app.path.append(.backup) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "externaldrive.badge.timemachine").foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Backup Reminder").font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
+                        Text(days.map { "Last backup \($0) days ago" } ?? "Never backed up").font(.footnote)
                     }
-                    .contentShape(.rect)
+                    Spacer()
                 }
-                Button("Dismiss", systemImage: "xmark") { withAnimation { isDismissed = true } }.labelStyle(.iconOnly).font(.footnote.weight(.semibold)).frame(width: 32, height: 32)
+                .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .padding(12)
-            .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: Corner.block))
+            Button("Dismiss", systemImage: "xmark", action: onDismiss).labelStyle(.iconOnly).font(.footnote.weight(.semibold)).frame(width: 32, height: 32).contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .padding(12)
+        .background(theme.card, in: .rect(cornerRadius: Corner.block))
     }
 }

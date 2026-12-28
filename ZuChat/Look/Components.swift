@@ -32,6 +32,23 @@ extension View {
 }
 
 extension View {
+    /// The glass of iOS for what floats and can be touched: it lights up and gives way under a finger
+    func touchGlass(_ tint: Color? = nil, in shape: some Shape = .capsule) -> some View { modifier(TouchGlass(tint: tint, shape: shape)) }
+}
+
+private struct TouchGlass<S: Shape>: ViewModifier {
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+    let tint: Color?
+    let shape: S
+
+    func body(content: Content) -> some View {
+        // Let go as soon as the finger moves the whole screen: iOS would leave the glass pulled out of its shape
+        content.glassEffect((tint.map { .regular.tint($0) } ?? theme.glass).interactive(!app.isSliding), in: shape)
+    }
+}
+
+extension View {
     /// An icon at the end of a row, as iOS has them in its own lists: without glass, which is for what floats above the content
     func iconInRow() -> some View { labelStyle(.iconOnly).buttonStyle(.borderless) }
 }

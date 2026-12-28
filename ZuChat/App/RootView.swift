@@ -100,9 +100,11 @@ private struct Home: View {
     private func started() {
         UIApplication.shared.closeKeyboard()
         slide.start()
+        app.isSliding = true
     }
 
     private func ended(_ speed: Double) {
+        app.isSliding = false
         let open = slide.progress + speed * 0.18 / width > 0.5, isNew = open != app.isDrawerOpen
         settle(open, speed: speed / width)
         if isNew { Task { slide.tap() } }
@@ -218,6 +220,8 @@ private struct SwipeReader: UIViewRepresentable {
             // Wide code, tables and rows of chips scroll sideways themselves
             var view = window.hitTest(pan.location(in: window), with: nil)
             while let current = view {
+                // A chat that was swiped aside goes back first
+                if isOpen, let row = current as? UICollectionViewCell, max(row.frame.minX, row.contentView.frame.minX) > 8 { return false }
                 if let scroll = current as? UIScrollView, scroll.contentSize.width > scroll.bounds.width + 1,
                    isOpen || peeks || scroll.contentOffset.x > -scroll.adjustedContentInset.left + 1 { return false }
                 if current is UISlider || (current is UITextView && current.isFirstResponder) { return false }

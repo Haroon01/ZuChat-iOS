@@ -157,25 +157,59 @@ final class UseTests: Walk {
         }
     }
 
-    /// Scrolling down hides the search and makes the bar at the bottom small, scrolling up brings both back
+    /// The top stays, the title of a day waits below it, and scrolling down makes the bar at the bottom small
     @MainActor func testBarsOfTheDrawer() {
         start("--light")
         openDrawer()
-        let search = app.textFields["search"]
-        XCTAssertTrue(search.isHittable)
+        picture("use 49 drawer")
+        let search = app.textFields["search"], place = search.frame
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.75))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -420)), withVelocity: 700, thenHoldForDuration: 0.1)
         picture("use 52 drawer scrolled down")
-        XCTAssertFalse(search.isHittable, "The search is still there")
+        XCTAssertTrue(search.isHittable, "The search is gone")
+        XCTAssertEqual(search.frame.minY, place.minY, accuracy: 1, "The search moved")
         XCTAssertFalse(app.buttons["Statistics"].exists, "The bar is still large")
         XCTAssertTrue(app.buttons["Default Assistant"].firstMatch.isHittable)
         let up = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4))
         up.press(forDuration: 0.05, thenDragTo: up.withOffset(CGVector(dx: 0, dy: 150)), withVelocity: 500, thenHoldForDuration: 0.1)
         picture("use 53 drawer scrolled up a little")
-        XCTAssertTrue(search.isHittable, "The search did not come back")
         XCTAssertTrue(app.buttons["Statistics"].isHittable, "The bar stayed small")
+        XCTAssertLessThan(app.buttons["Settings"].frame.maxX, app.buttons["Default Assistant"].firstMatch.frame.minX, "The assistant is not on the right")
         search.tap()
         picture("use 54 searching")
+    }
+
+    /// A swipe to the right shows the pin, a long one pins at once, and one to the left only closes what is open
+    @MainActor func testPinningWithASwipe() {
+        start("--light")
+        openDrawer()
+        let chart = app.buttons["Rainfall chart"].firstMatch, laptop = app.buttons["Choosing a laptop"].firstMatch
+        let swipe = { (row: XCUIElement, way: Double, speed: Double) in
+            let from = row.coordinate(withNormalizedOffset: CGVector(dx: way > 0 ? 0.12 : 0.7, dy: 0.5))
+            from.press(forDuration: 0.03, thenDragTo: from.withOffset(CGVector(dx: way, dy: 0)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: 0.1)
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        swipe(chart, 80, 300)
+        picture("use 57 pin beside a chat")
+        XCTAssertTrue(app.buttons["Pin"].exists, "There is no pin")
+        swipe(chart, -90, 300)
+        XCTAssertFalse(app.buttons["Pin"].exists, "The pin is still there")
+        XCTAssertTrue(app.buttons["Statistics"].isHittable, "The swipe closed the list")
+        swipe(chart, 80, 300)
+        app.buttons["Pin"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        let today = app.staticTexts["Today"].firstMatch
+        XCTAssertLessThan(chart.frame.minY, today.frame.minY, "The chat was not pinned")
+        swipe(laptop, 270, 900)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertLessThan(laptop.frame.minY, today.frame.minY, "The long swipe did not pin the chat")
+        picture("use 58 pinned by swipes")
+        swipe(laptop, 270, 900)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(laptop.frame.minY, today.frame.minY, "The long swipe did not unpin the chat")
+        // An ordinary swipe still closes the list
+        swipe(laptop, -250, 900)
+        XCTAssertTrue(app.buttons["Conversation list"].isHittable, "The list did not close")
     }
 
     /// The bar over the chat belongs to its assistant

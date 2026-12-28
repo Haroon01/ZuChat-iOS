@@ -16,6 +16,8 @@ enum Route: Hashable {
     var session: Session
     var path: [Route] = []
     var isDrawerOpen = false
+    /// A finger moves the chat over its list
+    var isSliding = false
     /// The folder shown in the drawer. New chats go into it.
     var folder: ID?
     /// The message to show when the chat opens, from a search

@@ -26,21 +26,19 @@ struct DrawerView: View {
     @FocusState private var isSearching: Bool
     @State private var bars = DrawerBars()
     @State private var adds = false
+    @State private var hidesReminder = false
+    @Namespace private var glass
 
     var body: some View {
         // The chats run on under the glass at the top and the bottom, which would have nothing to bend on a plain background
-        GeometryReader { space in
-            list(inset: space.safeAreaInsets.top)
-                .overlay(alignment: .top) { DrawerTop(bars: bars, inset: space.safeAreaInsets.top) { top } }
-                .overlay(alignment: .bottom) { DrawerBottom(bars: bars, picks: $picksAssistant) { isSearching = false } onAdd: { adds = true } }
-                .ignoresSafeArea()
-        }
+        list
+            .overlay(alignment: .bottom) { DrawerBottom(bars: bars, picks: $picksAssistant) { isSearching = false } onAdd: { adds = true } }
         .animation(.snappy, value: query.isBlank)
         // What is there to do now must be in view
-        .onChange(of: isSelecting || isSearching || !query.isBlank || app.undo != nil) { _, isBusy in if isBusy { bars.reset() } }
+        .onChange(of: isSelecting || isSearching || !query.isBlank || app.undo != nil) { _, isBusy in if isBusy { bars.grow() } }
         .onChange(of: app.isDrawerOpen) {
             guard !app.isDrawerOpen else { return }
-            bars.reset()
+            bars.grow()
             if isSelecting { endSelection() }
             picksAssistant = false
         }
@@ -70,6 +68,7 @@ struct DrawerView: View {
 
     private var top: some View {
         VStack(spacing: 10) {
+            profile
             search
             if let undo = app.undo {
                 HStack {
@@ -112,15 +111,13 @@ struct DrawerView: View {
             Spacer()
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 6)
     }
 
     private var greeting: String {
         switch Calendar.current.component(.hour, from: .now) {
-        case 5...11: "Good morning 👋"
-        case 12...17: "Good afternoon 👋"
-        case 18...22: "Good evening 👋"
-        default: "It's late, take care 👋"
+        case 5...11: "Good morning"
+        case 12...17: "Good afternoon"
+        default: "Good evening"
         }
     }
 
@@ -144,7 +141,7 @@ struct DrawerView: View {
         .padding(.trailing, 10)
         .frame(height: 46)
         .contentShape(.capsule)
-        .glassEffect(theme.glass.interactive(), in: .capsule)
+        .touchGlass()
         .onTapGesture { isSearching = true }
         .padding(.horizontal, 12)
         .task(id: Search(query: query, assistant: searchesAll ? nil : engine.settings.assistantID, chats: engine.chats.count)) { await find() }
@@ -221,11 +218,11 @@ struct DrawerView: View {
     private var folders: some View {
         HStack(spacing: 4) {
             ScrollView(.horizontal, showsIndicators: false) {
-                GlassEffectContainer(spacing: 4) {
-                HStack(spacing: 6) {
-                    chip("Chat", nil, app.folder == nil) { app.folder = nil }
+                GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    chip("Chat", nil, app.folder == nil) { withAnimation(DrawerBars.jelly) { app.folder = nil } }
                     ForEach(ownFolders) { folder in
-                        chip(folder.name, "folder", app.folder == folder.id) { app.folder = folder.id }
+                        chip(folder.name, "folder", app.folder == folder.id, id: folder.id) { withAnimation(DrawerBars.jelly) { app.folder = folder.id } }
                             .contextMenu {
                                 Button("Rename", systemImage: "pencil") {
                                     renamed = folder
@@ -262,7 +259,7 @@ struct DrawerView: View {
         }
     }
 
-    private func chip(_ name: String, _ symbol: String?, _ isSelected: Bool, action: @escaping () -> Void) -> some View {
+    private func chip(_ name: String, _ symbol: String?, _ isSelected: Bool, id: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 5) {
                 if let symbol { Image(systemName: symbol).font(.caption) }
@@ -270,8 +267,14 @@ struct DrawerView: View {
             }
             .font(.footnote.weight(.medium))
             .foregroundStyle(isSelected ? theme.onAccent : .primary)
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .contentShape(.capsule)
+            .touchGlass(isSelected ? theme.accent : nil)
+            // The blue drop is one and the same, and runs over to the folder that is chosen
+            .glassEffectID(isSelected ? "selected" : id ?? name, in: glass)
         }
-        .glassButton(isSelected ? .regular.tint(theme.accent) : theme.glass)
+        .buttonStyle(Bare())
         .contentShape(.contextMenuPreview, .capsule)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -302,41 +305,44 @@ struct DrawerView: View {
         return days
     }
 
-    private func list(inset: Double) -> some View {
-        let days = days
+    private var list: some View {
+        let days = days, reminder = BackupCard.isDue(engine.settings.backupReminder)
         return ScrollViewReader { reader in
-            ScrollView {
-                VStack(spacing: 10) {
-                    BackupCard().padding(.horizontal, 12)
-                    profile
+            List {
+                if reminder.0, !hidesReminder {
+                    BackupCard(days: reminder.days) { withAnimation { hidesReminder = true } }
+                        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 8, trailing: 12))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
-                .padding(.top, 8)
-                .onGeometryChange(for: Double.self) { $0.size.height } action: { bars.profile = $0 + 4 }
-                Room(bars: bars)
-                LazyVStack(alignment: .leading, spacing: 2) {
-                    if days.isEmpty {
-                        Text(found == nil ? "No Chats" : "No results").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 40)
-                    }
-                    ForEach(days) { day in
-                        HStack(spacing: 6) {
-                            if day.id == "Pinned Chats" { Image(systemName: "pin") }
-                            Text(day.id)
+                if days.isEmpty {
+                    Text(found == nil ? "No Chats" : "No results").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 40)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+                // iOS keeps the title of a day below the folders for as long as its chats are there
+                ForEach(days) { day in
+                    Section {
+                        ForEach(Array(day.chats.enumerated()), id: \.element.id) { index, chat in
+                            let isMarked = isMarked(chat), isLast = index == day.chats.count - 1
+                            row(chat, isMarked)
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(isMarked ? theme.fill : theme.drawer)
+                                .listRowSeparator(.hidden, edges: .top)
+                                // None beside a marked chat, nor after the last one of a day
+                                .listRowSeparator(isMarked || isLast || self.isMarked(day.chats[index + 1]) ? .hidden : .visible, edges: .bottom)
+                                .alignmentGuide(.listRowSeparatorLeading) { _ in Self.side }
                         }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 14)
-                        .padding(.top, 12)
-                        .padding(.bottom, 4)
-                        .accessibilityAddTraits(.isHeader)
-                        ForEach(day.chats) { row($0).id($0.id) }
-                    }
+                    } header: { title(day) }
+                    .listSectionSeparator(.hidden)
                 }
-                .padding(.horizontal, 12)
             }
-            .contentMargins(.top, inset, for: .scrollContent)
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListHeaderHeight, 0)
+            .safeAreaBar(edge: .top, spacing: 0) { top }
             .contentMargins(.bottom, DrawerBottom.height + 12, for: .scrollContent)
-            .scrollEdgeEffectHidden(true, for: .top)
-            .scrollEdgeEffectStyle(.soft, for: .bottom)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .scrollDismissesKeyboard(.immediately)
             .onScrollGeometryChange(for: Place.self) { Place(now: $0.contentOffset.y + $0.contentInsets.top, end: $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height) } action: { _, new in
                 bars.scrolls(to: new.now, end: new.end)
@@ -346,19 +352,33 @@ struct DrawerView: View {
         }
     }
 
+    private func title(_ day: Day) -> some View {
+        HStack(spacing: 6) {
+            if day.id == "Pinned Chats" { Image(systemName: "pin").font(.footnote.weight(.semibold)) }
+            Text(day.id)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.primary)
+        .textCase(nil)
+        .padding(.horizontal, Self.side)
+        .padding(.vertical, 6)
+        .listRowInsets(EdgeInsets())
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Where the text of the list begins
+    private static let side = 20.0
+
     private struct Place: Equatable {
         let now, end: Double
     }
 
-    /// As high as the bar that lies over it. Not read in the list itself, which would be done again.
-    private struct Room: View {
-        let bars: DrawerBars
-        var body: some View { Color.clear.frame(height: max(0, bars.height)) }
-    }
+    private func isMarked(_ chat: ChatSummary) -> Bool { isSelecting ? selected.contains(chat.id) : chat.id == app.session.id }
 
-    private func row(_ chat: ChatSummary) -> some View {
+    private func pin(_ chat: ChatSummary) { withAnimation { engine.pin(chat.id, !chat.isPinned) } }
+
+    private func row(_ chat: ChatSummary, _ isMarked: Bool) -> some View {
         let match = found?[chat.id] ?? nil
-        let isMarked = isSelecting ? selected.contains(chat.id) : chat.id == app.session.id
         return Button {
             if isSelecting {
                 withAnimation(.snappy) { if selected.remove(chat.id) == nil { selected.insert(chat.id) } }
@@ -369,7 +389,7 @@ struct DrawerView: View {
                     Image(systemName: isMarked ? "checkmark.circle.fill" : "circle").foregroundStyle(isMarked ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.secondary))
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(chat.title.nonBlank ?? "New message").lineLimit(1)
+                    Text(chat.title.nonBlank ?? "New message").foregroundStyle(.primary).lineLimit(1)
                     if let match { Text(highlighted(match.snippet)).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading) }
                     if found != nil, searchesAll { Text(engine.settings.assistant(chat.assistantID).title).font(.caption2).foregroundStyle(.tertiary) }
                 }
@@ -377,19 +397,18 @@ struct DrawerView: View {
                 if chat.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary).accessibilityLabel("Pinned") }
                 if engine.sessions[chat.id]?.isRunning == true { ProgressView().controlSize(.mini).accessibilityLabel("Generating") }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Self.side)
             .padding(.vertical, found == nil ? 0 : 9)
-            .frame(minHeight: 44)
-            // Never see-through: iOS lifts the row out of the list for its menu and puts it back as it looks here
-            .background(isMarked ? theme.fill : theme.drawer, in: .rect(cornerRadius: Corner.block))
-            .contentShape(.rect(cornerRadius: Corner.block))
+            .frame(minHeight: 46)
+            .contentShape(.rect)
         }
-        .buttonStyle(Bare())
+        .tint(.primary)
         .accessibilityAddTraits(isMarked ? .isSelected : [])
-        // On the view that has the menu: inside the button iOS does not see it, and lifts out a square
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Corner.block))
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if !isSelecting { Button(chat.isPinned ? "Unpin" : "Pin", systemImage: chat.isPinned ? "pin.slash.fill" : "pin.fill") { pin(chat) }.tint(.orange) }
+        }
         .contextMenu {
-            Button(chat.isPinned ? "Unpin the Chat" : "Pin the Chat", systemImage: chat.isPinned ? "pin.slash" : "pin") { withAnimation { engine.pin(chat.id, !chat.isPinned) } }
+            Button(chat.isPinned ? "Unpin the Chat" : "Pin the Chat", systemImage: chat.isPinned ? "pin.slash" : "pin") { pin(chat) }
             Button("Rename", systemImage: "pencil") {
                 titled = chat
                 text = chat.title

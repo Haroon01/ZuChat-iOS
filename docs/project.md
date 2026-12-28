@@ -32,9 +32,11 @@ A sent message flies from the text field into the chat in `StageController.launc
 Only stretching the box over the chat is up to SwiftUI. After every such change that no finger makes, `BoxMotion` raises `changes` a moment later:
 iOS sometimes draws a view with the old value in the middle of a change and then leaves it there.
 Only the box opens the keyboard; the chat just scrolls and bounces.
-`DrawerBars` moves the bars over the chat list while that is scrolled.
-Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS:
-letting them grow out of their button adds a second swipe that closes them too early.
+The chats are a plain `List` of iOS, whose titles stop below the search and the folders, a `safeAreaBar`. `DrawerBars` makes the bar at the bottom
+small and large again while the list is scrolled.
+Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS.
+The assistants grow out of their button (`growingPanel`): iOS hides what a sheet comes from, so that is an empty view behind the button, and the
+second swipe iOS adds for this is turned off, as it closed the sheet too early.
 The search field filters the list in place by titles and by the index of all messages.
 
 Deleted chats wait a few seconds in `Engine.removed` and can come back. Unsent text is kept in `drafts.json`. Notifications and the
@@ -45,7 +47,8 @@ Dark mode is black, or neutral grey if that is chosen; every page takes its colo
 What went wrong is an alert (`AppModel.say`) and what worked is a tap in the hand (`AppModel.confirm`). The app only asks before
 something is lost that cannot be brought back.
 
-Glass is for controls, panels and the message box. Text to read, settings cards and the small icons in a chat stay without it.
+Glass is for controls, panels and the message box, always the one of iOS (`touchGlass`), in one `GlassEffectContainer` for controls side by side, whose
+spacing is that of the controls. While a finger moves the chat over its list (`AppModel.isSliding`) the glass does not react: iOS left it out of shape. Text to read, settings cards and the small icons in a chat stay without it.
 
 Messages have no buttons: everything is in their context menu. Pulling the chat to the left shows the times (`TimePeek`).
 

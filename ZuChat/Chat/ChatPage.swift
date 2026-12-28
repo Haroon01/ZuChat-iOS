@@ -37,18 +37,23 @@ struct ChatPage: View {
 
     private func who(_ assistant: Assistant) -> some View {
         Button { app.path.append(.assistant(assistant.id)) } label: {
-            HStack(spacing: 10) {
-                AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
-                VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 9) {
+                AvatarView(name: assistant.title, avatar: assistant.avatar, size: 34)
+                VStack(alignment: .leading, spacing: 0) {
                     Text(assistant.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     if engine.settings.display.showsContext, let model = engine.settings.model(of: session.chat) { ContextLabel(session: session, limit: model.contextLength) }
                 }
             }
             .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
+            .padding(.leading, 5)
+            .padding(.trailing, 16)
+            .frame(height: 44)
+            .contentShape(.capsule)
+            .touchGlass()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Bare())
+        // As wide as what is in it, and at most up to the buttons on the right
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityHint("Opens the settings of the assistant")
     }
 }

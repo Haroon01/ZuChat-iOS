@@ -20,10 +20,19 @@ what is not needed: no extensions, web server, MCP, web search services, skills,
 The chat list lies still under the chat, and only the chat moves (`SideBySide`). Pages open above both (`Pages`), so
 neither changes while a page comes or goes. The chat and each page opened from it have a navigation stack of their own with the bar of iOS;
 a page and its bar move as one, and no bar is ever hidden or shown during a swipe. `BoxMotion` and `BoxGestures` hold what a finger does with the message box.
+`Follower` moves the chat with the box. It keeps the point where the chat was when the box left its place and works out every other
+position from that, so the chat comes back to the same point. Only the box opens the keyboard; the chat just scrolls and bounces.
+Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS:
+letting them grow out of their button adds a second swipe that closes them too early.
 The search field filters the list in place by titles and by the index of all messages.
 
 Deleted chats wait a few seconds in `Engine.removed` and can come back. Unsent text is kept in `drafts.json`. Notifications and the
 progress card of iOS never show anything from a chat, not even its title.
+
+Dark mode is black, or neutral grey if that is chosen; every page takes its colours from `Theme`.
+
+What went wrong is an alert (`AppModel.say`) and what worked is a tap in the hand (`AppModel.confirm`). The app only asks before
+something is lost that cannot be brought back.
 
 Glass is for controls, panels and the message box. Text to read, settings cards and the small icons in a chat stay without it.
 

@@ -224,20 +224,6 @@ struct SelectableText: UIViewRepresentable {
     }
 }
 
-struct ToastView: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.subheadline.weight(.medium))
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .glassEffect(.regular, in: .capsule)
-            .padding(.horizontal, 24)
-            .transition(.move(edge: .top).combined(with: .opacity))
-    }
-}
-
 /// Failed requests, over the message box
 struct FailureCards: View {
     @Environment(Engine.self) private var engine

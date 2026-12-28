@@ -133,7 +133,7 @@ struct MessageList: View {
             .padding(.top, 12)
             .padding(.bottom, 24)
             .animation(.smooth(duration: 0.42), value: stage)
-            .background { RidesBox(motion: motion, isActive: glides, jumps: jumps, isPinned: isPinned, isEmpty: nodes.isEmpty, tail: tail) }
+            .background { RidesBox(motion: motion, isActive: glides, jumps: jumps, turn: isPinned ? turn : nil, isEmpty: nodes.isEmpty, tail: tail) }
         }
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(isAtBottom && !isPinned && !glides && !isMoving ? .bottom : .top, for: .sizeChanges)
@@ -150,7 +150,7 @@ struct MessageList: View {
         .onScrollGeometryChange(for: Double.self) { $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom } action: {
             height = $1
             // The screen grows when the keyboard closes after sending
-            if isPinned { Task { withAnimation(.smooth(duration: 0.3)) { reader.scrollTo("question", anchor: .top) } } }
+            if isPinned, motion.reserved == 0 { Task { withAnimation(.smooth(duration: 0.3)) { reader.scrollTo("question", anchor: .top) } } }
         }
         .onScrollPhaseChange { _, phase, space in
             isMoving = phase == .interacting || phase == .decelerating
@@ -197,15 +197,6 @@ struct MessageList: View {
         // Read there and not here, as this whole list would be done again
         .background {
             Listener(motion: motion) {
-                guard fills else { return }
-                // The box has pushed the free space away, which can go once everything is in its place
-                isPinned = false
-                isAtBottom = true
-                Task {
-                    try? await Task.sleep(for: .milliseconds(700))
-                    if !isPinned { fills = false }
-                }
-            } onJump: {
                 // Also while the chat still rolls from a flick, which would let go of the end again
                 isMoving = false
                 isPinned = false
@@ -235,15 +226,13 @@ struct MessageList: View {
     }
 }
 
-/// Hears of the keyboard and the arrow for the list
+/// Hears of the arrow for the list
 private struct Listener: View {
     let motion: BoxMotion
-    let onKeyboard: () -> Void
     let onJump: () -> Void
 
     var body: some View {
         Color.clear
-            .onChange(of: motion.reserved) { if motion.reserved > 0 { onKeyboard() } }
             .onChange(of: motion.jumps) { onJump() }
     }
 }

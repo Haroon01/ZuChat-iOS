@@ -12,8 +12,6 @@ struct MessageRow: View {
     let isWriting: Bool
     let isLast: Bool
     @State private var showsText = false
-    @State private var asksRegenerate = false
-    @State private var asksDelete = false
     /// Was drawn once, with the dots: a reply that begins with its text grows out of them too
     @State private var hasBegun = false
 
@@ -71,10 +69,6 @@ struct MessageRow: View {
                 return .systemAction
             })
             .sheet(isPresented: $showsText) { CopySheet(message: message) }
-            .confirmation(
-                "Regenerate", isPresented: $asksRegenerate, button: "Confirm", role: nil,
-                message: "Are you sure you want to regenerate this message? All messages below this message will be deleted."
-            ) { engine.regenerate(message.id, in: session) }
         }
     }
 
@@ -225,9 +219,7 @@ struct MessageRow: View {
             Button("Copy", systemImage: "doc.on.doc") { copy(message) }
             Button("Select and Copy", systemImage: "character.cursor.ibeam") { showsText = true }
             Button("Edit", systemImage: "pencil", action: edit)
-            Button("Regenerate", systemImage: "arrow.clockwise") {
-                if message.role == .user { asksRegenerate = true } else { engine.regenerate(message.id, in: session) }
-            }
+            Button("Regenerate", systemImage: "arrow.clockwise") { engine.regenerate(message.id, in: session) }.disabled(session.isRunning)
             Button("Create a fork", systemImage: "arrow.triangle.branch") { if let fork = engine.fork(message.id, in: session) { app.show(fork) } }
         }
         if node.messages.count > 1 {
@@ -237,15 +229,14 @@ struct MessageRow: View {
                     .disabled(node.selected == node.messages.count - 1)
             }
         }
-        Section { Button("Delete", systemImage: "trash", role: .destructive, action: delete) }
+        Section { Button("Delete", systemImage: "trash", role: .destructive, action: delete).disabled(session.isRunning) }
     }
 
     // MARK: Doing
 
     private func copy(_ message: Message) {
         UIPasteboard.general.string = message.text
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        app.say("Copied")
+        app.confirm()
     }
 
     private func edit() {
@@ -254,7 +245,7 @@ struct MessageRow: View {
     }
 
     private func delete() {
-        guard !session.isRunning else { return app.say("Stop the reply before deleting messages") }
+        guard !session.isRunning else { return }
         withAnimation { engine.delete(node.message.id, in: session) }
     }
 

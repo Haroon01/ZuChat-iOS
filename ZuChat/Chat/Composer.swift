@@ -114,28 +114,26 @@ struct Composer: View {
 
     private var sendButton: some View {
         let stops = session.isRunning && app.editing == nil
-        return Image(systemName: stops ? "stop.fill" : "arrow.up")
-            .font(.system(size: stops ? 16 : 19, weight: .bold))
-            .contentTransition(.symbolEffect(.replace))
-            .foregroundStyle(isEmpty && !stops ? Color.secondary : theme.bubbleText)
-            .frame(width: Corner.control * 2, height: Corner.control * 2)
-            .background(isEmpty && !stops ? AnyShapeStyle(theme.onGlass) : AnyShapeStyle(theme.bubble), in: .circle)
-            .scaleEffect(stops || !isEmpty ? 1 : 0.92)
-            .animation(.snappy, value: isEmpty)
-            .animation(.snappy, value: stops)
-            .contentShape(.rect)
-            .onTapGesture { if stops { engine.stop(session) } else { send(reply: true) } }
-            .onLongPressGesture {
-                // Adds the message without asking for a reply
-                guard !stops, !isEmpty else { return }
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                send(reply: false)
-            }
-            .accessibilityElement()
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(stops ? "Stop" : "Send")
-            .accessibilityAction { if stops { engine.stop(session) } else { send(reply: true) } }
-            .accessibilityAction(named: "Send without a reply") { send(reply: false) }
+        return Button { if stops { engine.stop(session) } else { send(reply: true) } } label: {
+            Image(systemName: stops ? "stop.fill" : "arrow.up")
+                .font(.system(size: stops ? 16 : 19, weight: .bold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(isEmpty && !stops ? Color.secondary : theme.bubbleText)
+                .frame(width: Corner.control * 2, height: Corner.control * 2)
+                .background(isEmpty && !stops ? AnyShapeStyle(theme.onGlass) : AnyShapeStyle(theme.bubble), in: .circle)
+                .animation(.snappy, value: isEmpty)
+                .animation(.snappy, value: stops)
+                .contentShape(.circle)
+        }
+        .disabled(isEmpty && !stops)
+        // Held, it adds the message without asking for a reply. Letting go then sends nothing more, as the box is empty.
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+            guard !stops, !isEmpty else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            send(reply: false)
+        })
+        .accessibilityLabel(stops ? "Stop" : "Send")
+        .accessibilityAction(named: "Send without a reply") { send(reply: false) }
     }
 
     private var editingBar: some View {

@@ -267,7 +267,7 @@ struct ProviderPage: View {
         self.draft = nil
         guard draft != current else { return }
         engine.settings.update(draft)
-        if !quietly { app.say("Save successful") }
+        if !quietly { app.confirm() }
     }
 }
 

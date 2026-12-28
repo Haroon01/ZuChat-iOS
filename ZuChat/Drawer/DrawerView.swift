@@ -11,10 +11,8 @@ struct DrawerView: View {
     @State private var movesToAssistant = false
     @State private var picksAssistant = false
     @State private var renamed: Folder?
-    @State private var deleted: Folder?
     @State private var asksName = false
     @State private var asksNickname = false
-    @State private var asksDelete = false
     @State private var text = ""
     @State private var query = ""
     @State private var searchesAll = false
@@ -23,7 +21,6 @@ struct DrawerView: View {
     @State private var searched: [ChatSummary] = []
     @State private var isSelecting = false
     @State private var selected: Set<ID> = []
-    @State private var asksDeleteSelected = false
     @FocusState private var isSearching: Bool
 
     var body: some View {
@@ -59,21 +56,13 @@ struct DrawerView: View {
             if isSelecting { endSelection() }
             picksAssistant = false
         }
-        .textPrompt("Edit Nickname", isPresented: $asksNickname, text: $text, placeholder: "Please enter nickname") { engine.settings.display.nickname = $0.trimmed }
+        .textPrompt("Edit Nickname", isPresented: $asksNickname, text: $text, placeholder: "Nickname") { engine.settings.display.nickname = $0.trimmed }
         .textPrompt(renamed == nil ? "New Folder" : "Rename Folder", isPresented: $asksName, text: $text, placeholder: "Folder name") { name in
             guard let name = name.trimmed.nonBlank else { return }
             if let renamed { engine.rename(renamed, name) } else { engine.addFolder(name) }
         }
-        .confirmation(
-            "Delete Folder", isPresented: $asksDelete,
-            message: "Delete folder \"\(deleted?.name ?? "")\"? Conversations inside will not be deleted, only removed from the folder."
-        ) {
-            guard let deleted else { return }
-            if app.folder == deleted.id { app.folder = nil }
-            engine.deleteFolder(deleted.id)
-        }
-        .glassPanel(isPresented: $movesToFolder, grows: false) { FolderSheet(chat: moving) }
-        .glassPanel(isPresented: $movesToAssistant, grows: false) {
+        .glassPanel(isPresented: $movesToFolder) { FolderSheet(chat: moving) }
+        .glassPanel(isPresented: $movesToAssistant) {
             AssistantSheet(title: "Move to Assistant", selected: moving?.assistantID) { id in
                 guard let moving else { return }
                 engine.move(moving.id, toAssistant: id)
@@ -195,15 +184,14 @@ struct DrawerView: View {
                 withAnimation(.snappy) { selected = selected == all ? [] : all }
             }
             .frame(width: 44, height: 36)
-            Button("Delete selected", systemImage: "trash") { asksDeleteSelected = true }.foregroundStyle(.red).frame(width: 44, height: 36).disabled(selected.isEmpty)
+            Button("Delete selected", systemImage: "trash") {
+                app.remove(Array(selected))
+                endSelection()
+            }.foregroundStyle(.red).frame(width: 44, height: 36).disabled(selected.isEmpty)
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
         .padding(.horizontal, 8)
-        .confirmation("Confirm Delete", isPresented: $asksDeleteSelected, message: "The \(selected.count) selected conversations will be deleted. This can't be undone.") {
-            app.remove(Array(selected))
-            endSelection()
-        }
     }
 
     private func endSelection() {
@@ -227,8 +215,9 @@ struct DrawerView: View {
                                     asksName = true
                                 }
                                 Button("Delete", systemImage: "trash", role: .destructive) {
-                                    deleted = folder
-                                    asksDelete = true
+                                    // Its chats stay, without a folder
+                                    if app.folder == folder.id { app.folder = nil }
+                                    withAnimation(.snappy) { engine.deleteFolder(folder.id) }
                                 }
                             }
                     }

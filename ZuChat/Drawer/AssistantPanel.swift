@@ -1,7 +1,7 @@
 import SwiftUI
 import ZuChatCore
 
-/// The assistants to choose from, in the sheet that the assistant button grows into
+/// The assistants to choose from, in the sheet that the assistant button opens
 struct AssistantPanel: View {
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme

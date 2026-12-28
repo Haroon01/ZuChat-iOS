@@ -6,31 +6,13 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// A sheet of iOS, as tall as what is in it. iOS itself lets its glass flow out of the button and back into it.
-    /// - Parameter grows: false where no button opens it
-    func glassPanel(isPresented: Binding<Bool>, grows: Bool = true, onClosed: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> some View) -> some View {
-        modifier(PanelOpener(isPresented: isPresented, grows: grows, onClosed: onClosed, panel: content))
-    }
-}
-
-private struct PanelOpener<Panel: View>: ViewModifier {
-    @Binding var isPresented: Bool
-    let grows: Bool
-    let onClosed: (() -> Void)?
-    @ViewBuilder let panel: () -> Panel
-    @Namespace private var space
-
-    func body(content: Content) -> some View {
-        if grows {
-            content
-                .matchedTransitionSource(id: "panel", in: space)
-                .sheet(isPresented: $isPresented, onDismiss: onClosed) { fitted.navigationTransition(.zoom(sourceID: "panel", in: space)) }
-        } else {
-            content.sheet(isPresented: $isPresented, onDismiss: onClosed) { fitted }
+    /// A sheet of iOS, as tall as what is in it. It does not grow out of its button: that brings a second swipe of its own, which
+    /// closes the sheet while it is still being pulled, and leaves the button blank for a moment.
+    func glassPanel(isPresented: Binding<Bool>, onClosed: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> some View) -> some View {
+        sheet(isPresented: isPresented, onDismiss: onClosed) {
+            Fitted { content() }.environment(\.closePanel) { isPresented.wrappedValue = false }
         }
     }
-
-    private var fitted: some View { Fitted { panel() }.environment(\.closePanel) { isPresented = false } }
 }
 
 /// Makes the sheet as tall as its content

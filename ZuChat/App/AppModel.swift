@@ -23,7 +23,8 @@ enum Route: Hashable {
     /// The message being edited in the message box
     private(set) var editing: Message?
     var editedReasoning: String?
-    var toast: String?
+    /// Shown as an alert
+    var problem: String?
     let peek = TimePeek()
     /// Chats that were just deleted and can come back
     private(set) var undo: Int?
@@ -95,7 +96,7 @@ enum Route: Hashable {
             engine.edit(editing.id, editing.edited(text: session.draft, attachments: session.attachments, reasoning: editedReasoning), in: session)
             return endEditing()
         }
-        guard engine.settings.model(of: session.chat) != nil else { return say("Please select a model first") }
+        guard engine.settings.model(of: session.chat) != nil else { return say("Select a model first") }
         let text = session.draft.nonBlank.map { [Part.text($0)] } ?? []
         let parts = text + session.attachments
         guard !parts.isEmpty else { return }
@@ -155,13 +156,11 @@ enum Route: Hashable {
         withAnimation(.snappy) { undo = nil }
     }
 
-    func say(_ text: String) {
-        withAnimation { toast = text }
-        Task {
-            try? await Task.sleep(for: .seconds(2.5))
-            if toast == text { withAnimation { toast = nil } }
-        }
-    }
+    /// Something did not work
+    func say(_ text: String) { problem = text }
+
+    /// Something worked, which can be seen anyway or needs no words
+    func confirm() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 
     /// Reloads everything after a backup was restored
     func restored(_ launches: Int?) {

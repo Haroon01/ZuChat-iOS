@@ -8,7 +8,6 @@ struct ChatPage: View {
     let session: Session
     @State private var asksTitle = false
     @State private var title = ""
-    @State private var asksDelete = false
     @State private var top = 110.0
     @State private var motion = BoxMotion()
     @Namespace private var glass
@@ -24,13 +23,13 @@ struct ChatPage: View {
             }
             .background { ChatBackground(assistant: assistant).ignoresSafeArea() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                // The arrow comes out of the box as a drop, and runs back into it
+                // One piece of glass for iOS to draw. The arrow stays far enough from the box not to run into it.
                 GlassEffectContainer(spacing: 10) {
                     VStack(spacing: 8) {
                         FailureCards(chatID: session.id)
                         Composer(session: session, motion: motion, top: top).glassEffectID("box", in: glass)
                     }
-                    .overlay(alignment: .top) { EndArrow(motion: motion, glass: glass).alignmentGuide(.top) { $0[.bottom] + 10 } }
+                    .overlay(alignment: .top) { EndArrow(motion: motion, glass: glass).alignmentGuide(.top) { $0[.bottom] + 14 } }
                 }
                 .modifier(Lifted(motion: motion))
                 .modifier(Reserved(motion: motion))
@@ -38,9 +37,6 @@ struct ChatPage: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { bar(assistant) }
             .textPrompt("Edit title", isPresented: $asksTitle, text: $title) { engine.rename(session.id, $0.trimmed) }
-            .confirmation("Confirm Delete", isPresented: $asksDelete, message: "Delete this conversation? This cannot be undone.") {
-                app.deleteChat(session.id)
-            }
             .autocorrectionDisabled(engine.settings.usesPrivateKeyboard(for: assistant.id))
     }
 
@@ -53,7 +49,7 @@ struct ChatPage: View {
             Button("New conversation", systemImage: "square.and.pencil") { app.newChat() }
             Menu("More options", systemImage: "ellipsis") {
                 Button("Rename", systemImage: "pencil", action: rename)
-                Button("Delete", systemImage: "trash", role: .destructive) { asksDelete = true }
+                Button("Delete", systemImage: "trash", role: .destructive) { app.deleteChat(session.id) }
             }
             .disabled(session.chat.nodes.isEmpty)
         }
@@ -77,7 +73,7 @@ struct ChatPage: View {
     }
 
     private func rename() {
-        guard !session.chat.nodes.isEmpty else { return app.say("Please chat first before editing the title") }
+        guard !session.chat.nodes.isEmpty else { return }
         title = session.chat.title
         asksTitle = true
     }

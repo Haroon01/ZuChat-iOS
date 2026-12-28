@@ -17,7 +17,7 @@ struct RootView: View {
                 Pages(first: app.path.first, corner: screenCorner) { Home(width: width, corner: screenCorner) } page: { Destination(route: $0) }.ignoresSafeArea()
             }
             .background { ScreenCornerReader(radius: $screenCorner) }
-            .overlay(alignment: .top) { if let toast = app.toast { ToastView(text: toast).padding(.top, 8) } }
+            .alert(app.problem ?? "", isPresented: Binding { app.problem != nil } set: { if !$0 { app.problem = nil } }) { Button("OK") {} }
         }
         #if DEBUG
         .preferredColorScheme(Demo.scheme)

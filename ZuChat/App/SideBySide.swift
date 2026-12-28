@@ -142,6 +142,15 @@ final class SheetController: UIViewController {
     @objc private func tapped() { onTap() }
 }
 
+extension UISpringTimingParameters {
+    /// Goes on at the speed of the finger, in ways per second, and stops exactly at the end. A faster flick gets a stiffer spring:
+    /// one that is faster than its spring would shoot past the end and come back.
+    static func arriving(speed: Double) -> UISpringTimingParameters {
+        let speed = min(max(speed, 0), 45), pace = max(speed, 21)
+        return UISpringTimingParameters(mass: 1, stiffness: pace * pace, damping: 2 * pace, initialVelocity: CGVector(dx: speed, dy: 0))
+    }
+}
+
 /// Moves the main screen aside, from 0 to 1
 @MainActor final class Slide {
     weak var sheet: SheetController?
@@ -175,11 +184,7 @@ final class SheetController: UIViewController {
         let now = sheet.visible, distance = end - now
         stop()
         sheet.place(now)
-        let spring = UISpringTimingParameters(
-            mass: 1, stiffness: 270, damping: 2 * 270.0.squareRoot(),
-            initialVelocity: CGVector(dx: abs(distance) > 0.001 ? min(max(speed / distance, 0), 25) : 0, dy: 0)
-        )
-        let animator = UIViewPropertyAnimator(duration: 0, timingParameters: spring)
+        let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(distance) > 0.001 ? speed / distance : 0))
         animator.isInterruptible = true
         animator.addAnimations { sheet.place(end) }
         animator.startAnimation()

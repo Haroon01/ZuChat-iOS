@@ -156,6 +156,16 @@ struct InterfacePage: View {
         @Bindable var engine = engine
         let display = $engine.settings.display, shown = engine.settings.display
         Page("UI Preferences") {
+            Section {
+                Picker("Message Style", selection: display.greenBubbles) {
+                    Text("iMessage").tag(false)
+                    Text("SMS").tag(true)
+                }
+                Picker("Dark Mode", selection: display.greyDark) {
+                    Text("Black").tag(false)
+                    Text("Dark Grey").tag(true)
+                }
+            } header: { Text("Colours") } footer: { Text("Your messages are blue as in iMessage or green as in SMS. Black or Dark Grey is used while your iPhone is in Dark Mode.") }
             Section("Message Display") {
                 SwitchRow("Show User Avatar", "Whether to display user avatar in chat messages", isOn: display.showsUserAvatar)
                 SwitchRow("Show Assistant Message Bubble", "Whether to show bubble background for assistant messages", isOn: display.replyBubble)
@@ -247,14 +257,14 @@ struct InterfacePage: View {
             display.fontPath = try files.add(url, folder: "fonts")
             guard ChatFonts.custom(display) != nil else {
                 files.delete(display.fontPath)
-                return app.say("Failed to import font: invalid font file")
+                return app.say("This is not a font that iOS can use")
             }
             display.fontName = url.lastPathComponent
             display.font = .custom
             engine.settings.display = display
             if !old.isEmpty { files.delete(old) }
-            app.say("Custom font imported")
-        } catch { app.say("Failed to import font: \(error.localizedDescription)") }
+            app.confirm()
+        } catch { app.say("The font could not be imported: \(error.localizedDescription)") }
     }
 }
 

@@ -76,7 +76,21 @@ import SwiftUI
 
     @ObservationIgnored private let clock = FrameClock()
     /// iOS draws 120 times a second only for its own scrolling unless it is asked to
-    func isTouched(_ on: Bool) { if on { clock.start { _ in } } else { clock.stop() } }
+    func isTouched(_ on: Bool) {
+        if on { clock.start { _ in } } else { clock.stop() }
+        #if DEBUG
+        if on { meter.start() } else {
+            Task {
+                try? await Task.sleep(for: .seconds(0.8))
+                meter.stop()
+            }
+        }
+        #endif
+    }
+
+    #if DEBUG
+    @ObservationIgnored private let meter = WorkMeter()
+    #endif
 
     /// With the keyboard open nothing moves here, as the box lies on the higher of the two
     private func drop() {
@@ -173,7 +187,43 @@ struct ReachesUp: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(theme.background.opacity(0.55 * motion.stretch), in: .rect(cornerRadius: Corner.box))
-            .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: Corner.box))
+            // Not interactive: that glass stretches under a finger by itself, against the finger that moves the box
+            .glassEffect(theme.glass, in: .rect(cornerRadius: Corner.box))
             .padding(.top, -max(0, motion.stretch * motion.room))
     }
 }
+
+#if DEBUG
+/// For the tests: how long the app works on each frame while the box moves, in milliseconds
+@MainActor private final class WorkMeter {
+    private var observer: CFRunLoopObserver?
+    private var begin = 0.0
+    private var times: [Double] = []
+
+    func start() {
+        guard observer == nil, ProcessInfo.processInfo.environment["ZUCHAT_OUT"] != nil else { return }
+        (begin, times) = (0, [])
+        let moments = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
+        // Last, so that the drawing is part of it
+        observer = CFRunLoopObserverCreateWithHandler(nil, moments, true, .max) { [weak self] _, moment in
+            let wakes = moment == .afterWaiting, now = CACurrentMediaTime()
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if wakes { self.begin = now } else if self.begin > 0 { self.times.append((now - self.begin) * 1000) }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+    }
+
+    func stop() {
+        guard let observer, let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+        CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes)
+        self.observer = nil
+        let sorted = times.sorted()
+        guard sorted.count > 10 else { return }
+        let text = String(format: "%d frames, middle %.1f ms, slowest tenth from %.1f ms, slowest %.1f ms, %d over 8.3 ms",
+                          sorted.count, sorted[sorted.count / 2], sorted[sorted.count * 9 / 10], sorted[sorted.count - 1], sorted.count { $0 > 8.3 })
+        try? text.write(toFile: folder + "/work.txt", atomically: true, encoding: .utf8)
+    }
+}
+#endif

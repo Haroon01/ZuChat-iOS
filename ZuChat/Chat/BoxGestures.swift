@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The swipes that belong to the message box:
 /// - down on the box pulls the keyboard away, box and all, or makes a stretched box small again
-/// - up on the box, or on a chat that is at its end, lifts the box until the keyboard comes up under it
+/// - up on the box lifts it until the keyboard comes up under it. The chat itself only scrolls and bounces.
 struct BoxGestures: UIViewRepresentable {
     let motion: BoxMotion
     let isActive: () -> Bool
@@ -95,6 +95,7 @@ struct BoxGestures: UIViewRepresentable {
             let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
             pan.delegate = self
             pan.maximumNumberOfTouches = 1
+            pan.startsAfter(2)
             // Only watches
             pan.cancelsTouchesInView = false
             pan.delaysTouchesEnded = false
@@ -147,8 +148,6 @@ struct BoxGestures: UIViewRepresentable {
         var isActive: () -> Bool = { false }
         var onOpen: () -> Void = {}
         private var shrinks = false
-        /// The touch began where a swipe up may open the keyboard
-        private var canLift = false
         #if DEBUG
         private var samples: [String] = []
         #endif
@@ -157,30 +156,13 @@ struct BoxGestures: UIViewRepresentable {
             let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
             pan.delegate = self
             pan.maximumNumberOfTouches = 1
+            pan.startsAfter(Puller.slack)
             return pan
         }()
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            canLift = false
             guard isActive(), let window = pan.view as? UIWindow, let box, box.window != nil, window.rootViewController?.presentedViewController == nil else { return false }
-            if box.convert(box.bounds, to: window).contains(touch.location(in: window)) {
-                canLift = true
-                return true
-            }
-            // On the chat: only when it was at rest at its end, or fits on the screen
-            guard let chat = box.chat, let touched = touch.view, touched.isDescendant(of: chat) else { return false }
-            var view: UIView? = touched, scrolls = 0
-            while let current = view, current !== chat {
-                if let scroll = current as? UIScrollView {
-                    let end = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
-                    guard !scroll.isDecelerating, scroll.contentOffset.y >= end - 2 else { return false }
-                    scrolls += 1
-                }
-                view = current.superview
-            }
-            // The bar at the top is no part of the scroll view
-            canLift = scrolls > 0
-            return canLift
+            return box.convert(box.bounds, to: window).contains(touch.location(in: window))
         }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
@@ -196,7 +178,7 @@ struct BoxGestures: UIViewRepresentable {
                 return text.contentOffset.y <= 1
             }
             shrinks = false
-            return canLift && speed.y < 0 && window.firstText == nil
+            return speed.y < 0 && window.firstText == nil
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
@@ -240,8 +222,10 @@ struct BoxGestures: UIViewRepresentable {
         var isDraggedNow: Bool { panGestureRecognizer.state == .began || panGestureRecognizer.state == .changed }
 
         /// The keyboard starts to move when the finger is this far above it: at once, wherever the finger is.
-        /// A chat starts to scroll only after 10 points, and the keyboard with it.
-        static func padding(from finger: Double, to top: Double, isOnBox: Bool) -> Double { max(0, top - finger - (isOnBox ? 0 : 10)) }
+        /// A chat starts to scroll only after 10 points, and the keyboard with it. The box is quicker.
+        static func padding(from finger: Double, to top: Double, isOnBox: Bool) -> Double { max(0, top - finger - (isOnBox ? slack : 10)) }
+        /// The box starts to move after this much, without a jump
+        static let slack = 4.0
 
         init() {
             super.init(frame: .zero)
@@ -251,6 +235,7 @@ struct BoxGestures: UIViewRepresentable {
             contentInsetAdjustmentBehavior = .never
             scrollsToTop = false
             panGestureRecognizer.maximumNumberOfTouches = 1
+            panGestureRecognizer.startsAfter(Self.slack)
             for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidChangeFrameNotification] {
                 NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved), name: name, object: nil)
             }

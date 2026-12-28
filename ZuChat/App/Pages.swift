@@ -8,6 +8,7 @@ import ZuChatCore
 struct Pages<Home: View, Page: View>: UIViewControllerRepresentable {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
+    @Environment(\.theme) private var theme
     /// The page that is open, or the one below it
     let first: Route?
     let corner: Double
@@ -26,9 +27,10 @@ struct Pages<Home: View, Page: View>: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: PageController, context: Context) {
         controller.corner = corner
+        controller.viewControllers.dropFirst().forEach { $0.view.backgroundColor = UIColor(theme.page) }
         controller.show(first) { route in
             let host = UIHostingController(rootView: Hosted { PageStack(first: route, page: page) }.environment(app).environment(engine))
-            host.view.backgroundColor = .systemGroupedBackground
+            host.view.backgroundColor = UIColor(theme.page)
             return host
         }
     }
@@ -216,11 +218,7 @@ private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, U
     func settle(goes: Bool, speed: Double) {
         guard let context, let page, let below else { return end = (goes, speed) }
         let target = goes ? Double(page.bounds.width) : 0, left = target - way
-        let spring = UISpringTimingParameters(
-            mass: 1, stiffness: 340, damping: 2 * 340.0.squareRoot(),
-            initialVelocity: CGVector(dx: abs(left) > 1 ? min(max(speed / left, 0), 25) : 0, dy: 0)
-        )
-        let animator = UIViewPropertyAnimator(duration: 0, timingParameters: spring)
+        let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(left) > 1 ? speed / left : 0))
         animator.addAnimations { self.place(target) }
         animator.addCompletion { _ in
             page.transform = .identity

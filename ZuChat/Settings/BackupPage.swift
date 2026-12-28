@@ -36,7 +36,7 @@ struct BackupPage: View {
         .fileMover(isPresented: $saves, file: backup) { moved in
             if case .success = moved {
                 engine.settings.backupReminder.lastBackup = Date.now.millis
-                app.say("Backup successful")
+                app.confirm()
             }
             clear()
         } onCancellation: { clear() }
@@ -90,7 +90,7 @@ struct BackupPage: View {
             do {
                 backup = try await Task.detached { try store.createBackup(contents, settings: settings, launches: launches) }.value
                 saves = true
-            } catch { app.say("Export failed: \(error.localizedDescription)") }
+            } catch { app.say("The backup could not be made: \(error.localizedDescription)") }
             work = nil
         }
     }
@@ -109,7 +109,7 @@ struct BackupPage: View {
                 let restored = try await engine.restore(url, .init(chats: includesChats, files: includesFiles))
                 app.restored(restored.launches)
                 result = "\(restored.chats) chats, \(restored.messages) messages and \(restored.files) files"
-            } catch { app.say("Restore failed: \(error.localizedDescription)") }
+            } catch { app.say("The backup could not be restored: \(error.localizedDescription)") }
             work = nil
         }
     }

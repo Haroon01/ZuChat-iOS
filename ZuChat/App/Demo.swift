@@ -49,6 +49,8 @@ enum Demo {
     private static func fill(_ store: Store) throws {
         var settings = try store.loadSettings()
         if CommandLine.arguments.contains("--pin") { settings.display.scrollMode = .pin }
+        if CommandLine.arguments.contains("--grey") { settings.display.greyDark = true }
+        if CommandLine.arguments.contains("--sms") { settings.display.greenBubbles = true }
         settings.display.nickname = "Sam"
         settings.display.showsModelIcon = true
         settings.display.showsModelName = true

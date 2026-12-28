@@ -58,7 +58,7 @@ struct FilesPage: View {
         .sheet(isPresented: $cleans) {
             CleanSheet(files: files ?? []) { list in
                 list.forEach { engine.store.files.delete($0.name) }
-                app.say("\(list.count) files deleted")
+                app.confirm()
                 Task { await load() }
             }
         }
@@ -77,7 +77,7 @@ struct FilesPage: View {
                     let store = engine.store
                     do {
                         try await Task.detached { try store.rebuildSearch() }.value
-                        app.say("The search index is new")
+                        app.confirm()
                     } catch { app.say(error.localizedDescription) }
                     isRebuilding = false
                 }

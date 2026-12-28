@@ -197,6 +197,14 @@ public struct Display: JSONBacked {
     public var replyBubble: Bool {
         get { raw["iosReplyBubble", default: true] } set { raw["iosReplyBubble", default: true] = newValue }
     }
+    /// Sent messages are green, as texts are in Messages, instead of blue
+    public var greenBubbles: Bool {
+        get { raw["iosGreenBubbles", default: false] } set { raw["iosGreenBubbles", default: false] = newValue }
+    }
+    /// Dark mode is a neutral dark grey instead of black
+    public var greyDark: Bool {
+        get { raw["iosGreyDark", default: false] } set { raw["iosGreyDark", default: false] = newValue }
+    }
     public var splitsBubbles: Bool {
         get { raw["splitAssistantBubbleByParagraph", default: false] }
         set { raw["splitAssistantBubbleByParagraph", default: false] = newValue }

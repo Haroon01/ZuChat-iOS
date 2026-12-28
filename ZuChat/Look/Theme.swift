@@ -52,7 +52,21 @@ struct Theme: Equatable {
 
     init(_ settings: ZuChatCore.Settings, isDark: Bool) {
         self.isDark = isDark
-        if isDark { reply = RGB(0x262629).color }
+        if settings.display.greenBubbles { bubble = .green }
+        if isDark {
+            reply = RGB(0x262629).color
+            // The list and the chat are the same black, and only the outline is between them
+            drawer = background
+        }
+        if isDark, settings.display.greyDark {
+            // Without the touch of blue that the greys of iOS have
+            background = RGB(0x1E1E1E).color
+            (page, drawer) = (background, background)
+            card = RGB(0x2B2B2B).color
+            reply = RGB(0x333333).color
+            fill = RGB(0x3A3A3A).color
+            code = RGB(0x2B2B2B).color
+        }
         glass = Self.glass(settings.palette.glassOpacity, over: background)
         fontSize = (UIFont.preferredFont(forTextStyle: .body).pointSize * settings.display.fontScale).rounded()
         chatFont = ChatFonts.font(settings.display, size: fontSize)

@@ -94,6 +94,7 @@ final class UseTests: Walk {
         print("SLIDE longest wait \(steps.map(\.time).max() ?? 0) ms, largest step \(steps.map { abs($0.way) }.max() ?? 0) pt")
         XCTAssertLessThanOrEqual(steps.map(\.way).max() ?? 0, 1, "The screen moved back during the flick")
         XCTAssertEqual(rows.last?[1] ?? -1, 0, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(rows.map { $0[1] }.min() ?? -1, 0, "The screen went past its end")
         XCTAssertTrue(app.buttons["Conversation list"].isHittable)
     }
 
@@ -147,6 +148,18 @@ final class UseTests: Walk {
         picture("use 16 panel closed")
         button.tap()
         picture("use 17 panel")
+        // Pulled down a little, slowly, and let go: it goes back up
+        for way in [30.0, 60] {
+            let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 60, thenHoldForDuration: 0.5)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertTrue(title.exists, "The panel went away after \(way) points")
+        }
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)), withVelocity: 400, thenHoldForDuration: 0)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(title.exists, "The panel did not close")
+        XCTAssertTrue(button.isHittable)
     }
 
     @MainActor private func boxRows(_ kind: String) -> [[Int]] {
@@ -155,12 +168,16 @@ final class UseTests: Walk {
         return rows.filter { $0.count == 2 }
     }
 
-    /// Swiping up on an empty chat lifts the box, and the keyboard follows
+    /// Swiping the box up lifts it, and the keyboard follows. On the chat the same swipe does nothing.
     @MainActor func testSwipingUpOpensTheKeyboard() {
         start("--light")
+        let chat = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        chat.press(forDuration: 0.05, thenDragTo: chat.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: 500, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "A swipe on the chat opened the keyboard")
         for (name, short) in [("short", true), ("long", false)] {
             forget("box.txt")
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            let from = app.textViews["message"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: short ? -60 : -220)), withVelocity: 200, thenHoldForDuration: 0.4)
             let rows = boxRows("lift")
             guard let first = rows.first, rows.count > 5 else { return XCTFail("\(name): the swipe did not start") }
@@ -208,6 +225,7 @@ final class UseTests: Walk {
         let box = app.textViews["message"]
         for (name, way) in [("up", -200.0), ("down", 330)] {
             forget("link.txt")
+            forget("work.txt")
             let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 400, thenHoldForDuration: 0.1)
             Thread.sleep(forTimeInterval: 2)
@@ -215,9 +233,53 @@ final class UseTests: Walk {
             print("LINK \(name): \(rows)")
             XCTAssertGreaterThan(rows.count, 5, "\(name): the chat did not move")
             XCTAssertLessThanOrEqual(rows.map { abs($0[1]) }.max() ?? 999, 3, "\(name): the chat left the box")
+            print("WORK \(name): \(written("work.txt") ?? "nothing")")
             picture("use 27 chat with the box \(name)")
         }
         XCTAssertFalse(app.keyboards.firstMatch.exists)
+    }
+
+    /// However often the box goes up and down, the chat comes back to the same point: a long one, a short one, and one that is scrolled up
+    @MainActor func testTheBoxLeavesTheChatInPlace() {
+        start("--light")
+        for (chat, scrolls) in [("Everything Markdown can do", false), ("Choosing a laptop", false), ("Everything Markdown can do", true)] {
+            openDrawer()
+            tap(chat)
+            Thread.sleep(forTimeInterval: 1.5)
+            if scrolls { app.swipeDown(velocity: .slow) }
+            Thread.sleep(forTimeInterval: 1.5)
+            guard let text = app.staticTexts.allElementsBoundByIndex.first(where: { $0.isHittable && $0.frame.minY > 130 && $0.frame.maxY < 600 }) else { return XCTFail("\(chat): no text") }
+            let words = text.label, place = text.frame.minY, box = app.textViews["message"], low = box.frame.minY
+            var places: [Double] = []
+            for _ in 0..<3 {
+                for way in [-230.0, 330] {
+                    let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+                    from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 600, thenHoldForDuration: 0.05)
+                    Thread.sleep(forTimeInterval: 1.6)
+                }
+                let now = app.staticTexts.matching(NSPredicate(format: "label == %@", words)).allElementsBoundByIndex.map { Double($0.frame.minY) }
+                places.append(now.min { abs($0 - place) < abs($1 - place) } ?? -999)
+            }
+            print("PLACE \(chat) \(scrolls ? "scrolled up" : ""): \(place) then \(places), box \(low) then \(box.frame.minY)")
+            XCTAssertLessThanOrEqual(places.map { abs($0 - place) }.max() ?? 999, 1, "\(chat): the chat moved")
+        }
+    }
+
+    /// Texts are green, and dark mode can be grey
+    @MainActor func testOtherColours() {
+        start("--dark", "--grey", "--sms")
+        openDrawer()
+        picture("use 40 grey drawer")
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        picture("use 41 grey chat")
+        openDrawer()
+        tap("Settings")
+        tap("Preferences")
+        tap("UI Preferences")
+        picture("use 42 grey settings")
     }
 
     /// The bar of the thinking stays under the finger when it opens and when it closes
@@ -315,6 +377,14 @@ final class UseTests: Walk {
             XCTAssertTrue(app.buttons["Conversation list"].isHittable, "\(name): the chat did not come back")
         }
         picture("use 26 after many swipes")
+        // A fast flick stops exactly where the list is open
+        forget("slide.txt")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+            .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)), withVelocity: 2500, thenHoldForDuration: 0)
+        let places = (written("slide.txt") ?? "").split(separator: " ").compactMap { $0.split(separator: ":").last.flatMap { Int($0) } }
+        print("SLIDE open: \(places)")
+        XCTAssertGreaterThan(places.count, 5)
+        XCTAssertLessThanOrEqual(places.max() ?? 999, places.last ?? 0, "The screen went past its end")
     }
 
     @MainActor func testUndoAndDrafts() {

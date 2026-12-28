@@ -99,6 +99,10 @@ public struct Assistant: JSONBacked, Identifiable {
     public var sharedMemory: Bool {
         get { raw["useGlobalMemory", default: false] } set { raw["useGlobalMemory", default: false] = newValue }
     }
+    /// Only this app has it. The same switch exists for the whole app in `Display`.
+    public var privateKeyboard: Bool {
+        get { raw["iosPrivateKeyboard", default: false] } set { raw["iosPrivateKeyboard", default: false] = newValue }
+    }
     public var autoMemory: Bool {
         get { raw["autoConsolidateMemory", default: true] }
         set { raw["autoConsolidateMemory", default: true] = newValue }
@@ -375,6 +379,11 @@ public struct Settings: JSONBacked {
     // MARK: Lookups
 
     public var assistant: Assistant { assistants.first { $0.id == assistantID } ?? assistants.first ?? Assistant.builtIn[0] }
+    /// Whether typing in the chats and pages of an assistant should be without autocorrect
+    public func usesPrivateKeyboard(for id: ID?) -> Bool {
+        display.privateKeyboard || assistants.contains { $0.id == id && $0.privateKeyboard }
+    }
+
     public func assistant(_ id: ID) -> Assistant { assistants.first { $0.id == id } ?? assistant }
 
     public func model(_ id: ID?) -> Model? {

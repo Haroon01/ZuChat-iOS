@@ -31,9 +31,20 @@ struct RootView: View {
 }
 
 private struct Destination: View {
+    @Environment(Engine.self) private var engine
     let route: Route
 
-    var body: some View {
+    /// The assistant that a page belongs to
+    private var owner: ID? {
+        switch route {
+        case .assistant(let id), .basics(let id), .prompts(let id), .memory(let id), .tools(let id), .memoryFile(let id, _): id
+        default: nil
+        }
+    }
+
+    var body: some View { page.autocorrectionDisabled(engine.settings.usesPrivateKeyboard(for: owner)) }
+
+    @ViewBuilder private var page: some View {
         switch route {
         case .history: HistoryPage()
         case .search: SearchPage()

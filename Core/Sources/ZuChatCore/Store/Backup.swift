@@ -69,7 +69,15 @@ extension Store {
             raw.set(Self.launchCount, nil)
             // Colours only this app has stay when the backup comes from Android
             for key in ["iosPalette", "iosColorMode"] where raw[key].isNull && !current.raw[key].isNull { raw.set(key, current.raw[key]) }
-            result.settings = Settings(raw: raw).normalized()
+            var restored = Settings(raw: raw).normalized()
+            // So does the private keyboard, which would otherwise be off without a word
+            let key = "iosPrivateKeyboard"
+            if restored.display.raw[key].isNull, current.display.privateKeyboard { restored.display.privateKeyboard = true }
+            for i in restored.assistants.indices where restored.assistants[i].raw[key].isNull {
+                let id = restored.assistants[i].id
+                if current.assistants.contains(where: { $0.id == id && $0.privateKeyboard }) { restored.assistants[i].privateKeyboard = true }
+            }
+            result.settings = restored
         }
 
         var source: Database?

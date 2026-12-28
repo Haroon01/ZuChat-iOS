@@ -208,6 +208,16 @@ struct AssistantBasicsPage: View {
                 SwitchRow("Stream Output", "Whether to enable streaming output for messages", isOn: assistant.streams)
             }
             Section {
+                let isEverywhere = engine.settings.display.privateKeyboard
+                SwitchRow(
+                    "Private Keyboard",
+                    isEverywhere ? "Already on for the whole app in General settings"
+                        : "Turns off autocorrect and suggestions for this assistant, which should keep the keyboard from learning what you type",
+                    isOn: isEverywhere ? .constant(true) : assistant.privateKeyboard
+                )
+                .disabled(isEverywhere)
+            }
+            Section {
                 optional("Temperature", "Usually 1. Not recommended to change for reasoning models.", assistant.temperature, 0...2, 0.05)
                 optional("Top P", "Please don't modify this value unless you know what you're doing", assistant.topP, 0...1, 0.05)
             }

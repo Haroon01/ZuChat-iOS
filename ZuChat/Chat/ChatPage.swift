@@ -39,6 +39,7 @@ struct ChatPage: View {
             .confirmation("Confirm Delete", isPresented: $asksDelete, message: "Delete this conversation? This cannot be undone.") {
                 app.deleteChat(session.id)
             }
+            .autocorrectionDisabled(engine.settings.usesPrivateKeyboard(for: assistant.id))
     }
 
     private func titleButton(_ assistant: Assistant) -> some View {

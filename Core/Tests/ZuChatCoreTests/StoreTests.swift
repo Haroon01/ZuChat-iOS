@@ -90,6 +90,20 @@ struct StoreTests {
         #expect(try again.restore(store.createBackup(.init(), settings: testSettings(), launches: 1), .init(), keeping: Settings()).messages == 2)
     }
 
+    @Test func privateKeyboardPerAssistant() throws {
+        var settings = testSettings()
+        settings.assistants = [Assistant(name: "Normal", id: "a"), Assistant(name: "Private", id: "b")]
+        let store = try Store(temporaryFolder())
+        let old = try store.createBackup(.init(), settings: settings, launches: 1)
+        settings.assistants[1].privateKeyboard = true
+        #expect(!settings.usesPrivateKeyboard(for: "a") && settings.usesPrivateKeyboard(for: "b") && !settings.usesPrivateKeyboard(for: nil))
+        // A backup that does not know the switch leaves it as it is
+        let restored = try #require(try store.restore(old, .init(), keeping: settings).settings)
+        #expect(!restored.usesPrivateKeyboard(for: "a") && restored.usesPrivateKeyboard(for: "b"))
+        settings.display.privateKeyboard = true
+        #expect(settings.usesPrivateKeyboard(for: "a") && settings.usesPrivateKeyboard(for: nil))
+    }
+
     @Test func damagedBackupsChangeNothing() throws {
         let store = try Store(temporaryFolder())
         let chat = try sample(store)

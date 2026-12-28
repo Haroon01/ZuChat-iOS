@@ -24,7 +24,7 @@ struct Composer: View {
                 if session.draft.isEmpty {
                     Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(.tertiary).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
                 }
-                InputBox(text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.display.privateKeyboard, onPaste: paste) { send(reply: true) }
+                InputBox(text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.usesPrivateKeyboard(for: engine.settings.assistant(session.chat.assistantID).id), onPaste: paste) { send(reply: true) }
                     .padding(.trailing, isFocused ? 34 : 0)
             }
             .overlay(alignment: .topTrailing) {

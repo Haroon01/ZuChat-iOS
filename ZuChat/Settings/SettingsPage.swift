@@ -122,7 +122,7 @@ struct GeneralPage: View {
             Section {
                 SwitchRow("New chat on launch", "Create a new conversation when the app starts", isOn: $newChatOnLaunch)
                 SwitchRow("Send on Enter", "Press Return to send message instead of adding a new line", isOn: display.sendsOnReturn)
-                SwitchRow("Private Keyboard", "Turns off autocorrect and suggestions here, which should keep the keyboard from learning what you type", isOn: display.privateKeyboard)
+                SwitchRow("Private Keyboard", "Turns off autocorrect and suggestions in the whole app, which should keep the keyboard from learning what you type. Each assistant also has its own switch.", isOn: display.privateKeyboard)
             }
             Section {
                 SwitchRow("Auto-compress Context", "Automatically compress the history into a summary when context usage exceeds the set ratio", isOn: $engine.settings.autoCompress)

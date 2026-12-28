@@ -14,7 +14,7 @@ struct RootView: View {
                 // The strip of the chat that stays in view ends just past the battery in the status bar
                 let width = space.size.width - 32
                 // Pages lie above both the chat and the list, which stay as they are until the page is gone
-                Pages(first: app.path.first) { Home(width: width, corner: screenCorner) } page: { Destination(route: $0) }.ignoresSafeArea()
+                Pages(first: app.path.first, corner: screenCorner) { Home(width: width, corner: screenCorner) } page: { Destination(route: $0) }.ignoresSafeArea()
             }
             .background { ScreenCornerReader(radius: $screenCorner) }
             .overlay(alignment: .top) { if let toast = app.toast { ToastView(text: toast).padding(.top, 8) } }

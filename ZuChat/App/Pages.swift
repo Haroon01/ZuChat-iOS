@@ -10,6 +10,7 @@ struct Pages<Home: View, Page: View>: UIViewControllerRepresentable {
     @Environment(Engine.self) private var engine
     /// The page that is open, or the one below it
     let first: Route?
+    let corner: Double
     @ViewBuilder let home: Home
     @ViewBuilder let page: (Route) -> Page
 
@@ -24,6 +25,7 @@ struct Pages<Home: View, Page: View>: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: PageController, context: Context) {
+        controller.corner = corner
         controller.show(first) { route in
             let host = UIHostingController(rootView: Hosted { PageStack(first: route, page: page) }.environment(app).environment(engine))
             host.view.backgroundColor = .systemGroupedBackground
@@ -62,21 +64,34 @@ private struct PageStack<Page: View>: View {
 final class PageController: UINavigationController, UINavigationControllerDelegate, UIGestureRecognizerDelegate {
     var depth: () -> Int = { 0 }
     var onReturn: () -> Void = {}
+    /// Of the screen
+    var corner = 0.0
     private var route: Route?
+    /// The page under a finger
+    private var pull: PagePull?
+
+    /// Takes the page away from anywhere on it. The gesture of iOS for that does not come along without a bar.
+    private lazy var pan: UIPanGestureRecognizer = {
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
+        pan.delegate = self
+        pan.maximumNumberOfTouches = 1
+        pan.startsAfter(5)
+        return pan
+    }()
 
     override func viewDidLoad() {
         super.viewDidLoad()
         super.setNavigationBarHidden(true, animated: false)
         delegate = self
-        // Without a bar iOS turns its gestures for going back off
         interactivePopGestureRecognizer?.delegate = self
         interactiveContentPopGestureRecognizer?.delegate = self
+        view.addGestureRecognizer(pan)
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // The stacks of the pages too
-        var open: [UIViewController] = [self]
+        // The stacks of the pages, whose own swipes start as soon
+        var open = children
         while let next = open.popLast() {
             if let stack = next as? UINavigationController { stack.interactiveContentPopGestureRecognizer?.startsAfter(5) }
             open += next.children
@@ -101,10 +116,33 @@ final class PageController: UINavigationController, UINavigationControllerDelega
         onReturn()
     }
 
+    // MARK: Swiping back
+
+    func navigationController(_ controller: UINavigationController, animationControllerFor operation: UINavigationController.Operation, from: UIViewController, to: UIViewController) -> (any UIViewControllerAnimatedTransitioning)? {
+        operation == .pop ? pull : nil
+    }
+
+    func navigationController(_ controller: UINavigationController, interactionControllerFor animation: any UIViewControllerAnimatedTransitioning) -> (any UIViewControllerInteractiveTransitioning)? { pull }
+
+    @objc private func moved(_ pan: UIPanGestureRecognizer) {
+        let way = pan.translation(in: view).x, speed = pan.velocity(in: view).x
+        switch pan.state {
+        case .began:
+            pan.setTranslation(.zero, in: view)
+            pull = PagePull(corner: corner) { [weak self] in self?.pull = nil }
+            popViewController(animated: true)
+        case .changed: pull?.move(way)
+        case .ended:
+            pull?.settle(goes: way + speed * 0.18 > view.bounds.width / 2, speed: speed)
+        case .cancelled, .failed:
+            pull?.settle(goes: false, speed: 0)
+        default: break
+        }
+    }
+
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
         // Never on the chat, where there is nothing to go back to: that would lock the app. Deeper pages belong to their own stack.
-        guard viewControllers.count > 1, depth() == 1, transitionCoordinator == nil, presentedViewController == nil else { return false }
-        guard recognizer !== interactivePopGestureRecognizer, let pan = recognizer as? UIPanGestureRecognizer else { return true }
+        guard recognizer === pan, viewControllers.count > 1, depth() == 1, transitionCoordinator == nil, presentedViewController == nil else { return false }
         let speed = pan.velocity(in: view)
         guard speed.x > abs(speed.y) * 0.8 else { return false }
         // What moves sideways itself goes first
@@ -118,7 +156,83 @@ final class PageController: UINavigationController, UINavigationControllerDelega
     }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        other is UIPanGestureRecognizer && other.view is UIScrollView
+        recognizer === pan && other is UIPanGestureRecognizer && other.view is UIScrollView
+    }
+}
+
+/// Moves a page to the right with the finger, and what is below it a third as far
+private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, UIViewControllerInteractiveTransitioning {
+    private let corner: Double
+    private var context: (any UIViewControllerContextTransitioning)?
+    private var page: UIView?
+    private var below: UIView?
+    private let shade = UIView()
+    private var way = 0.0
+    /// The finger was gone before iOS was ready
+    private var end: (goes: Bool, speed: Double)?
+
+    private let onEnd: () -> Void
+
+    init(corner: Double, onEnd: @escaping () -> Void) { (self.corner, self.onEnd) = (corner, onEnd) }
+
+    func transitionDuration(using context: (any UIViewControllerContextTransitioning)?) -> TimeInterval { 0.35 }
+    func animateTransition(using context: any UIViewControllerContextTransitioning) { startInteractiveTransition(context) }
+
+    func startInteractiveTransition(_ context: any UIViewControllerContextTransitioning) {
+        guard let page = context.view(forKey: .from), let below = context.view(forKey: .to), let next = context.viewController(forKey: .to) else {
+            context.finishInteractiveTransition()
+            context.completeTransition(true)
+            return onEnd()
+        }
+        (self.context, self.page, self.below) = (context, page, below)
+        below.frame = context.finalFrame(for: next)
+        context.containerView.insertSubview(below, belowSubview: page)
+        shade.frame = below.bounds
+        shade.backgroundColor = .black
+        below.addSubview(shade)
+        page.layer.cornerRadius = corner
+        page.layer.cornerCurve = .continuous
+        page.clipsToBounds = true
+        place(way)
+        if let end { settle(goes: end.goes, speed: end.speed) }
+    }
+
+    func move(_ way: Double) {
+        self.way = max(0, way)
+        guard let context, let page else { return }
+        place(self.way)
+        context.updateInteractiveTransition(min(self.way / max(page.bounds.width, 1), 1))
+    }
+
+    private func place(_ way: Double) {
+        guard let page, let below else { return }
+        let progress = min(way / max(page.bounds.width, 1), 1)
+        page.transform = CGAffineTransform(translationX: way, y: 0)
+        below.transform = CGAffineTransform(translationX: -(1 - progress) * page.bounds.width * 0.3, y: 0)
+        shade.alpha = (1 - progress) * 0.12
+    }
+
+    /// Goes on at the speed of the finger
+    func settle(goes: Bool, speed: Double) {
+        guard let context, let page, let below else { return end = (goes, speed) }
+        let target = goes ? Double(page.bounds.width) : 0, left = target - way
+        let spring = UISpringTimingParameters(
+            mass: 1, stiffness: 340, damping: 2 * 340.0.squareRoot(),
+            initialVelocity: CGVector(dx: abs(left) > 1 ? min(max(speed / left, 0), 25) : 0, dy: 0)
+        )
+        let animator = UIViewPropertyAnimator(duration: 0, timingParameters: spring)
+        animator.addAnimations { self.place(target) }
+        animator.addCompletion { _ in
+            page.transform = .identity
+            below.transform = .identity
+            page.layer.cornerRadius = 0
+            page.clipsToBounds = false
+            self.shade.removeFromSuperview()
+            context.completeTransition(goes)
+            self.onEnd()
+        }
+        if goes { context.finishInteractiveTransition() } else { context.cancelInteractiveTransition() }
+        animator.startAnimation()
     }
 }
 

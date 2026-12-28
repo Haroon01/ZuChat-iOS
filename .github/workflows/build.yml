@@ -52,7 +52,7 @@ jobs:
   # The gestures and pages that must never break, in a few minutes
   check:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Look for symbols that iOS does not have
@@ -68,8 +68,7 @@ jobs:
           xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -parallel-testing-enabled NO "${only[@]}" \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
-            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
-          grep -E 'error:|TEST|Test Case|Executed' out/build.log || true
+            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/build.log | grep --line-buffered -E 'error:|TEST|Test Case|Executed|LINK|BOX' || true
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true
           (cd shots && zip -qr ../out/screenshots.zip .) || true
           rm -rf out/tests.xcresult

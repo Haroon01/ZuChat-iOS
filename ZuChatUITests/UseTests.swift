@@ -192,7 +192,7 @@ final class UseTests: Walk {
         back()
         Thread.sleep(forTimeInterval: 0.8)
         // From the middle of the page
-        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
+        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
         middle.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.6)), withVelocity: 1200, thenHoldForDuration: 0)
         XCTAssertTrue(app.buttons["Statistics"].waitForExistence(timeout: 5), "The swipe did not go back")
         tap("Statistics")

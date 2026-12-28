@@ -27,30 +27,32 @@ struct DrawerView: View {
     @FocusState private var isSearching: Bool
 
     var body: some View {
-        VStack(spacing: 10) {
-            VStack(spacing: 10) {
-            BackupCard().padding(.horizontal, 12)
-            profile
-            search
-            if let undo = app.undo {
-                HStack {
-                    Text(undo == 1 ? "Chat deleted" : "\(undo) chats deleted").font(.subheadline.weight(.medium)).monospacedDigit()
-                    Spacer()
-                    Button("Undo") { app.undoRemoving() }.font(.subheadline.weight(.semibold)).buttonStyle(.glass)
+        // The chats run on under the glass at the top and the bottom, which would have nothing to bend on a plain background
+        list
+            .safeAreaBar(edge: .top, spacing: 0) {
+                VStack(spacing: 10) {
+                    BackupCard().padding(.horizontal, 12)
+                    profile
+                    search
+                    if let undo = app.undo {
+                        HStack {
+                            Text(undo == 1 ? "Chat deleted" : "\(undo) chats deleted").font(.subheadline.weight(.medium)).monospacedDigit()
+                            Spacer()
+                            Button("Undo") { app.undoRemoving() }.font(.subheadline.weight(.semibold)).buttonStyle(.glass)
+                        }
+                        .padding(.leading, 18)
+                        .padding(.trailing, 6)
+                        .frame(height: 46)
+                        .glassEffect(theme.glass, in: .capsule)
+                        .padding(.horizontal, 12)
+                        .transition(.scale(scale: 0.9).combined(with: .opacity))
+                    }
+                    Group { if isSelecting { selection } else if query.isBlank { folders } else { scope } }.transition(.opacity)
                 }
-                .padding(.leading, 18)
-                .padding(.trailing, 6)
-                .frame(height: 46)
-                .glassEffect(theme.glass, in: .capsule)
-                .padding(.horizontal, 12)
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
+                .padding(.top, 8)
+                .padding(.bottom, 6)
             }
-            Group { if isSelecting { selection } else if query.isBlank { folders } else { scope } }.transition(.opacity)
-            list
-            }
-            bottom
-        }
-        .padding(.top, 8)
+            .safeAreaBar(edge: .bottom, spacing: 0) { bottom }
         .animation(.snappy, value: query.isBlank)
         .onChange(of: app.isDrawerOpen) { 
             guard !app.isDrawerOpen else { return }
@@ -351,7 +353,7 @@ struct DrawerView: View {
             .background(isMarked ? theme.bubble : theme.drawer, in: .rect(cornerRadius: Corner.block))
             .contentShape(.rect(cornerRadius: Corner.block))
         }
-        .buttonStyle(RowStyle())
+        .buttonStyle(Bare())
         .accessibilityAddTraits(isMarked ? .isSelected : [])
         // On the view that has the menu: inside the button iOS does not see it, and lifts out a square
         .contentShape(.contextMenuPreview, .rect(cornerRadius: Corner.block))
@@ -405,10 +407,13 @@ struct DrawerView: View {
                 .buttonStyle(.plain)
             }
             assistantButton(assistant)
-            HStack(spacing: 8) {
-                action("Assistant Settings", "person.crop.circle", .assistants)
-                action("Statistics", "chart.bar", .statistics)
-                action("Settings", "gearshape", .settings)
+            // Drops that touch when one is pulled run into each other
+            GlassEffectContainer(spacing: 7) {
+                HStack(spacing: 8) {
+                    action("Assistant Settings", "person.crop.circle", .assistants)
+                    action("Statistics", "chart.bar", .statistics)
+                    action("Settings", "gearshape", .settings)
+                }
             }
         }
         .padding(.horizontal, 12)
@@ -432,7 +437,7 @@ struct DrawerView: View {
             .contentShape(.capsule)
             .glassEffect(theme.glass.interactive(), in: .capsule)
         }
-        .buttonStyle(Sinking())
+        .buttonStyle(Bare())
         .accessibilityHint("Changes the assistant")
         .glassPanel(isPresented: $picksAssistant, staysInPlace: true) {
             AssistantPanel(selected: assistant.id) { id in
@@ -447,16 +452,12 @@ struct DrawerView: View {
 
     private func action(_ title: String, _ symbol: String, _ route: Route) -> some View {
         Button { app.path.append(route) } label: {
-            Image(systemName: symbol).font(.body.weight(.medium)).frame(maxWidth: .infinity).frame(height: 32)
+            Image(systemName: symbol).font(.body.weight(.medium)).frame(maxWidth: .infinity).frame(height: 46).contentShape(.capsule).glassEffect(theme.glass.interactive(), in: .capsule)
         }
-        .glassButton(theme.glass)
+        // Without an effect of its own, which would hold back that of the glass
+        .buttonStyle(Bare())
         .accessibilityLabel(title)
     }
-}
-
-/// Does not fade while it is pressed, which would show when its menu closes
-private struct RowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 extension Date {

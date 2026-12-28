@@ -7,11 +7,18 @@ import SwiftUI
     /// 0 is the normal box and 1 fills the screen up to the top bar
     private(set) var stretch = 0.0
     /// How much taller the box can get
-    var room = 0.0
+    @ObservationIgnored var room = 0.0
     private(set) var isExpanded = false
 
     /// How far the keyboard reaches over the bottom of the page
     private(set) var keyboard = 0.0
+    /// What the chat keeps free for the keyboard. Changes only when the keyboard goes somewhere, never with a finger:
+    /// the whole chat is laid out again for it.
+    private(set) var reserved = 0.0
+    /// The arrow above the box, which moves with it, and how often it was tapped
+    var showsEnd = false
+    private(set) var jumps = 0
+    func jump() { jumps += 1 }
 
     @ObservationIgnored private var isOpening = false
     @ObservationIgnored private var turn = 0
@@ -56,7 +63,10 @@ import SwiftUI
             full = height
             UserDefaults.standard.set(height, forKey: "keyboardHeight")
         }
-        withAnimation(Self.likeKeyboard) { keyboard = height }
+        withAnimation(Self.likeKeyboard) {
+            keyboard = height
+            reserved = height
+        }
         if height == 0 { if !isOpening { drop() } } else { after(0.6) { self.drop() } }
     }
 
@@ -78,16 +88,8 @@ import SwiftUI
         }
     }
 
-    // MARK: Under a finger on the chat
-
-    /// The space that the chat keeps free for the box, at least
-    private(set) var held = 0.0
-    /// What the box and the keyboard take now
-    @ObservationIgnored var taken = 0.0
-
-    /// While a finger moves the chat, a box that goes down with the keyboard must not move the chat too
-    func hold() { still { held = taken } }
-    func letGo() { if held > 0 { withAnimation(.spring(duration: 0.35, bounce: 0)) { held = 0 } } }
+    /// The keyboard needs some air under the box
+    nonisolated static func gap(_ height: Double) -> Double { height + min(6, height / 10) }
 
     // MARK: Growing
 
@@ -128,30 +130,19 @@ struct Lifted: ViewModifier {
         }
 
         /// Lies on the keyboard, or as high as it was lifted: a keyboard that comes up under a lifted box does not move it
-        func body(content: Content) -> some View { content.padding(.bottom, 2 + max(0, lift, keyboard) + min(6, max(0, lift, keyboard) / 10)) }
+        func body(content: Content) -> some View { content.padding(.bottom, 2).offset(y: -BoxMotion.gap(max(0, lift, keyboard))) }
     }
 }
 
-/// Keeps the space of the box from shrinking while the chat is held. The box itself lies at the bottom of it.
+/// Keeps space for the box and for a settled keyboard. The box only moves over it, which costs nothing.
 struct Reserved: ViewModifier {
     let motion: BoxMotion
+    func body(content: Content) -> some View { content.modifier(Above(height: motion.reserved)) }
 
-    func body(content: Content) -> some View {
-        AtLeast(height: motion.held) { content.onGeometryChange(for: Double.self) { $0.size.height } action: { motion.taken = $0 } }
-    }
-
-    private struct AtLeast: Layout {
+    private struct Above: ViewModifier, Animatable {
         var height: Double
         var animatableData: Double { get { height } set { height = newValue } }
-
-        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-            let size = subviews.first?.sizeThatFits(proposal) ?? .zero
-            return CGSize(width: size.width, height: max(size.height, height))
-        }
-
-        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-            subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
-        }
+        func body(content: Content) -> some View { content.padding(.top, BoxMotion.gap(max(0, height))) }
     }
 }
 

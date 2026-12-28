@@ -23,10 +23,7 @@ struct BoxGestures: UIViewRepresentable {
         let puller = Puller()
         let mover = Mover()
         var motion: BoxMotion?
-        /// Reaches from the top of the window to the keyboard, also while that follows a finger
-        private let sensor = Sensor()
-        /// Until then the keyboard moves by itself
-        private var movesUntil = Date.distantPast
+        private let finger = Finger()
 
         init() {
             super.init(frame: .zero)
@@ -34,7 +31,7 @@ struct BoxGestures: UIViewRepresentable {
             puller.box = self
             mover.box = self
             addSubview(puller)
-            sensor.onChange = { [weak self] in self?.followed() }
+            finger.box = self
             NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoves), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         }
 
@@ -43,13 +40,8 @@ struct BoxGestures: UIViewRepresentable {
             let height = height(over: window.convert(end, from: window.screen.coordinateSpace).minY, in: window)
             // Keyboards for other text are not for the box
             guard height == 0 || window.firstText?.isDescendant(of: page ?? window) == true && puller.isActive() else { return }
-            movesUntil = .now + (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25)
+            finger.hasNews = true
             motion?.keyboardMoves(to: height)
-        }
-
-        private func followed() {
-            guard let window, let motion, motion.keyboard > 0, Date.now > movesUntil, UIView.inheritedAnimationDuration == 0, puller.isActive() else { return }
-            motion.keyboardFollows(height(over: sensor.frame.maxY, in: window))
         }
 
         private func height(over top: Double, in window: UIWindow) -> Double { max(0, window.bounds.maxY - top - window.safeAreaInsets.bottom) }
@@ -67,37 +59,71 @@ struct BoxGestures: UIViewRepresentable {
             super.didMoveToWindow()
             // On the window, so that it sees touches on the text and the buttons too
             if let window {
-                window.addSubview(sensor)
-                window.keyboardLayoutGuide.usesBottomSafeArea = false
-                sensor.translatesAutoresizingMaskIntoConstraints = false
-                NSLayoutConstraint.activate([
-                    sensor.topAnchor.constraint(equalTo: window.topAnchor), sensor.leadingAnchor.constraint(equalTo: window.leadingAnchor),
-                    sensor.widthAnchor.constraint(equalToConstant: 1), sensor.bottomAnchor.constraint(equalTo: window.keyboardLayoutGuide.topAnchor),
-                ])
+                window.addGestureRecognizer(finger.pan)
                 window.addGestureRecognizer(puller.panGestureRecognizer)
                 window.addGestureRecognizer(mover.pan)
             }
         }
 
         func release() {
-            sensor.removeFromSuperview()
-            for pan in [puller.panGestureRecognizer, mover.pan] { pan.view?.removeGestureRecognizer(pan) }
+            for pan in [puller.panGestureRecognizer, mover.pan, finger.pan] { pan.view?.removeGestureRecognizer(pan) }
         }
     }
 
-    private final class Sensor: UIView {
-        var onChange: () -> Void = {}
+    /// Moves the box with the keyboard while that is pulled down. iOS tells nobody where the keyboard is then, but it keeps to a rule:
+    /// its top edge stays as far below the finger as its padding says, and never goes above its place.
+    final class Finger: NSObject, UIGestureRecognizerDelegate {
+        weak var box: Anchor?
+        /// iOS has said where the keyboard goes next
+        var hasNews = false
+        private weak var list: UIScrollView?
+        private var padding = 0.0
+        private var top = 0.0
+        private var rest = 0.0
 
-        init() {
-            super.init(frame: .zero)
-            isUserInteractionEnabled = false
+        lazy var pan: UIPanGestureRecognizer = {
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
+            pan.delegate = self
+            pan.maximumNumberOfTouches = 1
+            // Only watches
+            pan.cancelsTouchesInView = false
+            pan.delaysTouchesEnded = false
+            return pan
+        }()
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let box, let motion = box.motion, motion.keyboard > 0, box.puller.isActive(), let window = box.window, let top = box.puller.keyboardTop else { return false }
+            let place = touch.location(in: window), frame = box.convert(box.bounds, to: window)
+            (self.top, rest) = (top, motion.keyboard)
+            // The same as the puller tells iOS
+            padding = max(0, top - (frame.contains(place) ? place.y : frame.minY))
+            list = nil
+            var view = touch.view
+            while let current = view, list == nil {
+                list = current as? UIScrollView
+                view = current.superview
+            }
+            return true
         }
 
-        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            onChange()
+        @objc private func moved(_ pan: UIPanGestureRecognizer) {
+            guard let box, let motion = box.motion else { return }
+            switch pan.state {
+            case .began: hasNews = false
+            case .changed:
+                guard !hasNews, box.puller.isDraggedNow || list?.isDragging == true else { return }
+                motion.keyboardFollows(max(0, rest - max(0, pan.location(in: pan.view).y + padding - top)))
+            case .ended, .cancelled, .failed:
+                // iOS now closes the keyboard or puts it back, and says so unless it hardly moved
+                let rest = rest
+                Task {
+                    try? await Task.sleep(for: .milliseconds(120))
+                    if !hasNews, motion.keyboard > 0, motion.keyboard != rest { motion.keyboardMoves(to: rest) }
+                }
+            default: break
+            }
         }
     }
 
@@ -195,7 +221,8 @@ struct BoxGestures: UIViewRepresentable {
         var motion: BoxMotion?
         var isActive: () -> Bool = { false }
         /// The top edge of the open keyboard in the window
-        private var keyboardTop: Double?
+        private(set) var keyboardTop: Double?
+        var isDraggedNow: Bool { panGestureRecognizer.state == .began || panGestureRecognizer.state == .changed }
 
         init() {
             super.init(frame: .zero)

@@ -216,6 +216,8 @@ private struct SwipeReader: UIViewRepresentable {
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard isActive(), let window = pan.view as? UIWindow, window.rootViewController?.presentedViewController == nil else { return false }
             let speed = pan.velocity(in: window), isOpen = isOpen()
+            // The glass buttons under the list stretch with the finger instead
+            if isOpen, pan.location(in: window).y > window.bounds.maxY - 150 { return false }
             guard abs(speed.x) > abs(speed.y) * 1.3, !isOpen || speed.x < 0 else { return false }
             peeks = !isOpen && speed.x < 0
             // Wide code, tables and rows of chips scroll sideways themselves

@@ -137,7 +137,7 @@ private struct GrowingPanel: View {
     let onReady: @MainActor () -> Void
     let onClose: @MainActor () -> Void
     @State private var height = 0.0
-    @State private var pull = 0.0
+    @State private var pull = Pull()
 
     var body: some View {
         let gap = Corner.boxGap
@@ -159,15 +159,36 @@ private struct GrowingPanel: View {
             Task { onReady() }
         }
         .frame(width: width, height: room, alignment: .top)
-        .modifier(Growing(progress: isOut ? 1 : 0, start: start, target: target, pull: pull, corner: corner))
-        .gesture(PullDown { pull = $0 } onEnd: { way, speed in
-            if way > 90 || speed > 400 { onClose() } else { withAnimation(.spring(duration: 0.35, bounce: 0.2)) { pull = 0 } }
+        .modifier(Follows(pull: pull, progress: isOut ? 1 : 0, start: start, target: target, corner: corner))
+        .gesture(PullDown { pull.way = $0 } onEnd: { way, speed in
+            if way > 90 || speed > 400 { onClose() } else { withAnimation(.spring(duration: 0.35, bounce: 0.2)) { pull.way = 0 } }
         })
         .allowsHitTesting(isOut)
-        .onChange(of: isOut) { if !isOut { withAnimation(.spring(duration: 0.34, bounce: 0.08)) { pull = 0 } } }
+        .onChange(of: isOut) { if !isOut { withAnimation(.spring(duration: 0.34, bounce: 0.08)) { pull.way = 0 } } }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { onClose() }
+    }
+}
+
+/// How far a finger has pulled the panel down
+@MainActor @Observable private final class Pull { var way = 0.0 }
+
+/// Reads the finger here, so that the rows of the panel are not done again for each frame
+private struct Follows: ViewModifier {
+    let pull: Pull
+    let progress: Double
+    let start: CGRect
+    let target: CGRect
+    let corner: Double
+
+    func body(content: Content) -> some View {
+        content.modifier(Growing(progress: progress, start: start, target: target, corner: corner)).modifier(Down(way: pull.way))
+    }
+
+    private struct Down: ViewModifier {
+        let way: Double
+        func body(content: Content) -> some View { content.offset(y: way) }
     }
 }
 
@@ -177,15 +198,13 @@ private struct Growing: ViewModifier, Animatable {
     var progress: Double
     var start: CGRect
     var target: CGRect
-    var pull: Double
     let corner: Double
 
-    var animatableData: AnimatablePair<Double, AnimatablePair<CGRect.AnimatableData, Double>> {
-        get { AnimatablePair(progress, AnimatablePair(target.animatableData, pull)) }
+    var animatableData: AnimatablePair<Double, CGRect.AnimatableData> {
+        get { AnimatablePair(progress, target.animatableData) }
         set {
             progress = newValue.first
-            target.animatableData = newValue.second.first
-            pull = newValue.second.second
+            target.animatableData = newValue.second
         }
     }
 
@@ -205,7 +224,7 @@ private struct Growing: ViewModifier, Animatable {
             .clipShape(shape)
             .glassEffect(theme.glass.interactive(), in: shape)
             .contentShape(shape)
-            .offset(x: x, y: end - height + pull)
+            .offset(x: x, y: end - height)
     }
 }
 

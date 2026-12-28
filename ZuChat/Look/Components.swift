@@ -41,6 +41,11 @@ struct Springy: ButtonStyle {
     }
 }
 
+/// Shows nothing of its own while it is pressed: glass does that itself, and a row must not fade when its menu closes
+struct Bare: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
 /// For tiles and rows on glass: they give way a little
 struct Sinking: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

@@ -27,6 +27,8 @@ struct ChatPage: View {
                     FailureCards(chatID: session.id)
                     Composer(session: session, motion: motion, top: top)
                 }
+                .overlay(alignment: .top) { EndArrow(motion: motion).alignmentGuide(.top) { $0[.bottom] + 10 } }
+                .modifier(Lifted(motion: motion))
                 .modifier(Reserved(motion: motion))
             }
             .safeAreaBar(edge: .top, spacing: 0) { bar(assistant) }

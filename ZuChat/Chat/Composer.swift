@@ -89,7 +89,6 @@ struct Composer: View {
             if motion.room != room { motion.room = room }
         }
         .padding(.horizontal, 10)
-        .modifier(Lifted(motion: motion))
         .fullScreenCover(isPresented: $editsReasoning) {
             FullScreenEditor(text: Binding { app.editedReasoning ?? "" } set: { app.editedReasoning = $0 }, prompt: "Reasoning content")
         }

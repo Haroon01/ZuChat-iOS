@@ -5,6 +5,9 @@ import SwiftUI
 /// UIKit moves the sheet, as one layer: SwiftUI would do the whole chat again for every frame. The layer also cuts the corners off
 /// for real, so that the list shows through them.
 struct SideBySide<List: View, Main: View>: UIViewControllerRepresentable {
+    @Environment(AppModel.self) private var app
+    @Environment(Engine.self) private var engine
+    @Environment(PanelHost.self) private var panels
     @Environment(\.theme) private var theme
     let slide: Slide
     let width: Double
@@ -17,12 +20,18 @@ struct SideBySide<List: View, Main: View>: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> SheetController {
         let controller = SheetController()
         slide.sheet = controller
+        // Set once. Both follow the models by themselves, and get only what they need: the whole environment of another
+        // host would also hand them its focus and touches.
+        controller.list.rootView = AnyView(part(list))
+        controller.main.rootView = AnyView(part(main))
         return controller
     }
 
+    private func part(_ content: some View) -> some View {
+        ThemeReader { content }.environment(app).environment(engine).environment(panels)
+    }
+
     func updateUIViewController(_ controller: SheetController, context: Context) {
-        controller.list.rootView = AnyView(list.environment(\.self, context.environment))
-        controller.main.rootView = AnyView(main.environment(\.self, context.environment))
         controller.onTap = onTap
         controller.look(width: width, corner: corner, theme: theme)
     }
@@ -80,14 +89,31 @@ final class SheetController: UIViewController {
         place(0)
     }
 
+    // The gestures of iOS that go back a page jam everything when they start here, where there is no page to go back to
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        allowGoingBack(false)
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        allowGoingBack(true)
+    }
+
+    private func allowGoingBack(_ isAllowed: Bool) {
+        navigationController?.interactivePopGestureRecognizer?.isEnabled = isAllowed
+        navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = isAllowed
+    }
+
     func look(width: Double, corner: Double, theme: Theme) {
         loadViewIfNeeded()
         view.backgroundColor = UIColor(theme.drawer)
         sheet.backgroundColor = UIColor(theme.background)
-        carrier.layer.shadowOpacity = theme.isDark ? 0.75 : 0.26
+        carrier.layer.shadowOpacity = theme.isDark ? 0.38 : 0.13
         let tones: [UIColor] = theme.isDark
-            ? [.white.withAlphaComponent(0.45), .white.withAlphaComponent(0.16), .white.withAlphaComponent(0.3)]
-            : [.black.withAlphaComponent(0.16), .black.withAlphaComponent(0.07), .black.withAlphaComponent(0.14)]
+            ? [.white.withAlphaComponent(0.22), .white.withAlphaComponent(0.08), .white.withAlphaComponent(0.15)]
+            : [.black.withAlphaComponent(0.08), .black.withAlphaComponent(0.04), .black.withAlphaComponent(0.07)]
         light.colors = tones.map(\.cgColor)
         guard width != self.width || corner != self.corner || theme.isDark != isDark else { return }
         (self.width, self.corner, isDark) = (width, corner, theme.isDark)
@@ -116,7 +142,7 @@ final class SheetController: UIViewController {
     func place(_ progress: Double) {
         self.progress = progress
         carrier.transform = CGAffineTransform(translationX: width * progress, y: 0)
-        shade.alpha = progress * (isDark ? 0.18 : 0.05)
+        shade.alpha = progress * (isDark ? 0.09 : 0.03)
         edge.alpha = min(1, progress * 4)
     }
 

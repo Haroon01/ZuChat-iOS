@@ -130,7 +130,6 @@ struct MessageList: View {
         }
         .onScrollPhaseChange { _, phase, space in
             isMoving = phase == .interacting || phase == .decelerating
-            if phase == .interacting { motion.hold() } else if phase == .idle { motion.letGo() }
             if phase == .interacting {
                 isPinned = false
                 let end = space.geometry.contentSize.height + space.geometry.contentInsets.bottom
@@ -168,25 +167,20 @@ struct MessageList: View {
             try? await Task.sleep(for: .milliseconds(120))
             reader.scrollTo(node.id, anchor: .top)
         }
-        .overlay(alignment: .bottom) {
-            if isFar, !glides {
-                Button("Scroll to bottom", systemImage: "arrow.down") {
-                    // Also while the chat still rolls from a flick, which would let go of the end again
-                    isMoving = false
-                    isPinned = false
-                    isAtBottom = true
-                    jumps += 1
-                    settle()
-                }
-                .labelStyle(.iconOnly)
-                .font(.body.weight(.semibold))
-                .glassButton(theme.glass, .circle)
-                .controlSize(.large)
-                .padding(.bottom, 10)
-                .transition(.scale(scale: 0.5).combined(with: .opacity))
-            }
+        // Only where a finger or a pinned message left the end behind, not while something else moves it
+        .onChange(of: isFar && (!isAtBottom || isPinned) && !glides && !nodes.isEmpty, initial: true) { motion.showsEnd = $1 }
+        .onChange(of: motion.jumps) {
+            // Also while the chat still rolls from a flick, which would let go of the end again
+            isMoving = false
+            isPinned = false
+            isAtBottom = true
+            jumps += 1
+            settle()
         }
-        .animation(.spring(duration: 0.3, bounce: 0.2), value: isFar && !glides)
+        .overlay {
+            if nodes.isEmpty, !isRunning { Text("New chat").font(.subheadline).foregroundStyle(.tertiary).allowsHitTesting(false).transition(.opacity) }
+        }
+        .animation(.smooth(duration: 0.3), value: nodes.isEmpty)
         .onScrollGeometryChange(for: Bool.self) { space in
             space.contentSize.height + space.contentInsets.bottom - space.contentOffset.y - space.containerSize.height > 160
         } action: { isFar = $1 }
@@ -199,6 +193,26 @@ struct MessageList: View {
             }
         }
         }
+    }
+}
+
+/// Leads back to the end of the chat. Lies on the message box and moves with it.
+struct EndArrow: View {
+    @Environment(\.theme) private var theme
+    let motion: BoxMotion
+
+    var body: some View {
+        ZStack {
+            if motion.showsEnd {
+                Button("Scroll to bottom", systemImage: "arrow.down") { motion.jump() }
+                    .labelStyle(.iconOnly)
+                    .font(.body.weight(.semibold))
+                    .glassButton(theme.glass, .circle)
+                    .controlSize(.large)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(duration: 0.25, bounce: 0.2), value: motion.showsEnd)
     }
 }
 

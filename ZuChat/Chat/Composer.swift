@@ -32,7 +32,7 @@ struct Composer: View {
                     icon("Full screen", "arrow.up.left.and.arrow.down.right") { isFullScreen = true }.font(.footnote).padding(.top, 3)
                 }
             }
-            HStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 0) {
                 Button { picksModel = true } label: {
                     Group {
                         if let model { ModelIcon(name: model.slug, size: 22) } else { Image(systemName: "cpu") }
@@ -58,10 +58,9 @@ struct Composer: View {
                 sendButton
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, 6)
-            .padding(.bottom, 6)
+            .padding([.horizontal, .bottom], Corner.boxGap)
         }
-        .glassEffect(theme.glass, in: .rect(cornerRadius: 28))
+        .glassEffect(theme.glass, in: .rect(cornerRadius: Corner.box))
         .background { KeyboardPull() }
         .padding(.horizontal, 10)
         .padding(.bottom, isFocused ? 8 : 2)
@@ -103,8 +102,8 @@ struct Composer: View {
             .font(.system(size: stops ? 15 : 18, weight: .bold))
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(stops ? .red : isEmpty ? Color.secondary : theme.onAccent)
-            .frame(width: 40, height: 40)
-            .background(stops ? AnyShapeStyle(.red.opacity(0.18)) : isEmpty ? AnyShapeStyle(.quaternary) : AnyShapeStyle(theme.accent), in: .rect(cornerRadius: stops ? 13 : 20))
+            .frame(width: Corner.control * 2, height: Corner.control * 2)
+            .background(stops ? AnyShapeStyle(.red.opacity(0.18)) : isEmpty ? AnyShapeStyle(.quaternary) : AnyShapeStyle(theme.accent), in: .rect(cornerRadius: stops ? 13 : Corner.control))
             .scaleEffect(stops || !isEmpty ? 1 : 0.92)
             .animation(.snappy, value: isEmpty)
             .animation(.snappy, value: stops)
@@ -132,7 +131,7 @@ struct Composer: View {
         }
         .padding(.leading, 18)
         .padding(.trailing, 4)
-        .background(theme.bubble.opacity(0.6), in: .rect(topLeadingRadius: 28, bottomLeadingRadius: 8, bottomTrailingRadius: 8, topTrailingRadius: 28))
+        .background(theme.bubble.opacity(0.6), in: .rect(topLeadingRadius: Corner.box, bottomLeadingRadius: Corner.tail, bottomTrailingRadius: Corner.tail, topTrailingRadius: Corner.box))
     }
 
     private var attachments: some View {
@@ -140,14 +139,14 @@ struct Composer: View {
             HStack(spacing: 10) {
                 ForEach(session.attachments, id: \.self) { part in
                     Group {
-                        if let url = part.imageURL { PictureTile(url: url, side: 64) } else {
+                        if let url = part.imageURL { PictureTile(url: url, side: 64, corner: Corner.inside(Corner.box, gap: 14)) } else {
                             VStack(spacing: 6) {
                                 Image(systemName: FileChip.symbol(part)).font(.title3)
                                 Text(FileChip.name(part)).font(.caption2).lineLimit(1).truncationMode(.middle)
                             }
                             .padding(8)
                             .frame(width: 96, height: 64)
-                            .background(theme.bubble, in: .rect(cornerRadius: 18))
+                            .background(theme.bubble, in: .rect(cornerRadius: Corner.inside(Corner.box, gap: 14)))
                         }
                     }
                     .overlay(alignment: .topTrailing) {

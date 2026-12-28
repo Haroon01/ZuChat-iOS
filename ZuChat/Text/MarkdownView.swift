@@ -124,8 +124,8 @@ private struct TableBlock: View {
                     row(cells, isHeader: false)
                 }
             }
-            .clipShape(.rect(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.quaternary) }
+            .clipShape(.rect(cornerRadius: Corner.block))
+            .overlay { RoundedRectangle(cornerRadius: Corner.block).strokeBorder(.quaternary) }
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }

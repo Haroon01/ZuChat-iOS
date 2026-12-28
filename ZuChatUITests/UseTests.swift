@@ -59,6 +59,24 @@ final class UseTests: Walk {
         picture("use 8 after a restart")
     }
 
+    /// The drawer uses the radius that iOS gives, which must be that of the screen
+    @MainActor func testScreenCorners() throws {
+        forget("corner.txt")
+        start("--dark")
+        openDrawer()
+        picture("use 11 drawer corners")
+        // The main screen moves with the finger and gives way to the list
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)), withVelocity: 400, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.buttons["Conversation list"].isHittable)
+        let radii = (written("corner.txt") ?? "").split(separator: " ").compactMap { Double($0) }
+        print("CORNERS \(radii)")
+        guard #available(iOS 27, *) else { throw XCTSkip("iOS 26 does not tell the radius") }
+        XCTAssertEqual(radii.first ?? 0, radii.last ?? -1, accuracy: 0.5)
+        XCTAssertGreaterThan(radii.first ?? 0, 30)
+    }
+
     @MainActor func testBackupsRestore() {
         forget("backup.txt")
         start("--light", "--backup")

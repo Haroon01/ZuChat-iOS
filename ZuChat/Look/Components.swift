@@ -238,7 +238,7 @@ private struct FailureCard: View {
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
         .padding(14)
-        .glassEffect(.regular.tint(.red.opacity(0.12)), in: .rect(cornerRadius: 22))
+        .glassEffect(.regular.tint(.red.opacity(0.12)), in: .rect(cornerRadius: Corner.block))
     }
 }
 

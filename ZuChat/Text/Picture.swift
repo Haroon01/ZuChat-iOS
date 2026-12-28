@@ -8,6 +8,7 @@ struct PictureTile: View {
     let url: String
     var title = ""
     var side: Double?
+    var corner = Corner.block
     @State private var image: UIImage?
     @State private var hasFailed = false
     @State private var isLarge = false
@@ -30,7 +31,7 @@ struct PictureTile: View {
                 ZStack { theme.code; ProgressView() }.frame(width: side ?? 200, height: side ?? 150)
             }
         }
-        .clipShape(.rect(cornerRadius: 18))
+        .clipShape(.rect(cornerRadius: corner))
         .task(id: url) {
             guard !url.isEmpty else { return }
             image = await PictureLoader.load(url, engine.store.files, side: side.map { $0 * 3 })

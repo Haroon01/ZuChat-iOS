@@ -16,7 +16,7 @@ dependencies += ["CSQLite", "CZlib"]
 
 targets += [
     .target(name: "ZuChatCore", dependencies: dependencies, resources: [.process("Resources")]),
-    .testTarget(name: "ZuChatCoreTests", dependencies: ["ZuChatCore"]),
+    .testTarget(name: "ZuChatCoreTests", dependencies: ["ZuChatCore"], resources: [.copy("Fixtures")]),
 ]
 
 let package = Package(

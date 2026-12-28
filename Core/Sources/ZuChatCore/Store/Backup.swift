@@ -80,11 +80,14 @@ extension Store {
                 try zip.extract(log, to: work.appending(path: "import.db-wal"))
             }
             let opened = try Database(copy)
-            guard try opened.rows("PRAGMA integrity_check", [], { $0.string(0) }) == ["ok"] else {
-                throw APIError("The chats in this backup are damaged")
-            }
             try opened.script("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;")
             guard try !opened.columns(of: "ConversationEntity").isEmpty else { throw APIError("This backup holds no chats") }
+            // Table by table: a check of the whole file also opens Android's search index, whose tokenizer does not exist here
+            for table in Schema.tables + ["MemoryEntity"] where try !opened.columns(of: table).isEmpty {
+                guard try opened.rows("PRAGMA integrity_check(`\(table)`)", [], { $0.string(0) }) == ["ok"] else {
+                    throw APIError("The chats in this backup are damaged")
+                }
+            }
             source = opened
         }
 

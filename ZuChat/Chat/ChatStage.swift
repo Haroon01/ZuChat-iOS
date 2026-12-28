@@ -215,13 +215,16 @@ final class StageController: UIViewController {
         flight.isLanding = true
         let shot = flight.shot
         follow()
-        flight.start = sky.convert(flight.start, from: view)
-        flight.field = sky.convert(flight.field, from: view)
+        // The chat is on its way down with the keyboard: what counts is where it is on screen now, not where it will be
+        CATransaction.flush()
+        let shown = (sky.layer.presentation() ?? sky.layer).bounds.origin
+        flight.start = CGPoint(x: flight.start.x + shown.x, y: flight.start.y + shown.y)
+        flight.field = flight.field.offsetBy(dx: shown.x, dy: shown.y)
         shot.frame = flight.field
         sky.addSubview(shot)
         self.flight = flight
         #if DEBUG
-        Diary.note("flies from \(Int(view.convert(flight.start, from: sky).y)) on the page, field at \(Int(view.convert(flight.field, from: sky).minY)), to \(Int(view.convert(bubble, from: sky).minY))")
+        Diary.note("flies from \(Int(flight.start.y)) to \(Int(bubble.minY)) in the chat, which is at \(Int(shown.y)) and goes to \(Int(sky.bounds.minY))")
         #endif
         let inside = bubble.insetBy(dx: Bubble.side, dy: Bubble.top)
         let shape = CAShapeLayer()

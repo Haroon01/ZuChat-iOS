@@ -37,15 +37,21 @@ struct ScreenCornerReader: View {
         #if compiler(>=6.4)
         if #available(iOS 27, *) { return space.concentricCornerRadii.map { Double($0.topTrailing) } }
         #endif
-        return nil
+        return screenRadius
+    }
+
+    /// Builds made with Xcode 26 cannot ask as above
+    private static var screenRadius: Double? {
+        let key = "_displayCornerRadius"
+        guard UIScreen.main.responds(to: NSSelectorFromString(key)) else { return nil }
+        return UIScreen.main.value(forKey: key) as? Double
     }
 
     #if DEBUG
     /// For the tests: what iOS answered, and what the screen itself says
     private func report(_ radius: Double?) {
         guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
-        let screen = UIScreen.main.value(forKey: "_displayCornerRadius") as? Double
-        try? "\(radius ?? -1) \(screen ?? -1)".write(toFile: folder + "/corner.txt", atomically: true, encoding: .utf8)
+        try? "\(radius ?? -1) \(Self.screenRadius ?? -1)".write(toFile: folder + "/corner.txt", atomically: true, encoding: .utf8)
     }
     #endif
 }

@@ -247,6 +247,8 @@ final class UseTests: Walk {
         start("--light")
         openDrawer()
         tap("Everything Markdown can do")
+        // The list slides away first, which would close the keyboard again
+        Thread.sleep(forTimeInterval: 2)
         let box = app.textViews["message"]
         let low = box.frame.minY
         box.tap()

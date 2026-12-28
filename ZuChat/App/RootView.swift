@@ -13,7 +13,8 @@ struct RootView: View {
         @Bindable var app = app
         ThemeReader {
             GeometryReader { space in
-                let width = min(space.size.width * 0.84, 360)
+                // The strip of the chat that stays in view ends just past the battery in the status bar
+                let width = space.size.width - 32
                 // Pages lie above both the chat and the list, which stay as they are until the page is gone
                 NavigationStack(path: $app.path) {
                     SideBySide(width: width, corner: screenCorner) {

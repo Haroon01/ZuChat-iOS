@@ -69,7 +69,7 @@ final class UseTests: Walk {
         openDrawer()
         picture("use 11 drawer corners")
         // The main screen moves with the finger and gives way to the list
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)), withVelocity: 400, thenHoldForDuration: 0.1)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(app.buttons["Conversation list"].isHittable)
@@ -85,7 +85,7 @@ final class UseTests: Walk {
         openDrawer()
         Thread.sleep(forTimeInterval: 1.5)
         forget("slide.txt")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
             .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)), withVelocity: 1500, thenHoldForDuration: 0)
         let rows = (written("slide.txt") ?? "").split(separator: " ").map { $0.split(separator: ":").compactMap { Int($0) } }.filter { $0.count == 2 }
         print("SLIDE " + rows.map { "\($0[0] - rows[0][0]):\($0[1])" }.joined(separator: " "))

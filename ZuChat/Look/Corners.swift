@@ -3,9 +3,9 @@ import SwiftUI
 /// Corner radii. One shape inside another has the outer radius less the gap between them, so both curves share a centre.
 enum Corner {
     /// The round send button
-    static let control = 20.0
+    static let control = 22.0
     /// The gap between that button and the edge of the message box
-    static let boxGap = 6.0
+    static let boxGap = 8.0
     static let box = control + boxGap
     /// Bubbles, code, charts, diagrams, steps and other blocks in a chat
     static let block = 22.0

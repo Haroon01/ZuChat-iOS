@@ -21,7 +21,8 @@ final class SettingsTests: Walk {
     @MainActor func testAssistants() {
         start("--light")
         openDrawer()
-        tap("Assistant Settings")
+        tap("Settings")
+        tap("Assistants")
         picture("assistant 1 list")
         tap("Default Assistant")
         picture("assistant 2 page")

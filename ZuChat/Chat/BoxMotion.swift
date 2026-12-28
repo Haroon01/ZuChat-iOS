@@ -40,6 +40,8 @@ import SwiftUI
     /// A finger lifts the box
     @ObservationIgnored private var isHeld = false
     @ObservationIgnored private var origin = 0.0
+    /// The keyboard was there already, which the box cannot go below
+    @ObservationIgnored private var least = 0.0
     /// How iOS moves the keyboard
     private static let likeKeyboard = UISpringTimingParameters(mass: 3, stiffness: 1000, damping: 500, initialVelocity: .zero)
 
@@ -49,13 +51,14 @@ import SwiftUI
     func beginLift() {
         stage?.hold()
         origin = stage?.lift ?? 0
+        least = keyboard
         isHeld = true
     }
 
     /// The box follows the finger, past the place it has on the keyboard too, but heavier the further it goes.
     /// True when the keyboard should open now.
     func lift(by distance: Double) -> Bool {
-        let way = max(0, origin + distance), pull = 240.0
+        let way = max(least, origin + distance), pull = 240.0
         stage?.place(way <= full ? way : full + pull * (1 - exp(-(way - full) / pull)))
         if way >= full - 1, !isOpening, keyboard == 0 { return open() }
         return false
@@ -65,7 +68,7 @@ import SwiftUI
     func endLift(speed: Double) -> Bool? {
         isHeld = false
         let lift = stage?.lift ?? 0
-        let opens = speed > 350 || (lift > 60 && speed > (isOpening || keyboard > 0 ? -350 : -100))
+        let opens = least > 0 || speed > 350 || (lift > 60 && speed > (isOpening || keyboard > 0 ? -350 : -100))
         let end = opens ? (keyboard > 0 ? keyboard : full) : 0, way = end - lift
         stage?.glide(to: end, UISpringTimingParameters.arriving(speed: abs(way) > 1 ? speed / way : 0))
         // Starts before the keyboard does, which keeps the app busy for a moment

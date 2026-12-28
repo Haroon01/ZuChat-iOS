@@ -199,7 +199,9 @@ struct BoxGestures: UIViewRepresentable {
             }
             shrinks = false
             // A box on its way up can be caught and brought back
-            return window.firstText == nil && (speed.y < 0 || motion.isLifted)
+            guard let text = window.firstText else { return speed.y < 0 || motion.isLifted }
+            // On the keyboard it can be pulled further up, unless there is text to scroll. Downwards is up to the puller.
+            return speed.y < 0 && motion.keyboard > 0 && text.contentSize.height <= text.bounds.height + 1
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {

@@ -114,6 +114,84 @@ final class UseTests: Walk {
         XCTAssertFalse(FileManager.default.fileExists(atPath: Self.out.appending(path: "slide.txt").path), "The chat moved")
     }
 
+    /// The colour in the middle of a button and just inside its left edge, where there is only glass
+    @MainActor private func glass(_ name: String) -> [Double] {
+        let image = app.buttons[name].firstMatch.screenshot().image.cgImage!
+        var pixels = [UInt8](repeating: 0, count: 40 * 40 * 4)
+        let context = CGContext(data: &pixels, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 160, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 40, height: 40))
+        return [(20, 5), (20, 34), (8, 10)].map { x, y in (0..<3).map { Double(pixels[(y * 40 + x) * 4 + $0]) }.reduce(0, +) / 3 }
+    }
+
+    /// The buttons below the list keep their glass, however fast and from wherever the list is opened and closed
+    @MainActor func testGlassAfterManySwipes() {
+        start("--dark")
+        openDrawer()
+        Thread.sleep(forTimeInterval: 1)
+        let names = ["Statistics", "Settings"], before = names.map { glass($0) }
+        print("GLASS before \(before)")
+        picture("use 50 glass before")
+        for round in 0..<14 {
+            // Also with a finger that comes down on the buttons, and turns around
+            let height = [0.5, 0.93, 0.8, 0.94][round % 4]
+            let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: height)), left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: height))
+            right.press(forDuration: 0.01, thenDragTo: left, withVelocity: 2200, thenHoldForDuration: 0)
+            if round % 3 == 0 { Thread.sleep(forTimeInterval: 0.3) }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+            start.press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: 2200, thenHoldForDuration: 0)
+        }
+        Thread.sleep(forTimeInterval: 1)
+        openDrawer()
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 51 glass after")
+        for (name, old) in zip(names, before) {
+            let new = glass(name)
+            print("GLASS \(name) \(new)")
+            XCTAssertLessThan(zip(old, new).map { abs($0 - $1) }.max() ?? 99, 12, "\(name) lost its glass")
+        }
+    }
+
+    /// Scrolling down hides the search and makes the bar at the bottom small, scrolling up brings both back
+    @MainActor func testBarsOfTheDrawer() {
+        start("--light")
+        openDrawer()
+        let search = app.textFields["search"]
+        XCTAssertTrue(search.isHittable)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.75))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -420)), withVelocity: 700, thenHoldForDuration: 0.1)
+        picture("use 52 drawer scrolled down")
+        XCTAssertFalse(search.isHittable, "The search is still there")
+        XCTAssertFalse(app.buttons["Statistics"].exists, "The bar is still large")
+        XCTAssertTrue(app.buttons["Default Assistant"].firstMatch.isHittable)
+        let up = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4))
+        up.press(forDuration: 0.05, thenDragTo: up.withOffset(CGVector(dx: 0, dy: 150)), withVelocity: 500, thenHoldForDuration: 0.1)
+        picture("use 53 drawer scrolled up a little")
+        XCTAssertTrue(search.isHittable, "The search did not come back")
+        XCTAssertTrue(app.buttons["Statistics"].isHittable, "The bar stayed small")
+        search.tap()
+        picture("use 54 searching")
+    }
+
+    /// The bar over the chat belongs to its assistant
+    @MainActor func testTheHeaderOpensTheAssistant() {
+        start("--light")
+        app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Default Assistant'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Basic Settings"].waitForExistence(timeout: 5) || app.buttons["Basic Settings"].exists, "The settings did not open")
+        picture("use 55 assistant from the header")
+        back()
+        Thread.sleep(forTimeInterval: 1)
+        // Pulled far up, the box follows and comes back onto the keyboard
+        let box = app.textViews["message"], low = box.frame.minY
+        forget("box.txt")
+        let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -560)), withVelocity: 700, thenHoldForDuration: 0.3)
+        print("BOX far: \(boxRows("lift").suffix(6))")
+        Thread.sleep(forTimeInterval: 2)
+        let top = app.keyboards.firstMatch.frame.minY
+        XCTAssertTrue(box.frame.minY < top - 60 && box.frame.minY > top - 220, "The box is at \(box.frame) for a keyboard at \(top), was \(low)")
+        picture("use 56 after a long pull")
+    }
+
     @MainActor func testSearchFiltersTheDrawer() {
         start("--dark")
         openDrawer()

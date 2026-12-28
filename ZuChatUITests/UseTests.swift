@@ -226,12 +226,17 @@ final class UseTests: Walk {
         for (name, way) in [("up", -200.0), ("down", 330)] {
             forget("link.txt")
             forget("work.txt")
+            forget("closed.txt")
             let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 400, thenHoldForDuration: 0.1)
             Thread.sleep(forTimeInterval: 2)
             let rows = (written("link.txt") ?? "").split(separator: "\n").map { $0.split(separator: " ").compactMap { Int($0) } }.filter { $0.count == 2 }
             print("LINK \(name): \(rows)")
             XCTAssertGreaterThan(rows.count, 5, "\(name): the chat did not move")
+            if name == "up", !app.keyboards.firstMatch.exists {
+                print("CLOSED swipe: \(written("closed.txt")?.replacingOccurrences(of: "\n", with: "\nCLOSED ") ?? "nobody closed it")")
+                XCTFail("The keyboard did not stay")
+            }
             XCTAssertLessThanOrEqual(rows.map { abs($0[1]) }.max() ?? 999, 3, "\(name): the chat left the box")
             print("WORK \(name): \(written("work.txt") ?? "nothing")")
             picture("use 27 chat with the box \(name)")
@@ -313,9 +318,11 @@ final class UseTests: Walk {
         let box = app.textViews["message"]
         let low = box.frame.minY
         forget("keyboard.txt")
+        forget("closed.txt")
         box.tap()
         if !app.keyboards.firstMatch.waitForExistence(timeout: 8) {
             print("BOX first tap: \(written("keyboard.txt") ?? "nothing happened") at \(box.frame)")
+            print("CLOSED tap: \(written("closed.txt")?.replacingOccurrences(of: "\n", with: "\nCLOSED ") ?? "nobody closed it")")
             picture("use 30 no keyboard")
             box.tap()
             let second = app.keyboards.firstMatch.waitForExistence(timeout: 8)

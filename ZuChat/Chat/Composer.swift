@@ -240,6 +240,16 @@ private struct InputBox: UIViewRepresentable {
 
     final class Box: UITextView {
         var onPaste: () -> Bool = { false }
+        #if DEBUG
+        /// Writes down who closes the keyboard, for the tests
+        override func resignFirstResponder() -> Bool {
+            if let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] {
+                let names = Thread.callStackSymbols.dropFirst().prefix(28).map { $0.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true).dropFirst().joined(separator: " ").prefix(110) }
+                try? names.joined(separator: "\n").write(toFile: folder + "/closed.txt", atomically: true, encoding: .utf8)
+            }
+            return super.resignFirstResponder()
+        }
+        #endif
         override func paste(_ sender: Any?) { if !onPaste() { super.paste(sender) } }
         override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
             action == #selector(paste(_:)) && UIPasteboard.general.hasImages || super.canPerformAction(action, withSender: sender)
@@ -275,11 +285,14 @@ private struct InputBox: UIViewRepresentable {
             view.inlinePredictionType = isPrivate ? .no : .default
             view.reloadInputViews()
         }
-        if isFocused != view.isFirstResponder {
-            let focus = isFocused, writer = context.coordinator
+        // Only when the wish changes. While the keyboard opens, this view can be drawn anew before it knows that the text is being
+        // typed in: comparing the two would then close the keyboard again.
+        let writer = context.coordinator
+        if isFocused != writer.focus {
+            writer.focus = isFocused
+            let focus = isFocused
             Task {
-                // Drawn anew just as the keyboard opened, this view may know less than the text itself
-                guard writer.parent.isFocused == focus, view.isFirstResponder != focus else { return }
+                guard writer.focus == focus, view.isFirstResponder != focus else { return }
                 _ = focus ? view.becomeFirstResponder() : view.resignFirstResponder()
             }
         }
@@ -297,6 +310,8 @@ private struct InputBox: UIViewRepresentable {
 
     final class Writer: NSObject, UITextViewDelegate {
         var parent: InputBox
+        /// What the app wanted the last time
+        var focus = false
         init(_ parent: InputBox) { self.parent = parent }
 
         func textViewDidChange(_ view: UITextView) { parent.text = view.text }

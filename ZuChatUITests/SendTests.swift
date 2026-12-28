@@ -28,6 +28,23 @@ final class SendTests: Walk {
         picture("send 7 drawer by swipe")
     }
 
+    @MainActor func testASentMessageStaysAtTheTop() {
+        start("--light", "--pin")
+        openDrawer()
+        tap("Everything Markdown can do")
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("Stay up there")
+        tap("Send")
+        Thread.sleep(forTimeInterval: 2)
+        picture("pin 1 writing")
+        XCTAssertTrue(app.buttons["Regenerate"].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 4)
+        picture("pin 2 done")
+        let sent = app.staticTexts["Stay up there"].firstMatch
+        XCTAssertTrue(sent.exists && sent.frame.minY > 60 && sent.frame.minY < 330, "The message is at \(sent.frame)")
+    }
+
     @MainActor func testSheets() {
         start("--light")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch.tap()

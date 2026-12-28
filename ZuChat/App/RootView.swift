@@ -78,9 +78,8 @@ private struct DrawerFrame: View {
                 .accessibilityHidden(true)
             DrawerView()
                 .frame(width: width)
-                .background(theme.drawer.ignoresSafeArea())
-                .clipShape(.rect(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 34, topTrailingRadius: 34))
                 .ignoresSafeArea(edges: .bottom)
+                .background { theme.drawer.clipShape(.rect(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 34, topTrailingRadius: 34)).ignoresSafeArea() }
                 .offset(x: (progress - 1) * (width + 12))
                 .accessibilityHidden(progress == 0)
                 .accessibilityAction(.escape) { set(false) }

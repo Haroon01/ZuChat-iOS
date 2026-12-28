@@ -7,7 +7,7 @@ struct MessageList: View {
     @Environment(\.theme) private var theme
     let session: Session
     let assistant: Assistant
-    @State private var position = ScrollPosition(edge: .bottom)
+    @State private var position = ScrollPosition()
     @State private var isAtBottom = true
     @State private var isMoving = false
     @State private var showsJumper = false
@@ -66,7 +66,6 @@ struct MessageList: View {
                     .frame(minHeight: max(0, height - 40 + max(0, questionHeight - Self.peek)), alignment: .top)
                 } else { ending(isRunning) }
             }
-            .scrollTargetLayout()
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 24)

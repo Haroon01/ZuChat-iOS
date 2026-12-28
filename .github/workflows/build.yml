@@ -57,7 +57,6 @@ jobs:
       matrix:
         # Both kinds of Mac are asked for, as either can be busy for a long time
         os: [xcode-27, macos-26]
-        part: [chats, pages]
         include:
           - os: xcode-27
             phone: iPhone 18 Pro
@@ -65,13 +64,8 @@ jobs:
           - os: macos-26
             phone: iPhone 17 Pro
             target: '26.0'
-          - part: chats
-            tests: -only-testing:ZuChatUITests/ChatTests -only-testing:ZuChatUITests/SendTests
-          - part: pages
-            tests: -only-testing:ZuChatUITests/PageTests -only-testing:ZuChatUITests/SettingsTests
     runs-on: ${{ matrix.os }}
-    name: ${{ matrix.part }} (${{ matrix.os }})
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Test the app in the simulator
@@ -81,7 +75,7 @@ jobs:
           sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = .*;/IPHONEOS_DEPLOYMENT_TARGET = ${{ matrix.target }};/' ZuChat.xcodeproj/project.pbxproj
           (xcrun simctl boot '${{ matrix.phone }}' && xcrun simctl bootstatus '${{ matrix.phone }}') > /dev/null 2>&1 &
           xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=${{ matrix.phone }}' \
-            ${{ matrix.tests }} -parallel-testing-enabled NO \
+            -parallel-testing-enabled NO \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
             -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
           grep -E 'error:|TEST|Test Case|Executed' out/build.log || true
@@ -93,4 +87,4 @@ jobs:
           grep -q 'TEST SUCCEEDED' out/build.log
       - name: Publish the results
         if: always()
-        run: .github/publish.sh "${TAG//\//-}-${{ matrix.part }}-${{ matrix.os }}"
+        run: .github/publish.sh "${TAG//\//-}-pages-${{ matrix.os }}"

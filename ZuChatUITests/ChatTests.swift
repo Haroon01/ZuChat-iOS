@@ -7,6 +7,8 @@ final class ChatTests: Walk {
         openDrawer()
         picture("\(mode) 02 drawer")
         tap("Everything Markdown can do")
+        // The diagram needs a moment
+        Thread.sleep(forTimeInterval: 4)
         picture("\(mode) 03 markdown end")
         app.swipeDown()
         picture("\(mode) 04 markdown middle")
@@ -16,6 +18,7 @@ final class ChatTests: Walk {
         for (index, title) in ["Rainfall chart", "Choosing a laptop", "Photo of a flag"].enumerated() {
             openDrawer()
             tap(title)
+            if title == "Rainfall chart" { Thread.sleep(forTimeInterval: 1) }
             picture("\(mode) 0\(index + 6) \(title)")
         }
     }

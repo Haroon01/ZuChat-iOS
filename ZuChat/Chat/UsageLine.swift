@@ -26,7 +26,8 @@ struct UsageLine: View {
                     if let input = cost.input, let output = cost.output {
                         item("arrow.up", input.dollars).accessibilityLabel("Input cost \(input.dollars)")
                         item("arrow.down", output.dollars).accessibilityLabel("Output cost \(output.dollars)")
-                    } else { Text(cost.total.dollars) }
+                    }
+                    Text((cost.input == nil ? "" : "= ") + cost.total.dollars).accessibilityLabel("Total cost \(cost.total.dollars)")
                 }
                 if let speed { item("bolt", speed) }
             }

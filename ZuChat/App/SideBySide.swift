@@ -111,7 +111,7 @@ final class SheetController: UIViewController {
         carrier.bounds = CGRect(origin: .zero, size: bounds.size)
         carrier.center = CGPoint(x: bounds.midX, y: bounds.midY)
         for part in [sheet, main.view!, blur, shade, edge] where part.frame != carrier.bounds { part.frame = carrier.bounds }
-        round(isRound)
+        round(at: visible)
         carrier.layer.shadowPath = UIBezierPath(roundedRect: carrier.bounds, cornerRadius: corner).cgPath
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -120,14 +120,14 @@ final class SheetController: UIViewController {
         CATransaction.commit()
     }
 
-    private var isRound = false
-
-    /// Round only while the list can be seen. A sheet that fills the screen is square and leaves the corners to the screen itself:
-    /// the two curves never match to the last pixel, and the list showed through at the bottom.
-    func round(_ on: Bool) {
-        isRound = on
-        let new = on ? corner : 0
-        if sheet.layer.cornerRadius != new { sheet.layer.cornerRadius = new }
+    /// As it has to be where the sheet is on screen now
+    func round(at progress: Double) {
+        let new = Corner.moved(progress * width, of: corner)
+        guard sheet.layer.cornerRadius != new else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        sheet.layer.cornerRadius = new
+        CATransaction.commit()
     }
 
     func place(_ progress: Double) {
@@ -145,7 +145,9 @@ final class SheetController: UIViewController {
         guard on else { return clock.stop() }
         clock.start { [weak self] _ in
             guard let self else { return }
-            focus(min(max(visible, 0), 1))
+            let now = min(max(visible, 0), 1)
+            focus(now)
+            round(at: now)
         }
     }
 
@@ -185,7 +187,7 @@ extension UISpringTimingParameters {
         let now = sheet?.visible ?? 0
         stop()
         origin = now
-        sheet?.round(true)
+        sheet?.round(at: now)
         sheet?.place(now)
         sheet?.focus(now)
         #if DEBUG
@@ -196,6 +198,7 @@ extension UISpringTimingParameters {
     func move(_ distance: Double) {
         let new = min(max(origin + distance, 0), 1)
         sheet?.place(new)
+        sheet?.round(at: new)
         sheet?.focus(new)
     }
 
@@ -206,14 +209,9 @@ extension UISpringTimingParameters {
         guard let sheet else { return }
         sheet.use(list: open)
         let end = open ? 1.0 : 0
-        guard end != sheet.progress else {
-            // Touched, but not moved
-            if sheet.visible == end { sheet.round(open) }
-            return
-        }
+        guard end != sheet.progress else { return }
         let now = sheet.visible, distance = end - now
         stop()
-        sheet.round(true)
         sheet.place(now)
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(distance) > 0.001 ? speed / distance : 0))
         animator.isInterruptible = true
@@ -223,7 +221,7 @@ extension UISpringTimingParameters {
             sheet.followFocus(false)
             sheet.focus(end)
             sheet.restFocus()
-            sheet.round(open)
+            sheet.round(at: end)
         }
         animator.startAnimation()
         self.animator = animator

@@ -2,8 +2,8 @@
 # Attaches everything in out/ to the pre-release with the given name
 gh release delete "$1" --yes --cleanup-tag || true
 case "$1" in
-    # The first section of the changelog, without its heading
-    *-ipa) title="ZuChat"; notes=$(awk '/^## /{n++; next} n==1' docs/changelog.md) ;;
+    # The names hold the date, so the last one is the newest
+    *-ipa) title="ZuChat"; notes=$(cat "$(ls changelog/release-*.md | tail -1)") ;;
     *) title="ZuChat test pictures"; notes="Pictures and logs of the automatic tests." ;;
 esac
 create() { gh release create "$1" out/* --prerelease --title "$title" --notes "$notes" "${@:2}"; }

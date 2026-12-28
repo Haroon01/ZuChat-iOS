@@ -54,7 +54,7 @@ struct StepsView: View {
         .padding(.vertical, isCard ? 1 : 0)
         // What closes is cut off at the edge of the card while the card shrinks
         .clipShape(.rect(cornerRadius: !isCard ? 0 : isInside ? 14 : Corner.block))
-        .background(isCard && isInside ? AnyShapeStyle(.primary.opacity(0.06)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 14))
+        .background(isCard && isInside ? AnyShapeStyle(Color.primary.opacity(0.06)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 14))
         .glassEffect(isCard && !isInside ? theme.glass : .identity, in: .rect(cornerRadius: Corner.block))
     }
 

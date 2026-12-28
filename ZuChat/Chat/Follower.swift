@@ -136,6 +136,10 @@ struct Follower: UIViewRepresentable {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            attach()
+        }
+
+        private func attach() {
             guard window != nil, watch == nil, box != nil, let scroll else { return }
             // Nothing else may move the chat while it is tied to the box, such as iOS making room for the keyboard
             watch = scroll.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.place() } }
@@ -163,6 +167,7 @@ struct Follower: UIViewRepresentable {
         func follow(_ new: Box) {
             let old = box
             box = new
+            attach()
             guard let old, let scroll, old.raised != new.raised else { return }
             if !isRiding {
                 cover = scroll.adjustedContentInset.bottom - old.raised
@@ -172,9 +177,10 @@ struct Follower: UIViewRepresentable {
                 distance = end(of: scroll, old.raised) - scroll.contentOffset.y
                 // Free space closes on the way up
                 if distance < -1, new.goal > old.raised { fold = (old.raised, new.full) }
-                // The keyboard goes after sending, and the sent message is on its way to the top
-                isFree = new.isPinned && new.goal < old.raised
+                isFree = false
             }
+            // The keyboard goes after sending, and the sent message is on its way to the top
+            if new.isPinned, new.goal < old.raised { isFree = true }
             if scroll.isTracking {
                 wasDragged = true
             } else if wasDragged {
@@ -195,7 +201,7 @@ struct Follower: UIViewRepresentable {
             guard isRiding, !isFree, !wasDragged, let box, let scroll, !scroll.isTracking else { return nil }
             var rest = distance
             if let fold, abs(fold.to - fold.from) > 1 { rest *= 1 - min(max((box.raised - fold.from) / (fold.to - fold.from), 0), 1) }
-            return max(-scroll.adjustedContentInset.top, end(of: scroll, box.raised) - rest)
+            return max(-Double(scroll.adjustedContentInset.top), end(of: scroll, box.raised) - rest)
         }
 
         private func place() {
@@ -229,11 +235,11 @@ struct Follower: UIViewRepresentable {
             guard !isRiding, let scroll, !scroll.isTracking, !scroll.isDecelerating else { return }
             let inset = scroll.adjustedContentInset
             if let box { cover = inset.bottom - box.raised }
-            let last = box.map { end(of: scroll, $0.raised) } ?? scroll.contentSize.height + inset.bottom - scroll.bounds.height
-            let end = max(-inset.top, last)
+            let last: Double = if let box { end(of: scroll, box.raised) } else { Double(scroll.contentSize.height + inset.bottom - scroll.bounds.height) }
+            let goal = max(-Double(inset.top), last)
             if abs(scroll.contentOffset.y - y) > 1.5 { y = scroll.contentOffset.y }
-            let gap = end - y
-            y = abs(gap) < 0.4 ? end : y + gap * (1 - exp(-seconds * 9))
+            let gap = goal - y
+            y = abs(gap) < 0.4 ? goal : y + gap * (1 - exp(-seconds * 9))
             if scroll.contentOffset.y != y { scroll.contentOffset.y = y }
             #if DEBUG
             samples.append(Int(y))

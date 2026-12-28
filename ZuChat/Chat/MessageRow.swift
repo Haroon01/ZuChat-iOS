@@ -111,9 +111,9 @@ struct MessageRow: View {
 
     /// Thinking stays hidden behind the three dots until there is something to read below it, or something to decide
     private func shownGroups(_ parts: [Part]) -> [Group] {
-        var groups = groups(parts)
-        while isWriting, case .steps(let steps)? = groups.last?.kind, !steps.contains(where: { $0.tool?.isPending == true }) { groups.removeLast() }
-        return groups
+        var shown = groups(parts)
+        while isWriting, case .steps(let steps)? = shown.last?.kind, !steps.contains(where: { $0.tool?.isPending == true }) { shown.removeLast() }
+        return shown
     }
 
     @ViewBuilder private func content(_ group: Group, _ message: Message, _ isUser: Bool, _ display: Display, isInside: Bool = false, isLast: Bool = true) -> some View {
@@ -277,8 +277,9 @@ struct TypingBubble: View {
             HStack(spacing: 4.5) {
                 ForEach(0..<3) { index in
                     // A wave that runs through the dots from left to right
-                    let wave = isStill ? 0.5 : (1 + sin((t / 1.2 - Double(index) * 0.2) * 2 * .pi)) / 2
-                    Circle().fill(Color(uiColor: .systemGray)).opacity(0.35 + 0.65 * wave).frame(width: 9, height: 9)
+                    let phase: Double = t / 1.2 - Double(index) * 0.2
+                    let wave: Double = isStill ? 0.5 : (1 + sin(phase * 2 * Double.pi)) / 2
+                    Circle().fill(Color(uiColor: .systemGray)).opacity(0.35 + wave * 0.65).frame(width: 9, height: 9)
                 }
             }
             .frame(width: 60, height: 36)
@@ -290,7 +291,7 @@ struct TypingBubble: View {
                 }
                 .foregroundStyle(theme.reply)
             }
-            .scaleEffect(isStill ? 1 : 1 + 0.015 * sin(t / 1.8 * 2 * .pi), anchor: .bottomLeading)
+            .scaleEffect(isStill ? 1.0 : 1 + 0.015 * sin(t * 3.5), anchor: .bottomLeading)
         }
         .padding(.bottom, 6)
     }

@@ -117,7 +117,7 @@ struct BoxGestures: UIViewRepresentable {
                 motion.keyboardFollows(max(0, rest - max(0, pan.location(in: pan.view).y + padding - top)))
             case .ended, .cancelled, .failed:
                 // iOS now closes the keyboard or puts it back, and says so unless it hardly moved
-                let rest = rest
+                let rest = self.rest
                 Task {
                     try? await Task.sleep(for: .milliseconds(120))
                     if !hasNews, motion.keyboard > 0, motion.keyboard != rest { motion.keyboardMoves(to: rest) }

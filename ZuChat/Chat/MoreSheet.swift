@@ -59,7 +59,7 @@ struct MoreSheet: View {
             }
             .frame(width: 104, height: 96)
             // Glass on the glass of the panel would show nothing
-            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 24))
+            .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 24))
             .contentShape(.rect(cornerRadius: 24))
         }
         .buttonStyle(Sinking())

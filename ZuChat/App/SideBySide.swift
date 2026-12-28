@@ -134,7 +134,7 @@ final class SheetController: UIViewController {
     }
 
     /// Under a finger. iOS cannot move a blur by itself, so it follows the sheet from frame to frame while that is on its way.
-    func focus(_ progress: Double) { blur.strength = progress * 0.32 }
+    func focus(_ progress: Double) { blur.strength = progress * 0.12 }
     func restFocus() { blur.rest() }
 
     func followFocus(_ on: Bool) {

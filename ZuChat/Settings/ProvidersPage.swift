@@ -26,6 +26,7 @@ struct ProvidersPage: View {
                         }
                     }
                     .padding(.vertical, 4)
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 48 }
                     .opacity(provider.enabled ? 1 : 0.6)
                 }
                 .listRowBackground(theme.card)
@@ -37,6 +38,7 @@ struct ProvidersPage: View {
         .scrollContentBackground(.hidden)
         .background(theme.page.ignoresSafeArea())
         .navigationTitle("Providers")
+        .navigationBarTitleDisplayMode(.large)
         .searchable(text: $query, prompt: "Search providers")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { adds = true } } }
         .sheet(isPresented: $adds) {
@@ -187,10 +189,14 @@ struct ProviderPage: View {
     @State private var draft: Provider?
     @State private var tests = false
     @State private var asksDelete = false
+    @State private var picksModels = false
+    @State private var editedModel: Model?
+    @State private var deletedModel: Model?
+    @State private var asksDeleteModel = false
 
     var body: some View {
         let saved = engine.settings.providers.first { $0.id == id }
-        Page(saved?.name ?? "Provider") {
+        Page(saved?.name ?? "Provider", isInline: true) {
             Picker("Page", selection: $tab.animation()) {
                 Text("Configuration").tag(Tab.configuration)
                 Text("Models").tag(Tab.models)
@@ -213,7 +219,11 @@ struct ProviderPage: View {
                             if !saved.isBuiltIn { Button("Delete", systemImage: "trash", role: .destructive) { asksDelete = true } }
                         }
                     }
-                case .models: ProviderModels(id: id)
+                case .models:
+                    ProviderModels(id: id, picks: $picksModels, edited: $editedModel) {
+                        deletedModel = $0
+                        asksDeleteModel = true
+                    }
                 }
             }
         }
@@ -229,6 +239,18 @@ struct ProviderPage: View {
             draft = nil
             dismiss()
             engine.settings.providers.removeAll { $0.id == id }
+        }
+        // On the page, as a section would give these to each of its rows
+        .sheet(isPresented: $picksModels) { AvailableModels(provider: engine.binding(provider: id)) }
+        .sheet(item: $editedModel) { model in
+            ModelEditor(model: model, isNew: saved?.models.contains { $0.id == model.id } != true, supportsTools: saved?.kind != .account) { new in
+                guard var provider = engine.settings.providers.first(where: { $0.id == id }) else { return }
+                if let index = provider.models.firstIndex(where: { $0.id == new.id }) { provider.models[index] = new } else { provider.models.append(new) }
+                engine.settings.update(provider)
+            }
+        }
+        .confirmation("Confirm Delete", isPresented: $asksDeleteModel, message: "Are you sure you want to delete \"\(deletedModel?.title ?? "")\"? This action cannot be undone.") {
+            withAnimation { engine.binding(provider: id).wrappedValue.models.removeAll { $0.id == deletedModel?.id } }
         }
     }
 
@@ -357,27 +379,15 @@ private struct TestSheet: View {
 private struct ProviderModels: View {
     @Environment(Engine.self) private var engine
     let id: ID
-    @State private var picks = false
-    @State private var edited: Model?
-    @State private var deleted: Model?
-    @State private var asksDelete = false
+    @Binding var picks: Bool
+    @Binding var edited: Model?
+    let onDelete: (Model) -> Void
 
     var body: some View {
         let provider = engine.binding(provider: id)
         Section {
-            Button("Avaliable Models", systemImage: "shippingbox") { picks = true }
+            Button("Available Models", systemImage: "shippingbox") { picks = true }
             Button("Add New Model", systemImage: "plus") { edited = Model(slug: "") }
-        }
-        .sheet(isPresented: $picks) { AvailableModels(provider: provider) }
-        .sheet(item: $edited) { model in
-            ModelEditor(model: model, isNew: !provider.wrappedValue.models.contains { $0.id == model.id }, supportsTools: provider.wrappedValue.kind != .account) { new in
-                var provider = provider.wrappedValue
-                if let index = provider.models.firstIndex(where: { $0.id == new.id }) { provider.models[index] = new } else { provider.models.append(new) }
-                engine.settings.update(provider)
-            }
-        }
-        .confirmation("Confirm Delete", isPresented: $asksDelete, message: "Are you sure you want to delete \"\(deleted?.title ?? "")\"? This action cannot be undone.") {
-            withAnimation { provider.wrappedValue.models.removeAll { $0.id == deleted?.id } }
         }
         Section {
             if provider.wrappedValue.models.isEmpty {
@@ -388,11 +398,7 @@ private struct ProviderModels: View {
                 Button { edited = model } label: { ModelLabel(model: model).contentShape(.rect) }
                     .buttonStyle(.plain)
                     .swipeActions {
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            deleted = model
-                            asksDelete = true
-                        }
-                        .tint(.red)
+                        Button("Delete", systemImage: "trash") { onDelete(model) }.tint(.red)
                     }
             }
             .onMove { provider.wrappedValue.models.move(fromOffsets: $0, toOffset: $1) }
@@ -443,7 +449,7 @@ private struct AvailableModels: View {
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Enter model name to filter")
             .autocorrectionDisabled()
-            .navigationTitle("Avaliable Models")
+            .navigationTitle("Available Models")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }

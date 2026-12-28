@@ -25,6 +25,7 @@ struct HistoryPage: View {
         .scrollContentBackground(.hidden)
         .background(theme.page.ignoresSafeArea())
         .navigationTitle(isSelecting ? "\(selected.count) selected" : "Chat History")
+        .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(isSelecting)
         .toolbar {
             if isSelecting {

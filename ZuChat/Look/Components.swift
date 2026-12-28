@@ -5,10 +5,12 @@ import ZuChatCore
 struct Page<Content: View>: View {
     @Environment(\.theme) private var theme
     let title: String
+    let isInline: Bool
     @ViewBuilder var content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: String, isInline: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.isInline = isInline
         self.content = content()
     }
 
@@ -19,6 +21,7 @@ struct Page<Content: View>: View {
         .scrollContentBackground(.hidden)
         .background(theme.page.ignoresSafeArea())
         .navigationTitle(title)
+        .navigationBarTitleDisplayMode(isInline ? .inline : .large)
         .scrollDismissesKeyboard(.interactively)
     }
 }

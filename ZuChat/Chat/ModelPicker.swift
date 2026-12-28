@@ -160,7 +160,7 @@ struct QuotaText: View {
 
     var body: some View {
         if provider.quota.enabled, !provider.apiKey.isEmpty {
-            Label(text ?? "~", systemImage: "creditcard")
+            HStack(spacing: 4) { Image(systemName: "creditcard"); Text(text ?? "~") }
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

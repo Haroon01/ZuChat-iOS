@@ -11,7 +11,7 @@ final class SettingsTests: Walk {
         picture("provider 2 configuration")
         tap("Models")
         picture("provider 3 models")
-        tap("Avaliable Models")
+        tap("Available Models")
         picture("provider 4 available")
         tap("Close")
         tap("Add New Model")

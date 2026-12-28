@@ -251,7 +251,7 @@ struct InterfacePage: View {
 
 struct AboutPage: View {
     var body: some View {
-        Page("About") {
+        Page("About", isInline: true) {
             Section {
                 VStack(spacing: 10) {
                     Image("Logo").resizable().frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 22)).accessibilityHidden(true)

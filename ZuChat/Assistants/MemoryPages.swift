@@ -160,10 +160,9 @@ struct MemoryFilePage: View {
     @State private var details = ""
 
     var body: some View {
-        Page(isEditing ? (path == nil ? "New memory" : "Edit") : file?.title ?? "Memory") {
+        Page(isEditing ? (path == nil ? "New memory" : "Edit") : file?.title ?? "Memory", isInline: isEditing) {
             if isEditing { editor } else if let file { detail(file) } else { Text("This memory no longer exists").foregroundStyle(.secondary) }
         }
-        .navigationBarTitleDisplayMode(isEditing ? .inline : .automatic)
         .navigationBarBackButtonHidden(isEditing)
         .toolbar {
             if isEditing {

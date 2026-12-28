@@ -357,7 +357,7 @@ struct AssistantSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if !engine.settings.tags.isEmpty { TagFilter(tags: $tags).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                if !engine.settings.tags.isEmpty { Section { TagFilter(tags: $tags).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) } }
                 ForEach(engine.settings.assistants.filter { tags.isEmpty || !tags.isDisjoint(with: $0.tags) }) { assistant in
                     HStack {
                         Button {

@@ -43,6 +43,7 @@ struct FilesPage: View {
         .scrollContentBackground(.hidden)
         .background(theme.page.ignoresSafeArea())
         .navigationTitle("File Management")
+        .navigationBarTitleDisplayMode(.large)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Clean files", systemImage: "trash.slash") { cleans = true }.disabled(files?.isEmpty != false) } }
         .task { await load() }
         .sheet(item: $opened) { QuickLook(url: $0.url, name: $0.url.lastPathComponent).ignoresSafeArea() }

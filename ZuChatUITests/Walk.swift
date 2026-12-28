@@ -24,17 +24,17 @@ class Walk: XCTestCase {
 
     @MainActor func tap(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let named = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ","))
-        let element = named.firstMatch
-        guard element.waitForExistence(timeout: 8) else {
+        guard named.firstMatch.waitForExistence(timeout: 8) else {
             picture("missing \(name)")
             return XCTFail("\(name) is not on screen", file: file, line: line)
         }
-        var tries = 0
-        while !element.isHittable, tries < 6 {
+        // Pages below the open one can have the same words
+        for _ in 0..<6 {
+            if let element = named.allElementsBoundByIndex.first(where: \.isHittable) { return element.tap() }
             app.swipeUp(velocity: .slow)
-            tries += 1
         }
-        element.tap()
+        picture("unreachable \(name)")
+        XCTFail("\(name) cannot be tapped", file: file, line: line)
     }
 
     @MainActor func back() { app.navigationBars.buttons.firstMatch.tap() }

@@ -37,6 +37,7 @@ struct StatisticsPage: View {
         }
         .background(theme.page.ignoresSafeArea())
         .navigationTitle("Statistics")
+        .navigationBarTitleDisplayMode(.large)
         .task(id: range) {
             let store = engine.store, settings = engine.settings, range = range
             let result = await Task.detached {

@@ -20,7 +20,7 @@ struct AssistantsPage: View {
             (query.isBlank || $0.title.localizedCaseInsensitiveContains(query.trimmed)) && (tags.isEmpty || !tags.isDisjoint(with: $0.tags))
         }
         List {
-            if !engine.settings.tags.isEmpty { TagFilter(tags: $tags).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+            if !engine.settings.tags.isEmpty { Section { TagFilter(tags: $tags).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) } }
             ForEach(shown) { assistant in
                 NavigationLink(value: Route.assistant(assistant.id)) { row(assistant) }
                     .listRowBackground(theme.card)
@@ -32,6 +32,7 @@ struct AssistantsPage: View {
         .scrollContentBackground(.hidden)
         .background(theme.page.ignoresSafeArea())
         .navigationTitle("Assistant Settings")
+        .navigationBarTitleDisplayMode(.large)
         .searchable(text: $query, prompt: "Search assistants")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { adds = true } } }
         .sheet(isPresented: $adds) { AddAssistantSheet { engine.settings.assistants.append($0) } }
@@ -148,7 +149,7 @@ struct AssistantPage: View {
 
     var body: some View {
         let assistant = engine.settings.assistant(id)
-        Page(assistant.title) {
+        Page(assistant.title, isInline: true) {
             VStack(spacing: 12) {
                 AvatarEditor(name: assistant.title, avatar: engine.binding(assistant: id).avatar, size: 96, showsPencil: true)
                 if let model = engine.settings.model(assistant.modelID ?? engine.settings.chatModelID) {
@@ -168,7 +169,6 @@ struct AssistantPage: View {
                 NavigationLink(value: Route.tools(id)) { RowLabel("Local Tools", "Enable local tools like JavaScript engine", symbol: "wrench.and.screwdriver") }
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

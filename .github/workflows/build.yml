@@ -64,7 +64,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [ChatTests, SendTests, PageTests, SettingsTests]
+        include:
+          - part: chats
+            tests: -only-testing:ZuChatUITests/ChatTests -only-testing:ZuChatUITests/SendTests
+          - part: pages
+            tests: -only-testing:ZuChatUITests/PageTests -only-testing:ZuChatUITests/SettingsTests
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -74,7 +78,7 @@ jobs:
           mkdir -p out
           (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
           xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
-            -only-testing:ZuChatUITests/${{ matrix.part }} -parallel-testing-enabled NO \
+            ${{ matrix.tests }} -parallel-testing-enabled NO \
             -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
           grep -E 'error:|TEST|Test Case|Executed' out/build.log || true
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true

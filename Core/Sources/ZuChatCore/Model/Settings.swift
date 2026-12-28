@@ -179,7 +179,6 @@ public enum ChatFont: String, Sendable, CaseIterable, JSONField { case system = 
 public enum ChatSort: String, Sendable, CaseIterable, JSONField { case updated = "update_time", created = "create_time" }
 public enum ScrollMode: String, Sendable, CaseIterable, JSONField { case pin = "pin_message", follow = "follow_reply" }
 public enum ThinkingStyle: String, Sendable, CaseIterable, JSONField { case card, text }
-public enum ColorMode: String, Sendable, CaseIterable, JSONField { case system, light, dark }
 
 public struct Display: JSONBacked {
     public var raw: JSON
@@ -197,9 +196,6 @@ public struct Display: JSONBacked {
     /// An own key: replies are grey bubbles here unless that is turned off, whatever the Android app does
     public var replyBubble: Bool {
         get { raw["iosReplyBubble", default: true] } set { raw["iosReplyBubble", default: true] = newValue }
-    }
-    public var bubbleOpacity: Double {
-        get { raw["bubbleOpacity", default: 1] } set { raw["bubbleOpacity", default: 1] = newValue }
     }
     public var splitsBubbles: Bool {
         get { raw["splitAssistantBubbleByParagraph", default: false] }
@@ -224,12 +220,6 @@ public struct Display: JSONBacked {
     /// The size and cost of the chat under its title
     public var showsContext: Bool {
         get { raw["showContextInHeader", default: true] } set { raw["showContextInHeader", default: true] = newValue }
-    }
-    public var showsThinking: Bool {
-        get { raw["showThinkingContent", default: true] } set { raw["showThinkingContent", default: true] = newValue }
-    }
-    public var closesThinking: Bool {
-        get { raw["autoCloseThinking", default: true] } set { raw["autoCloseThinking", default: true] = newValue }
     }
     public var thinkingStyle: ThinkingStyle {
         get { raw["chainOfThoughtStyle", default: .card] } set { raw["chainOfThoughtStyle", default: .card] = newValue }
@@ -306,21 +296,13 @@ public struct BackupReminder: JSONBacked {
     }
 }
 
-/// Colours that are only used by the iOS app; nil is the colour of iOS
+/// The look of the iOS app beyond the colours of iOS
 public struct Palette: JSONBacked {
     public var raw: JSON
     public init(raw: JSON) { self.raw = raw }
-    /// Not the accent of the Android app, which colours everything there
-    public var accent: Int? { get { raw["accent", as: Int.self] } set { raw["accent", as: Int.self] = newValue } }
-    public var accentDark: Int? { get { raw["accentDark", as: Int.self] } set { raw["accentDark", as: Int.self] = newValue } }
-    public var bubble: Int? { get { raw["bubble", as: Int.self] } set { raw["bubble", as: Int.self] = newValue } }
-    public var bubbleText: Int? { get { raw["bubbleText", as: Int.self] } set { raw["bubbleText", as: Int.self] = newValue } }
-    public var background: Int? { get { raw["background", as: Int.self] } set { raw["background", as: Int.self] = newValue } }
-    public var pureBlack: Bool { get { raw["pureBlack", default: false] } set { raw["pureBlack", default: false] = newValue } }
     /// From clear to solid. At `usualGlass` it is the normal glass of iOS.
     public var glassOpacity: Double { get { raw["glassOpacity", default: Self.usualGlass] } set { raw["glassOpacity", default: Self.usualGlass] = newValue } }
     public static let usualGlass = 0.25
-    public var tintsGlass: Bool { get { raw["tintsGlass", default: false] } set { raw["tintsGlass", default: false] = newValue } }
 }
 
 public struct Settings: JSONBacked {
@@ -328,17 +310,10 @@ public struct Settings: JSONBacked {
     public init(raw: JSON) { self.raw = raw }
     public init() { self = Settings(raw: [:]).normalized() }
 
-    public static let defaultAccent = 0xFF42_4242
     public static let compressRange = 0.5...0.95
 
-    public var accent: Int {
-        get { raw["accentColorArgb", default: Self.defaultAccent] } set { raw["accentColorArgb", default: 0] = newValue }
-    }
     public var palette: Palette {
         get { raw["iosPalette", default: Palette(raw: [:])] } set { raw["iosPalette", default: newValue] = newValue }
-    }
-    public var colorMode: ColorMode {
-        get { raw["iosColorMode", default: .system] } set { raw["iosColorMode", default: .system] = newValue }
     }
     public var display: Display {
         get { raw["displaySetting", default: Display(raw: [:])] } set { raw["displaySetting", default: newValue] = newValue }

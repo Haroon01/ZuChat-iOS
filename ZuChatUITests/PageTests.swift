@@ -19,7 +19,7 @@ final class PageTests: Walk {
         picture("\(mode) page settings")
         tap("Preferences")
         picture("\(mode) page preferences")
-        for name in ["Theme", "Notifications", "General", "UI Preferences"] {
+        for name in ["Notifications", "General", "UI Preferences"] {
             tap(name)
             picture("\(mode) page \(name)")
             app.swipeUp()

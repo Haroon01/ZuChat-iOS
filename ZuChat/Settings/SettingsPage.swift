@@ -32,16 +32,7 @@ struct SettingsPage: View {
                 }
             }
             Section("General Settings") {
-                VStack(alignment: .leading, spacing: 12) {
-                    RowLabel("Color Mode", symbol: engine.settings.colorMode == .dark ? "moon" : engine.settings.colorMode == .light ? "sun.max" : "circle.lefthalf.filled")
-                    Picker("Color Mode", selection: $engine.settings.colorMode) {
-                        Text("System").tag(ColorMode.system)
-                        Text("Light").tag(ColorMode.light)
-                        Text("Dark").tag(ColorMode.dark)
-                    }
-                    .pickerStyle(.segmented)
-                }
-                link("Preferences", "Theme, notifications, UI and general settings", "slider.horizontal.3", .preferences)
+                link("Preferences", "Notifications, UI and general settings", "slider.horizontal.3", .preferences)
                 link("Assistant", "Set up personalized assistants (agents)", "person.2", .assistants)
             }
             Section("Models & Services") {
@@ -73,7 +64,6 @@ struct PreferencesPage: View {
     var body: some View {
         Page("Preferences") {
             Section {
-                NavigationLink(value: Route.theme) { RowLabel("Theme", "Accent colour, dark mode and other colours", symbol: "paintbrush") }
                 NavigationLink(value: Route.notifications) { RowLabel("Notifications", "Message generation notifications", symbol: "bell") }
                 NavigationLink(value: Route.general) { RowLabel("General", "Interaction behavior, scrolling, input settings", symbol: "gearshape") }
                 NavigationLink(value: Route.interface) { RowLabel("UI Preferences", "Message display, fonts, code blocks", symbol: "textformat.size") }
@@ -170,7 +160,7 @@ struct InterfacePage: View {
                 SwitchRow("Show User Avatar", "Whether to display user avatar in chat messages", isOn: display.showsUserAvatar)
                 SwitchRow("Show Assistant Message Bubble", "Whether to show bubble background for assistant messages", isOn: display.replyBubble)
                 if shown.replyBubble { SwitchRow("Split Bubbles by Paragraph", "Show each paragraph of an assistant reply in its own bubble", isOn: display.splitsBubbles) }
-                SliderRow(title: "Bubble Opacity", value: display.bubbleOpacity, range: 0.1...1, step: 0.1)
+                SliderRow(title: "Glass opacity", detail: "From clear to solid. 25% is the normal glass of iOS.", value: $engine.settings.palette.glassOpacity, range: 0...1, step: 0.05)
             }
             Section {
                 SwitchRow("Chat List Model Icon", "Whether to display model icons in chat list messages", isOn: display.showsModelIcon)
@@ -179,8 +169,6 @@ struct InterfacePage: View {
                 SwitchRow("Show Context & Cost in Header", "The size and cost of the chat under its title", isOn: display.showsContext)
             }
             Section {
-                SwitchRow("Show Thinking Content", "Whether to expand and show the thinking process by default during generation", isOn: display.showsThinking)
-                SwitchRow("Auto Collapse Thinking", "Automatically collapse thinking content after thinking is complete", isOn: display.closesThinking)
                 Picker("Thinking & tool steps style", selection: display.thinkingStyle) {
                     Text("Card").tag(ThinkingStyle.card)
                     Text("Text").tag(ThinkingStyle.text)
@@ -188,7 +176,7 @@ struct InterfacePage: View {
             }
             Section {
                 SwitchRow("Enable LaTeX Rendering", "Render mathematical expressions and formulas using LaTeX syntax", isOn: display.maths)
-                SwitchRow("Highlight Quoted Text", "Color text inside quotation marks with the theme color to make character dialogue stand out", isOn: display.highlightsQuotes)
+                SwitchRow("Highlight Quoted Text", "Color text inside quotation marks in blue to make character dialogue stand out", isOn: display.highlightsQuotes)
             }
             Section("Chat Font") {
                 HStack(spacing: 10) {

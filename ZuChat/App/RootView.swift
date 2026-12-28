@@ -28,7 +28,9 @@ struct RootView: View {
             .overlay(alignment: .top) { if let toast = app.toast { ToastView(text: toast).padding(.top, 8) } }
         }
         .environment(panels)
-        .preferredColorScheme(engine.settings.colorMode.scheme)
+        #if DEBUG
+        .preferredColorScheme(Demo.scheme)
+        #endif
         .autocorrectionDisabled(engine.settings.display.privateKeyboard)
         .onChange(of: phase) { if phase == .background { app.left() } }
     }
@@ -53,7 +55,6 @@ private struct Destination: View {
         case .statistics: StatisticsPage()
         case .settings: SettingsPage()
         case .preferences: PreferencesPage()
-        case .theme: ThemePage()
         case .notifications: NotificationsPage()
         case .general: GeneralPage()
         case .interface: InterfacePage()

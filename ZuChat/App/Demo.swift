@@ -4,6 +4,9 @@ import ZuChatCore
 
 /// Made-up data and a pretend provider for the tests on the simulator. Not part of the released app.
 enum Demo {
+    /// The app itself follows iOS
+    static var scheme: ColorScheme? { CommandLine.arguments.contains("--dark") ? .dark : CommandLine.arguments.contains("--light") ? .light : nil }
+
     static func start() throws -> AppModel? {
         let arguments = CommandLine.arguments
         guard arguments.contains("--demo") else { return nil }
@@ -13,7 +16,7 @@ enum Demo {
         if try store.count("ConversationEntity") == 0 {
             UserDefaults.standard.removeObject(forKey: "collapsedProviders")
             UserDefaults.standard.set(41, forKey: "launches")
-            try fill(store, isDark: arguments.contains("--dark"))
+            try fill(store)
         }
         let app = AppModel(try Engine(store: store, device: .phone, transport: DemoTransport()))
         if arguments.contains("--backup") { Task { await tryBackups(app.engine) } }
@@ -43,9 +46,8 @@ enum Demo {
         try? lines.joined(separator: "\n").write(toFile: out + "/backup.txt", atomically: true, encoding: .utf8)
     }
 
-    private static func fill(_ store: Store, isDark: Bool) throws {
+    private static func fill(_ store: Store) throws {
         var settings = try store.loadSettings()
-        settings.colorMode = isDark ? .dark : .light
         if CommandLine.arguments.contains("--pin") { settings.display.scrollMode = .pin }
         settings.display.nickname = "Sam"
         settings.display.showsModelIcon = true

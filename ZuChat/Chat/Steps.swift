@@ -17,7 +17,7 @@ struct StepsView: View {
         let isCard = engine.settings.display.thinkingStyle == .card
         let pendingAt = steps.firstIndex { $0.tool?.isPending == true }
         let pending = pendingAt.map { steps.count - $0 } ?? 0
-        let shown = isCard ? max(2, pending) : steps.count == 1 ? 1 : pending
+        let shown = steps.count == 1 ? 1 : pending
         let hidden = showsAll ? 0 : max(0, steps.count - shown)
         VStack(alignment: .leading, spacing: 2) {
             if steps.count > max(shown, 1) {
@@ -138,10 +138,8 @@ struct ThinkingStep: View {
     @State private var isOpen: Bool?
 
     var body: some View {
-        let display = engine.settings.display
         let isThinking = reasoning.finishedAt == nil
-        let isShort = isThinking && isOpen != true && isCard && display.showsThinking
-        let isLong = isOpen ?? (!isThinking && display.showsThinking && !display.closesThinking && isCard)
+        let isLong = isOpen ?? false
         VStack(alignment: .leading, spacing: 4) {
             Button { withAnimation(.snappy) { isOpen = !isLong } } label: {
                 TimelineView(.periodic(from: .now, by: isThinking ? 0.1 : 3600)) { time in
@@ -161,17 +159,6 @@ struct ThinkingStep: View {
                     .padding(.leading, 28)
                     .padding(.bottom, 8)
                     .transition(.opacity)
-            } else if isShort, !reasoning.text.isBlank {
-                // The last lines, moving up as it thinks
-                ScrollView {
-                    MarkdownView(text: shown, isWriting: true, scale: 0.86).foregroundStyle(theme.quiet).padding(.vertical, 12).background { Follower(isActive: true) }
-                }
-                .scrollDisabled(true)
-                .frame(height: 96)
-                .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3), .init(color: .black, location: 0.8), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
-                .padding(.leading, 28)
-                .allowsHitTesting(false)
-                .transition(.opacity)
             }
         }
     }

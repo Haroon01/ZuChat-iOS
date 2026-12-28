@@ -3,7 +3,7 @@ import ZuChatCore
 
 enum Route: Hashable {
     case statistics, settings
-    case preferences, theme, notifications, general, interface
+    case preferences, notifications, general, interface
     case assistants, assistant(ID), basics(ID), prompts(ID), memory(ID), tools(ID)
     case memoryFile(bank: ID, path: String?)
     case models, providers, provider(ID)

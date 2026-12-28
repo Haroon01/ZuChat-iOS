@@ -22,10 +22,10 @@ struct MessageRow: View {
             CheckpointRow(message: message, onEdit: edit, onDelete: delete)
         } else {
             let isUser = message.role == .user
+            let groups = shownGroups(message.parts)
             VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
-                if !message.isEmpty { header(message, isUser, display) }
+                if !groups.isEmpty { header(message, isUser, display) }
                 VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
-                    let groups = groups(message.parts)
                     // A reply is one bubble with its thinking, unless each paragraph gets its own
                     if isUser || !display.replyBubble || display.splitsBubbles {
                         ForEach(groups) { group in
@@ -39,12 +39,12 @@ struct MessageRow: View {
                         }
                     }
                 }
-                .contentShape(.contextMenuPreview, .rect(cornerRadius: Corner.block))
+                .contentShape(.contextMenuPreview, .rect(cornerRadius: 18))
                 // A reply that is still growing would move under its own menu
                 .contextMenu { if !(isLast && session.isRunning) { menu(message) } }
-                .padding(isUser ? .leading : .trailing, isUser ? 56 : display.replyBubble ? 20 : 0)
+                .padding(isUser ? .leading : .trailing, isUser ? 56 : display.replyBubble ? 24 : 0)
                 if !message.citations.isEmpty { Citations(citations: message.citations) }
-                if display.showsTokens, let usage = message.usage, !isUser {
+                if display.showsTokens, !isWriting, let usage = message.usage, !isUser {
                     UsageLine(message: message, usage: usage, cost: engine.cost(of: message)).transition(.opacity)
                 }
             }
@@ -109,6 +109,13 @@ struct MessageRow: View {
         return length > 400
     }
 
+    /// Thinking stays hidden behind the three dots until there is something to read below it, or something to decide
+    private func shownGroups(_ parts: [Part]) -> [Group] {
+        var groups = groups(parts)
+        while isWriting, case .steps(let steps)? = groups.last?.kind, !steps.contains(where: { $0.tool?.isPending == true }) { groups.removeLast() }
+        return groups
+    }
+
     @ViewBuilder private func content(_ group: Group, _ message: Message, _ isUser: Bool, _ display: Display, isInside: Bool = false, isLast: Bool = true) -> some View {
         switch group.kind {
         case .steps(let steps):
@@ -146,9 +153,9 @@ struct MessageRow: View {
             .foregroundStyle(isUser ? theme.bubbleText : .primary)
             // Code and tables on the blue look as in the dark
             .modifier(Darkens(isActive: isUser && theme.bubbleText == .white))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background((isUser ? theme.bubble : theme.reply).opacity(theme.bubbleOpacity), in: BubbleShape(isSent: isUser, hasTail: hasTail))
+            .padding(.horizontal, 13)
+            .padding(.vertical, 8)
+            .background(isUser ? theme.bubble : theme.reply, in: BubbleShape(isSent: isUser, hasTail: hasTail))
             .contentShape(.rect)
     }
 
@@ -232,24 +239,60 @@ private struct Darkens: ViewModifier {
     func body(content: Content) -> some View { content.environment(\.colorScheme, isActive ? .dark : scheme) }
 }
 
-/// A bubble as in Messages, with a tail that points at its writer. The tail lies outside of the frame.
+/// The outline of a bubble in Messages. The tail lies outside of the frame.
 nonisolated struct BubbleShape: Shape {
     let isSent: Bool
     var hasTail = true
 
     func path(in rect: CGRect) -> Path {
-        let body = Path(roundedRect: rect, cornerRadius: min(20, rect.height / 2), style: .continuous)
-        guard hasTail else { return body }
-        // For the right side; the left one is its mirror image
-        let x = rect.maxX, y = rect.maxY
-        var tail = Path()
-        tail.move(to: CGPoint(x: x, y: y - 16))
-        tail.addCurve(to: CGPoint(x: x + 6, y: y), control1: CGPoint(x: x, y: y - 7), control2: CGPoint(x: x + 2, y: y - 2))
-        tail.addCurve(to: CGPoint(x: x - 11, y: y - 4), control1: CGPoint(x: x - 1, y: y + 1), control2: CGPoint(x: x - 7, y: y - 1))
-        tail.addLine(to: CGPoint(x: x - 16, y: y - 16))
-        tail.closeSubpath()
-        let whole = body.union(tail)
-        return isSent ? whole : whole.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: rect.minX + rect.maxX, ty: 0))
+        let r = min(18, rect.height / 2)
+        guard hasTail, rect.height >= 30 else { return Path(roundedRect: rect, cornerRadius: r, style: .continuous) }
+        // Drawn with the tail on the left, which is a received message; a sent one is its mirror image
+        let w = rect.width, h = rect.height, k = r * 0.4477
+        var path = Path()
+        path.move(to: CGPoint(x: 18, y: h))
+        path.addLine(to: CGPoint(x: w - r, y: h))
+        path.addCurve(to: CGPoint(x: w, y: h - r), control1: CGPoint(x: w - k, y: h), control2: CGPoint(x: w, y: h - k))
+        path.addLine(to: CGPoint(x: w, y: r))
+        path.addCurve(to: CGPoint(x: w - r, y: 0), control1: CGPoint(x: w, y: k), control2: CGPoint(x: w - k, y: 0))
+        path.addLine(to: CGPoint(x: r, y: 0))
+        path.addCurve(to: CGPoint(x: 0, y: r), control1: CGPoint(x: k, y: 0), control2: CGPoint(x: 0, y: k))
+        path.addLine(to: CGPoint(x: 0, y: h - 11))
+        path.addCurve(to: CGPoint(x: -4.5, y: h), control1: CGPoint(x: 0, y: h - 2), control2: CGPoint(x: -4.5, y: h))
+        path.addCurve(to: CGPoint(x: 7, y: h - 4), control1: CGPoint(x: -0.5, y: h + 0.5), control2: CGPoint(x: 4, y: h - 1))
+        path.addCurve(to: CGPoint(x: 18, y: h), control1: CGPoint(x: 11, y: h - 0.5), control2: CGPoint(x: 15, y: h))
+        path.closeSubpath()
+        return path.applying(isSent ? CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: rect.maxX, ty: rect.minY) : CGAffineTransform(translationX: rect.minX, y: rect.minY))
+    }
+}
+
+/// The bubble in which someone is typing in Messages
+struct TypingBubble: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    var body: some View {
+        TimelineView(.animation(paused: isStill)) { time in
+            let t = time.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 4.5) {
+                ForEach(0..<3) { index in
+                    // A wave that runs through the dots from left to right
+                    let wave = isStill ? 0.5 : (1 + sin((t / 1.2 - Double(index) * 0.2) * 2 * .pi)) / 2
+                    Circle().fill(Color(uiColor: .systemGray)).opacity(0.35 + 0.65 * wave).frame(width: 9, height: 9)
+                }
+            }
+            .frame(width: 60, height: 36)
+            .background {
+                ZStack {
+                    Capsule()
+                    Circle().frame(width: 12, height: 12).position(x: 6, y: 31)
+                    Circle().frame(width: 5.5, height: 5.5).position(x: -2, y: 39)
+                }
+                .foregroundStyle(theme.reply)
+            }
+            .scaleEffect(isStill ? 1 : 1 + 0.015 * sin(t / 1.8 * 2 * .pi), anchor: .bottomLeading)
+        }
+        .padding(.bottom, 6)
     }
 }
 

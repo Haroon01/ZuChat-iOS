@@ -67,8 +67,8 @@ extension Store {
             }
             result.launches = raw[Self.launchCount].int
             raw.set(Self.launchCount, nil)
-            // Colours only this app has stay when the backup comes from Android
-            for key in ["iosPalette", "iosColorMode"] where raw[key].isNull && !current.raw[key].isNull { raw.set(key, current.raw[key]) }
+            // The look of the glass, which only this app has, stays when the backup comes from Android
+            if raw["iosPalette"].isNull, !current.raw["iosPalette"].isNull { raw.set("iosPalette", current.raw["iosPalette"]) }
             var restored = Settings(raw: raw).normalized()
             // So does the private keyboard, which would otherwise be off without a word
             let key = "iosPrivateKeyboard"

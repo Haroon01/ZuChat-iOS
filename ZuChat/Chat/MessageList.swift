@@ -50,10 +50,15 @@ struct MessageList: View {
         ))
     }
 
+    /// Text of the reply is coming in, which takes the place of the dots
+    private var isReading: Bool {
+        guard session.replyID != nil, !session.isCompressing, let last = session.chat.nodes.last?.message, last.role == .assistant, let part = last.parts.last, case .text(let text) = part.kind else { return false }
+        return !text.isBlank
+    }
+
     @ViewBuilder private func ending(_ isRunning: Bool) -> some View {
-        if isRunning {
-            WaitingRow(status: session.status, isAlone: session.replyID == nil || session.chat.nodes.last?.message.isEmpty != false)
-                .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
+        if isRunning, !isReading {
+            WaitingRow(status: session.status).transition(.opacity.combined(with: .scale(scale: 0.6, anchor: .bottomLeading)))
         }
         if !isRunning, assistant.allowsChatPrompt {
             Button(session.chat.systemPrompt == nil ? "Set a system prompt for this chat" : "Edit this chat's system prompt", systemImage: "text.quote") {
@@ -234,26 +239,15 @@ struct EndArrow: View {
     }
 }
 
-/// Shown under a reply while it is being written
+/// Shown while the model thinks or works
 private struct WaitingRow: View {
-    @Environment(\.theme) private var theme
     let status: String?
-    /// Nothing of the reply is there yet
-    let isAlone: Bool
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "ellipsis")
-                .font(.title2.weight(.bold))
-                .foregroundStyle(.secondary)
-                .symbolEffect(.variableColor.iterative.dimInactiveLayers, options: .repeating)
+            TypingBubble()
             if let status { Text(status).font(.footnote).foregroundStyle(.secondary).transition(.opacity) }
         }
-        .frame(height: 28)
-        .padding(.horizontal, isAlone ? 16 : 0)
-        .padding(.vertical, isAlone ? 6 : 0)
-        .background(isAlone ? AnyShapeStyle(theme.reply) : AnyShapeStyle(.clear), in: BubbleShape(isSent: false, hasTail: isAlone))
-        .animation(.smooth, value: isAlone)
         .animation(.smooth, value: status)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(status ?? "Generating")

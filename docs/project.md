@@ -27,3 +27,9 @@ what is not needed: no extensions, web server, MCP, web search services, skills,
 
 GitHub builds every push with Xcode 27 and attaches `ZuChat.ipa`, the log and pictures of every page to pre-releases named
 after the branch. The IPA is unsigned; SideStore signs it. `swift test --package-path Core` tests the core on a Mac or on Linux.
+
+## Backups from Android
+
+The Android database holds a search index whose tokenizer does not exist on iOS. Opening that index, even through
+`PRAGMA integrity_check`, fails with "SQL logic error", so only the tables that are imported are checked.
+`Core/Tests/ZuChatCoreTests/Fixtures/android.db` is a made-up database of that kind.

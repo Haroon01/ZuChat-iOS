@@ -7,6 +7,8 @@ import SwiftUI
     /// This many letters at the end are still fading in
     private(set) var tail = 0
 
+    /// Letters appeared
+    @ObservationIgnored var onLetters: @MainActor () -> Void = {}
     @ObservationIgnored private var target = ""
     @ObservationIgnored private var isWriting = false
     @ObservationIgnored private var end = 0
@@ -22,7 +24,10 @@ import SwiftUI
     func follow(_ text: String, isWriting: Bool) {
         let isNew = !self.isWriting && shown == nil
         guard isWriting || shown != nil else { return }
-        if UIAccessibility.isReduceMotionEnabled { return stop() }
+        if UIAccessibility.isReduceMotionEnabled {
+            if isWriting, !text.isBlank { onLetters() }
+            return stop()
+        }
         if isNew {
             end = text.utf8.count > Self.head ? text.utf8.count : 0
             speed = 60
@@ -55,8 +60,10 @@ import SwiftUI
             if count > 0 {
                 let start = target.utf8.index(target.startIndex, offsetBy: end)
                 let new = target.index(start, offsetBy: count, limitedBy: target.endIndex) ?? target.endIndex
+                let hasWords = !target[start..<new].allSatisfy(\.isWhitespace)
                 end = target.utf8.distance(from: target.startIndex, to: new)
                 show()
+                if hasWords, isWriting { onLetters() }
             }
         } else {
             fading = max(0, fading - seconds * 60)

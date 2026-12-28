@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// How the message box is moved by a finger: lifted before the keyboard opens, and stretched over the chat
+/// How the message box is moved: by a finger, by the keyboard, and stretched over the chat.
+/// The stage moves it up and down as a layer; only stretching is up to SwiftUI.
 @MainActor @Observable final class BoxMotion {
-    /// The box is this far above its place while a swipe up is about to open the keyboard
-    private(set) var lift = 0.0
+    /// Moves the box, and the chat with it
+    @ObservationIgnored weak var stage: StageController?
+    /// The strip at the bottom of the screen that belongs to iOS
+    var floor = 34.0
     /// 0 is the normal box and 1 fills the screen up to the top bar
     private(set) var stretch = 0.0
     /// How much taller the box can get: up to the bar at the top, from where it lies now
@@ -13,53 +16,65 @@ import SwiftUI
     /// Without what it was stretched
     @ObservationIgnored private var height = 0.0
     private(set) var isExpanded = false
-
-    /// How far the keyboard reaches over the bottom of the page
-    private(set) var keyboard = 0.0
-    /// What the chat keeps free for the keyboard. Changes only when the keyboard goes somewhere, never with a finger:
-    /// the whole chat is laid out again for it.
-    private(set) var reserved = 0.0
-    /// Goes up after every change that is not made by a finger. Whatever moves with the box reads this too: iOS can draw a view in the
-    /// middle of such a change, with the old value, and then takes the change as done. The box stayed behind the keyboard that way.
+    /// Goes up after every stretch that is not made by a finger. Whatever changes with the box reads this too: iOS can draw a view in the
+    /// middle of such a change, with the old value, and then takes the change as done.
     private(set) var changes = 0
-    /// The arrow above the box, which moves with it, and how often it was tapped
+    /// The arrow above the box, and how often it was tapped
     var showsEnd = false
     private(set) var jumps = 0
     func jump() { jumps += 1 }
-
-    /// The keyboard is about to come up to this height
-    @ObservationIgnored var onRise: (Double) -> Void = { _ in }
-    @ObservationIgnored private var isOpening = false
-    @ObservationIgnored private var turn = 0
-    /// How high the keyboard was the last time, which is where a lifted box ends
-    @ObservationIgnored private(set) var full = UserDefaults.standard.object(forKey: "keyboardHeight") as? Double ?? 302
-    /// How iOS moves the keyboard
-    private static let likeKeyboard = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
+    /// The sent message that is on its way from the box to its place in the chat
+    var flying: ID?
+    /// Where the message is typed
+    @ObservationIgnored weak var text: UITextView?
 
     // MARK: The keyboard
 
-    /// The box follows the finger until there is room for the whole keyboard, which then fills that room.
-    /// True when it should open now.
+    /// How far the keyboard reaches over the bottom of the page, or will in a moment
+    @ObservationIgnored private(set) var keyboard = 0.0
+    /// How high the keyboard was the last time, which is where a lifted box ends
+    @ObservationIgnored private(set) var full = UserDefaults.standard.object(forKey: "keyboardHeight") as? Double ?? 302
+    /// The keyboard was asked for and has not come yet
+    @ObservationIgnored private var isOpening = false
+    @ObservationIgnored private var turn = 0
+    /// A finger lifts the box
+    @ObservationIgnored private var isHeld = false
+    @ObservationIgnored private var origin = 0.0
+    /// How iOS moves the keyboard
+    private static let likeKeyboard = UISpringTimingParameters(mass: 3, stiffness: 1000, damping: 500, initialVelocity: .zero)
+
+    var isLifted: Bool { (stage?.lift ?? 0) > 1 || stage?.isGliding == true }
+
+    /// A finger takes the box, also while that still moves
+    func beginLift() {
+        stage?.hold()
+        origin = stage?.lift ?? 0
+        isHeld = true
+    }
+
+    /// The box follows the finger, past the place it has on the keyboard too, but heavier the further it goes.
+    /// True when the keyboard should open now.
     func lift(by distance: Double) -> Bool {
-        guard !isOpening else { return false }
-        let way = max(0, distance)
-        still { lift = way <= full ? way : full + (1 - 1 / ((way - full) / 90 + 1)) * 40 }
-        if lift >= full - 1 { return open() }
+        let way = max(0, origin + distance), pull = 240.0
+        stage?.place(way <= full ? way : full + pull * (1 - exp(-(way - full) / pull)))
+        if way >= full - 1, !isOpening, keyboard == 0 { return open() }
         return false
     }
 
-    /// True when the keyboard should open: the box goes the rest of the way ahead of it
-    func endLift(speed: Double) -> Bool {
-        guard !isOpening else { return false }
-        guard speed > 350 || (lift > 60 && speed > -100) else {
-            drop()
-            return false
-        }
-        let left = max(full - lift, 1)
-        let spring = Animation.interpolatingSpring(duration: 0.36, bounce: 0, initialVelocity: min(max(speed / left, 0), 20))
-        withAnimation(spring) { lift = full }
-        remind(spring)
-        return open()
+    /// True when the keyboard should open, false when it should close, and nil when it stays as it is
+    func endLift(speed: Double) -> Bool? {
+        isHeld = false
+        let lift = stage?.lift ?? 0
+        let opens = speed > 350 || (lift > 60 && speed > (isOpening || keyboard > 0 ? -350 : -100))
+        let end = opens ? (keyboard > 0 ? keyboard : full) : 0, way = end - lift
+        stage?.glide(to: end, UISpringTimingParameters.arriving(speed: abs(way) > 1 ? speed / way : 0))
+        // Starts before the keyboard does, which keeps the app busy for a moment
+        CATransaction.flush()
+        if opens { return isOpening || keyboard > 0 ? nil : open() }
+        let wasOpen = isOpening || keyboard > 0
+        isOpening = false
+        turn += 1
+        return wasOpen ? false : nil
     }
 
     private func open() -> Bool {
@@ -69,36 +84,41 @@ import SwiftUI
         return true
     }
 
+    /// The keyboard did not come
+    private func drop() {
+        isOpening = false
+        if keyboard == 0, !isHeld { stage?.glide(to: 0, UISpringTimingParameters.arriving(speed: 0)) }
+    }
+
     /// The keyboard goes to a new height, 0 when it closes
     func keyboardMoves(to height: Double) {
         if height > 100, height != full {
             full = height
             UserDefaults.standard.set(height, forKey: "keyboardHeight")
         }
-        // The chat is laid out once: before the box goes up, and after it came down. In between nothing but layers move.
-        if height > reserved {
-            // iOS moves the chat along when it gets this room, so the chat has to know its place before
-            onRise(height)
-            still { reserved = height }
-        }
         #if DEBUG
-        Diary.note("moves to \(Int(height)), reserved \(Int(reserved)), lift \(Int(lift))")
+        Diary.note("moves to \(Int(height)), lift \(Int(stage?.lift ?? 0)), held \(isHeld)")
         #endif
-        withAnimation(Self.likeKeyboard, completionCriteria: .removed) {
-            keyboard = height
-            if isExpanded { measure() }
-        } completion: {
-            if self.keyboard == height, self.reserved != height {
-                self.still { self.reserved = height }
-                self.remind(nil)
-            }
+        keyboard = height
+        if height > 0 {
+            isOpening = false
+            turn += 1
         }
-        remind(Self.likeKeyboard)
-        if height == 0 { if !isOpening { drop() } } else { after(0.6) { self.drop() } }
+        if isExpanded {
+            withAnimation(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)) { measure() }
+            remind(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500))
+        }
+        // Under a finger it stays there, and a box that is on its way there already just goes on
+        guard !isHeld, height > 0 || !isOpening, let stage, stage.lift != height else { return }
+        stage.glide(to: height, Self.likeKeyboard)
     }
 
     /// The keyboard is under a finger
-    func keyboardFollows(_ height: Double) { if height != keyboard { still { keyboard = height } } }
+    func keyboardFollows(_ height: Double) {
+        guard height != keyboard || height != stage?.lift else { return }
+        keyboard = height
+        stage?.place(height)
+    }
 
     @ObservationIgnored private let clock = FrameClock()
     /// iOS draws 120 times a second only for its own scrolling unless it is asked to
@@ -118,19 +138,8 @@ import SwiftUI
     @ObservationIgnored private let meter = WorkMeter()
     #endif
 
-    /// With the keyboard open nothing moves here, as the box lies on the higher of the two
-    private func drop() {
-        isOpening = false
-        guard lift > 0 else { return }
-        let spring = Animation.spring(duration: 0.35, bounce: 0)
-        withAnimation(spring) { lift = 0 }
-        remind(spring)
-    }
-
     /// Has everything read again, in the same way as the change before. Nothing happens to those that know it already.
-    private func remind(_ animation: Animation?) {
-        DispatchQueue.main.async { if let animation { withAnimation(animation) { self.changes += 1 } } else { self.still { self.changes += 1 } } }
-    }
+    private func remind(_ animation: Animation) { DispatchQueue.main.async { withAnimation(animation) { self.changes += 1 } } }
 
     private func after(_ seconds: Double, _ action: @escaping @MainActor () -> Void) {
         turn += 1
@@ -143,6 +152,8 @@ import SwiftUI
 
     /// The keyboard needs some air under the box
     nonisolated static func gap(_ height: Double) -> Double { height + min(6, height / 10) }
+    /// The other way round
+    nonisolated static func height(for gap: Double) -> Double { gap > 66 ? gap - 6 : gap / 1.1 }
 
     // MARK: Growing
 
@@ -178,36 +189,6 @@ import SwiftUI
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction, change)
-    }
-}
-
-/// Puts the message box on the keyboard, or as high as a finger lifts it
-struct Lifted: ViewModifier {
-    let motion: BoxMotion
-    func body(content: Content) -> some View {
-        let _ = motion.changes
-        content.modifier(Raised(lift: motion.lift, keyboard: motion.keyboard))
-    }
-
-    private struct Raised: ViewModifier, Animatable {
-        var lift: Double
-        var keyboard: Double
-        var animatableData: AnimatablePair<Double, Double> {
-            get { AnimatablePair(lift, keyboard) }
-            set { (lift, keyboard) = (newValue.first, newValue.second) }
-        }
-
-        /// Lies on the keyboard, or as high as it was lifted: a keyboard that comes up under a lifted box does not move it
-        func body(content: Content) -> some View { content.padding(.bottom, 2).offset(y: -BoxMotion.gap(max(0, lift, keyboard))) }
-    }
-}
-
-/// Keeps space for the box and for a settled keyboard. The box only moves over it, which costs nothing.
-struct Reserved: ViewModifier {
-    let motion: BoxMotion
-    func body(content: Content) -> some View {
-        let _ = motion.changes
-        content.padding(.top, BoxMotion.gap(max(0, motion.reserved)))
     }
 }
 

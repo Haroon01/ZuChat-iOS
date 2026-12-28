@@ -1,0 +1,323 @@
+import SwiftUI
+import ZuChatCore
+
+/// The chat and the message box above it.
+///
+/// UIKit moves them: the box, the chat and what flies between them are layers, which iOS itself moves from one place to the next, also
+/// while the app is busy with opening the keyboard. Nothing is laid out again for any of it.
+struct ChatStage: UIViewControllerRepresentable {
+    @Environment(AppModel.self) private var app
+    @Environment(Engine.self) private var engine
+    let session: Session
+    let motion: BoxMotion
+
+    func makeUIViewController(context: Context) -> StageController {
+        let controller = StageController(motion: motion)
+        // The end of a long chat is enough to begin with
+        controller.scroll.shelf.hidden = max(0, session.chat.nodes.count - 6)
+        // Set once: both follow the models by themselves
+        controller.rows.rootView = AnyView(part(MessageList(session: session, motion: motion, scroll: controller.scroll)))
+        controller.box.rootView = AnyView(part(ChatBox(session: session, motion: motion)))
+        controller.words = { [app, engine] text in AnyView(Hosted { SentWords(text: text) }.environment(app).environment(engine)) }
+        return controller
+    }
+
+    func updateUIViewController(_ controller: StageController, context: Context) {}
+
+    private func part(_ content: some View) -> some View { Hosted { content }.environment(app).environment(engine) }
+}
+
+final class StageController: UIViewController {
+    let rows = UIHostingController(rootView: AnyView(EmptyView()))
+    let box = UIHostingController(rootView: AnyView(EmptyView()))
+    let scroll = ChatScroll()
+    private let carrier = Carrier()
+    private let label = UILabel()
+    /// Shows its content at the same place as the chat does, but above the box
+    private let sky = UIView()
+    private let motion: BoxMotion
+    /// Draws the words of a sent message
+    var words: (String) -> AnyView = { _ in AnyView(EmptyView()) }
+
+    init(motion: BoxMotion) {
+        self.motion = motion
+        super.init(nibName: nil, bundle: nil)
+        motion.stage = self
+        scroll.motion = motion
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        for host in [rows, box] {
+            // Where they lie is up to this controller alone
+            host.safeAreaRegions = []
+            host.view.backgroundColor = .clear
+            addChild(host)
+        }
+        scroll.host = rows.view
+        scroll.addSubview(rows.view)
+        carrier.addSubview(box.view)
+        carrier.motion = motion
+        label.text = "New chat"
+        label.font = .preferredFont(forTextStyle: .subheadline)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .tertiaryLabel
+        label.isHidden = true
+        sky.isUserInteractionEnabled = false
+        sky.clipsToBounds = false
+        for part in [scroll, label, carrier, sky] { view.addSubview(part) }
+        rows.didMove(toParent: self)
+        box.didMove(toParent: self)
+        scroll.onScroll = { [weak self] in self?.follow() }
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        // The bar at the top blurs what scrolls below it
+        var page: UIViewController = self
+        while let parent = page.parent, !(parent is UINavigationController) { page = parent }
+        page.setContentScrollView(scroll, for: .top)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let bounds = view.bounds, floor = view.safeAreaInsets.bottom
+        if motion.floor != floor { motion.floor = floor }
+        // The frame of a moved view must not be set
+        if carrier.bounds.size != bounds.size {
+            carrier.bounds = CGRect(origin: .zero, size: bounds.size)
+            carrier.center = CGPoint(x: bounds.midX, y: bounds.midY)
+            box.view.frame = carrier.bounds
+            sky.frame = bounds
+        }
+        scroll.settle(in: bounds, head: view.safeAreaInsets.top, cover: cover)
+        follow()
+        placeLabel()
+    }
+
+    // MARK: The box
+
+    /// How high the box and what lies on it is
+    private var height = 104.0
+    private var cover: Double { motion.floor + 2 + height }
+
+    func sized(_ new: Double) {
+        guard abs(new - height) > 0.5 else { return }
+        height = new
+        carrier.height = new
+        guard viewIfLoaded?.window != nil else { return }
+        scroll.covers(cover)
+        placeLabel()
+    }
+
+    private func placeLabel() {
+        label.sizeToFit()
+        label.center = CGPoint(x: view.bounds.midX, y: (view.safeAreaInsets.top + view.bounds.height - cover) / 2)
+    }
+
+    func shows(empty isEmpty: Bool) {
+        guard label.isHidden == isEmpty else { return }
+        if isEmpty { label.isHidden = false }
+        UIView.animate(withDuration: 0.3) { self.label.alpha = isEmpty ? 1 : 0 } completion: { _ in self.label.isHidden = self.label.alpha == 0 }
+    }
+
+    private var animator: UIViewPropertyAnimator?
+    /// Where the box is or is going, above its place
+    private(set) var lift = 0.0
+    var isGliding: Bool { animator?.isRunning == true }
+
+    /// Where it is on screen at this moment
+    var visible: Double {
+        guard isGliding, let shown = carrier.layer.presentation() else { return lift }
+        return BoxMotion.height(for: -shown.affineTransform().ty)
+    }
+
+    /// Under a finger
+    func place(_ new: Double) {
+        if animator != nil { stop() } else if lift == 0, new != 0 { scroll.leaves(for: BoxMotion.gap(motion.full)) }
+        set(new)
+    }
+
+    /// Catches it where it is
+    func hold() { if isGliding { place(visible) } else { stop() } }
+
+    func glide(to new: Double, _ timing: UITimingCurveProvider) {
+        let now = visible
+        UIView.performWithoutAnimation {
+            if animator != nil { stop() } else { scroll.leaves(for: BoxMotion.gap(max(new, motion.full))) }
+            set(now)
+        }
+        guard abs(new - now) > 0.1 else { return set(new) }
+        let animator = UIViewPropertyAnimator(duration: 0, timingParameters: timing)
+        animator.isInterruptible = true
+        animator.addAnimations { self.set(new) }
+        animator.addCompletion { [weak self] _ in
+            guard let self, self.animator === animator else { return }
+            self.animator = nil
+            scroll.arrived()
+        }
+        self.animator = animator
+        animator.startAnimation()
+    }
+
+    private func stop() {
+        if let animator, animator.state == .active { animator.stopAnimation(true) }
+        animator = nil
+    }
+
+    private func set(_ new: Double) {
+        lift = new
+        let raised = BoxMotion.gap(new)
+        carrier.transform = CGAffineTransform(translationX: 0, y: -raised)
+        // Stays in the middle of what is left of the page
+        label.transform = CGAffineTransform(translationX: 0, y: -raised / 2)
+        scroll.ride(raised)
+    }
+
+    private func follow() { if sky.bounds.origin != scroll.contentOffset { sky.bounds.origin = scroll.contentOffset } }
+
+    // MARK: A message on its way into the chat
+
+    private struct Flight {
+        let shot: UIView
+        /// Where the words begin, and the text field around them, both in the chat
+        let start: CGPoint
+        let field: CGRect
+        let text: String
+        let color: UIColor
+        var isLanding = false
+    }
+    private var flight: Flight?
+
+    /// Keeps a picture of the text where it was typed, until it is known where its bubble will be
+    func launch(_ text: UITextView, color: UIColor) {
+        end()
+        guard !UIAccessibility.isReduceMotionEnabled, text.window != nil, let shot = text.snapshotView(afterScreenUpdates: false) else { return }
+        shot.frame = sky.convert(text.bounds, from: text)
+        sky.addSubview(shot)
+        let inset = text.textContainerInset, side = text.textContainer.lineFragmentPadding
+        let start = CGPoint(x: shot.frame.minX + inset.left + side, y: shot.frame.minY + inset.top - text.contentOffset.y)
+        let own = Flight(shot: shot, start: start, field: shot.frame, text: text.text, color: color)
+        flight = own
+        // Should the message never get a bubble
+        Task {
+            try? await Task.sleep(for: .seconds(0.8))
+            if flight?.shot === own.shot, flight?.isLanding == false { end() }
+        }
+    }
+
+    /// The bubble of the message lies here in the chat
+    func land(on bubble: CGRect) {
+        guard var flight, !flight.isLanding, bubble.width > 1 else { return }
+        flight.isLanding = true
+        self.flight = flight
+        let shot = flight.shot
+        let inside = bubble.insetBy(dx: Bubble.side, dy: Bubble.top)
+        let shape = CAShapeLayer()
+        let from = CGRect(x: flight.field.minX + 8, y: flight.start.y - Bubble.top, width: max(bubble.width, view.bounds.width - 36), height: min(bubble.height, flight.field.height))
+        let old = BubbleShape(isSent: true).path(in: from).cgPath, new = BubbleShape(isSent: true).path(in: bubble).cgPath
+        let spring = Self.spring
+        let grow = CASpringAnimation(keyPath: "path")
+        (grow.mass, grow.stiffness, grow.damping) = (spring.mass, spring.stiffness, spring.damping)
+        grow.fromValue = old
+        grow.toValue = new
+        grow.duration = grow.settlingDuration
+        let color = CABasicAnimation(keyPath: "fillColor")
+        color.fromValue = flight.color.withAlphaComponent(0).cgColor
+        color.duration = 0.16
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        (shape.path, shape.fillColor) = (new, flight.color.resolvedColor(with: traitCollection).cgColor)
+        sky.layer.insertSublayer(shape, at: 0)
+        CATransaction.commit()
+        shape.add(grow, forKey: "path")
+        shape.add(color, forKey: "color")
+
+        let text = UIHostingController(rootView: words(flight.text))
+        text.safeAreaRegions = []
+        text.view.backgroundColor = .clear
+        text.view.frame = CGRect(origin: flight.start, size: inside.size)
+        text.view.alpha = 0
+        sky.addSubview(text.view)
+        text.view.layoutIfNeeded()
+        let way = CGPoint(x: inside.minX - flight.start.x, y: inside.minY - flight.start.y)
+        UIView.animate(withDuration: 0.16) {
+            text.view.alpha = 1
+            shot.alpha = 0
+        }
+        let move = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters(mass: spring.mass, stiffness: spring.stiffness, damping: spring.damping, initialVelocity: .zero))
+        move.addAnimations {
+            text.view.center.x += way.x
+            text.view.center.y += way.y
+            shot.center.x += way.x
+            shot.center.y += way.y
+        }
+        move.addCompletion { [weak self] _ in if self?.flight?.shot === shot { self?.end() } }
+        move.startAnimation()
+    }
+
+    private static let spring = (mass: 1.0, stiffness: 190.0, damping: 23.0)
+
+    /// The message itself takes over
+    private func end() {
+        guard let flight else { return }
+        self.flight = nil
+        motion.flying = nil
+        let parts = sky.subviews, layers = (sky.layer.sublayers ?? []).filter { $0 is CAShapeLayer }
+        if !flight.isLanding { return parts.forEach { $0.removeFromSuperview() } }
+        Task {
+            // Once it is drawn
+            try? await Task.sleep(for: .milliseconds(50))
+            parts.forEach { $0.removeFromSuperview() }
+            layers.forEach { $0.removeFromSuperlayer() }
+        }
+    }
+}
+
+/// As large as the page, but only the box and its arrow can be touched
+private final class Carrier: UIView {
+    weak var motion: BoxMotion?
+    var height = 104.0
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard let motion else { return false }
+        let top = bounds.height - motion.floor - 2 - height - motion.stretch * motion.room
+        if point.y >= top { return true }
+        return motion.showsEnd && point.y > top - 70 && abs(point.x - bounds.midX) < 36
+    }
+}
+
+/// The text of a sent message as it looks in its bubble
+struct SentWords: View {
+    @Environment(\.theme) private var theme
+    let text: String
+
+    var body: some View {
+        MarkdownView(text: text)
+            .environment(\.theme, theme.on(sent: true))
+            .foregroundStyle(theme.bubbleText)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Tells the stage where the bubble of a message on its way is, and keeps that unseen until the message has arrived
+struct Landing: ViewModifier {
+    @Environment(\.motion) private var motion
+    let id: ID
+
+    func body(content: Content) -> some View {
+        let isFlying = motion?.flying == id
+        content
+            .opacity(isFlying ? 0 : 1)
+            .onGeometryChange(for: CGRect.self) { isFlying ? $0.frame(in: .named(RowStack.space)) : .zero } action: { place in
+                // Once the chat is laid out
+                if place.width > 1 { Task { motion?.stage?.land(on: place) } }
+            }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var motion: BoxMotion?
+}

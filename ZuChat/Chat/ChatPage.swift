@@ -4,62 +4,44 @@ import ZuChatCore
 struct ChatPage: View {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
-    @Environment(\.theme) private var theme
     let session: Session
-    @State private var asksTitle = false
-    @State private var title = ""
     @State private var motion = BoxMotion()
-    @Namespace private var glass
 
     var body: some View {
         let assistant = engine.settings.assistant(session.chat.assistantID)
-        MessageList(session: session, assistant: assistant, motion: motion)
+        ChatStage(session: session, motion: motion)
+            .ignoresSafeArea()
             .background {
                 Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                    if frame.height > 0 { app.peek.visible = frame.minY...frame.maxY }
+                    if frame.height > 0 { app.peek.visible = frame.minY...(frame.maxY - 106) }
                 }
             }
             .background { ChatBackground(assistant: assistant).ignoresSafeArea() }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                // One piece of glass for iOS to draw. The arrow stays far enough from the box not to run into it.
-                GlassEffectContainer(spacing: 10) {
-                    VStack(spacing: 8) {
-                        FailureCards(chatID: session.id)
-                        Composer(session: session, motion: motion).glassEffectID("box", in: glass)
-                    }
-                    .overlay(alignment: .top) { EndArrow(motion: motion, glass: glass).alignmentGuide(.top) { $0[.bottom] + 14 } }
-                }
-                .modifier(Lifted(motion: motion))
-                .modifier(Reserved(motion: motion))
-            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { bar(assistant) }
-            .textPrompt("Edit title", isPresented: $asksTitle, text: $title) { engine.rename(session.id, $0.trimmed) }
-            .autocorrectionDisabled(engine.settings.usesPrivateKeyboard(for: assistant.id))
     }
 
     @ToolbarContentBuilder private func bar(_ assistant: Assistant) -> some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Button("Conversation list", systemImage: "sidebar.leading") { app.isDrawerOpen = true }
         }
-        ToolbarItem(placement: .principal) { titleButton(assistant) }
+        ToolbarItem(placement: .principal) { who(assistant) }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button("New conversation", systemImage: "square.and.pencil") { app.newChat() }
             Menu("More options", systemImage: "ellipsis") {
-                Button("Rename", systemImage: "pencil", action: rename)
                 Button("Delete", systemImage: "trash", role: .destructive) { app.deleteChat(session.id) }
             }
             .disabled(session.chat.nodes.isEmpty)
         }
     }
 
-    private func titleButton(_ assistant: Assistant) -> some View {
-        Button(action: rename) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(session.chat.title.nonBlank ?? "New Chat").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                if let model = engine.settings.model(of: session.chat), let provider = engine.settings.provider(of: model) {
-                    Text("\(assistant.title) / \(model.title) (\(provider.name))").font(.caption2).foregroundStyle(.secondary)
-                    if engine.settings.display.showsContext { ContextLabel(session: session, limit: model.contextLength) }
+    private func who(_ assistant: Assistant) -> some View {
+        Button { app.path.append(.assistant(assistant.id)) } label: {
+            HStack(spacing: 10) {
+                AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(assistant.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    if engine.settings.display.showsContext, let model = engine.settings.model(of: session.chat) { ContextLabel(session: session, limit: model.contextLength) }
                 }
             }
             .lineLimit(1)
@@ -67,13 +49,28 @@ struct ChatPage: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Edits the title")
+        .accessibilityHint("Opens the settings of the assistant")
     }
+}
 
-    private func rename() {
-        guard !session.chat.nodes.isEmpty else { return }
-        title = session.chat.title
-        asksTitle = true
+/// The message box, and what lies on it
+struct ChatBox: View {
+    let session: Session
+    let motion: BoxMotion
+    @Namespace private var glass
+
+    var body: some View {
+        // One piece of glass for iOS to draw. The arrow stays far enough from the box not to run into it.
+        GlassEffectContainer(spacing: 10) {
+            VStack(spacing: 8) {
+                FailureCards(chatID: session.id)
+                Composer(session: session, motion: motion).glassEffectID("box", in: glass)
+            }
+            .onGeometryChange(for: Double.self) { $0.size.height } action: { motion.stage?.sized($0) }
+            .overlay(alignment: .top) { EndArrow(motion: motion, glass: glass).alignmentGuide(.top) { $0[.bottom] + 14 } }
+        }
+        .padding(.bottom, motion.floor + 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 }
 

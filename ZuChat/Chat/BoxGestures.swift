@@ -6,8 +6,8 @@ import SwiftUI
 struct BoxGestures: UIViewRepresentable {
     let motion: BoxMotion
     let isActive: () -> Bool
-    /// Puts the cursor in the box
-    let onOpen: () -> Void
+    /// Puts the cursor in the box, or takes it out
+    let onOpen: (Bool) -> Void
 
     func makeUIView(context: Context) -> Anchor { Anchor() }
     func updateUIView(_ view: Anchor, context: Context) {
@@ -166,7 +166,7 @@ struct BoxGestures: UIViewRepresentable {
         weak var box: UIView?
         var motion: BoxMotion?
         var isActive: () -> Bool = { false }
-        var onOpen: () -> Void = {}
+        var onOpen: (Bool) -> Void = { _ in }
         private var shrinks = false
         #if DEBUG
         private var samples: [String] = []
@@ -198,7 +198,8 @@ struct BoxGestures: UIViewRepresentable {
                 return text.contentOffset.y <= 1
             }
             shrinks = false
-            return speed.y < 0 && window.firstText == nil
+            // A box on its way up can be caught and brought back
+            return window.firstText == nil && (speed.y < 0 || motion.isLifted)
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
@@ -212,14 +213,15 @@ struct BoxGestures: UIViewRepresentable {
             case .began:
                 pan.setTranslation(.zero, in: pan.view)
                 motion.isTouched(true)
+                if !shrinks { motion.beginLift() }
                 #if DEBUG
                 samples = []
                 #endif
             case .changed:
-                if shrinks { motion.shrink(by: way) } else if motion.lift(by: -way) { onOpen() }
+                if shrinks { motion.shrink(by: way) } else if motion.lift(by: -way) { onOpen(true) }
             case .ended, .cancelled, .failed:
                 motion.isTouched(false)
-                if shrinks { motion.endShrink(speed: speed) } else if motion.endLift(speed: pan.state == .ended ? -speed : 0) { onOpen() }
+                if shrinks { motion.endShrink(speed: speed) } else if let opens = motion.endLift(speed: pan.state == .ended ? -speed : 0) { onOpen(opens) }
             default: break
             }
             #if DEBUG

@@ -26,7 +26,7 @@ struct Composer: View {
                 if session.draft.isEmpty {
                     Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(Color(uiColor: .placeholderText)).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
                 }
-                InputBox(text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.usesPrivateKeyboard(for: engine.settings.assistant(session.chat.assistantID).id), onPaste: paste) { send(reply: true) }
+                InputBox(motion: motion, text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.usesPrivateKeyboard(for: engine.settings.assistant(session.chat.assistantID).id), onPaste: paste) { send(reply: true) }
                     // Always, so that the text does not wrap anew when the keyboard opens
                     .padding(.trailing, 34)
                     .modifier(Stretched(motion: motion))
@@ -81,7 +81,7 @@ struct Composer: View {
             .buttonStyle(Springy())
             .padding([.horizontal, .bottom], Corner.boxGap)
         }
-        .background { BoxGestures(motion: motion, isActive: { [app] in !app.isDrawerOpen && app.path.isEmpty }) { isFocused = true } }
+        .background { BoxGestures(motion: motion, isActive: { [app] in !app.isDrawerOpen && app.path.isEmpty }) { isFocused = $0 } }
         // The gaps between the buttons belong to the box, not to the chat behind it
         .contentShape(.rect(cornerRadius: Corner.box))
         .onTapGesture { isFocused = true }
@@ -179,9 +179,14 @@ struct Composer: View {
 
     private func send(reply: Bool) {
         guard !isEmpty, !session.isRunning || app.editing != nil else { return }
+        // The text goes up into the chat and becomes a bubble there
+        let flies = app.editing == nil && !session.draft.isBlank
+        if flies, let text = motion.text { motion.stage?.launch(text, color: UIColor(theme.bubble)) }
         isFocused = false
         if motion.isExpanded { motion.expand(false) }
+        let count = session.chat.nodes.count
         app.send(reply: reply)
+        if flies, session.chat.nodes.count > count { motion.flying = session.chat.nodes.last { $0.message.role == .user }?.id }
     }
 
     private func add(_ parts: [Part]) { withAnimation(.snappy) { session.attachments += parts } }
@@ -223,6 +228,7 @@ struct FullScreenEditor: View {
 
 /// A text field that grows to five lines and can take over pasting
 private struct InputBox: UIViewRepresentable {
+    let motion: BoxMotion
     @Binding var text: String
     @Binding var isFocused: Bool
     let sendsOnReturn: Bool
@@ -262,6 +268,7 @@ private struct InputBox: UIViewRepresentable {
 
     func makeUIView(context: Context) -> Box {
         let view = Box()
+        motion.text = view
         view.delegate = context.coordinator
         view.backgroundColor = .clear
         view.font = Self.font

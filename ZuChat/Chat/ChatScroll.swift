@@ -1,0 +1,398 @@
+import SwiftUI
+import ZuChatCore
+
+/// Puts the messages below each other, and writes down where each of them is
+nonisolated struct RowStack: Layout {
+    static let space = "rows"
+    /// The room above, below and beside the messages
+    static let top = 12.0, bottom = 24.0, side = 16.0
+    let places: Places
+
+    /// Only the main thread lays out the chat
+    final class Places: @unchecked Sendable {
+        struct Row { let id: ID?; let minY, maxY: Double }
+        var rows: [Row] = []
+        var height = 0.0
+    }
+
+    private func heights(_ width: Double, _ subviews: Subviews) -> [Double] {
+        subviews.map { $0.sizeThatFits(ProposedViewSize(width: max(0, width - 2 * Self.side), height: nil)).height }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = Double(proposal.width ?? 360)
+        let heights = heights(width, subviews)
+        let gaps = Double(max(0, heights.count - 1)) * Bubble.gap
+        return CGSize(width: width, height: heights.reduce(0, +) + gaps + Self.top + Self.bottom)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = Self.top, rows: [Places.Row] = []
+        for (view, height) in zip(subviews, heights(Double(bounds.width), subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + Self.side, y: bounds.minY + y), proposal: ProposedViewSize(width: bounds.width - 2 * Self.side, height: height))
+            rows.append(Places.Row(id: view[RowID.self], minY: y, maxY: y + height))
+            y += height + Bubble.gap
+        }
+        places.rows = rows
+        places.height = (rows.last?.maxY ?? Self.top) + Self.bottom
+    }
+}
+
+nonisolated struct RowID: LayoutValueKey { static let defaultValue: ID? = nil }
+
+/// The messages from a long chat that are drawn: its end, and more as soon as that is scrolled up
+@MainActor @Observable final class Shelf {
+    /// This many messages at the start are not there yet
+    var hidden = 0
+}
+
+/// The scroll view of the chat. It alone decides where the chat is:
+/// - what is on screen stays where it is, whatever appears or grows above it
+/// - at its end it stays at the end, and glides there while a reply is written
+/// - it goes up and down with the message box
+/// - a sent message can be kept at the top while its reply grows below it
+final class ChatScroll: UIScrollView, UIScrollViewDelegate {
+    let places = RowStack.Places()
+    let shelf = Shelf()
+    weak var host: UIView?
+    weak var motion: BoxMotion?
+    var onScroll: () -> Void = {}
+    private let clock = FrameClock()
+    private var rows: [RowStack.Places.Row] = []
+    private var high = 0.0
+
+    init() {
+        super.init(frame: .zero)
+        delegate = self
+        backgroundColor = .clear
+        contentInsetAdjustmentBehavior = .never
+        keyboardDismissMode = .interactive
+        alwaysBounceVertical = true
+        // The bar at the top blurs softly. The box is glass, which needs to see the chat as it is.
+        topEdgeEffect.style = .soft
+        bottomEdgeEffect.isHidden = true
+        // Until it is at its place
+        alpha = 0
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// A swipe that starts on a button scrolls as well
+    override func touchesShouldCancel(in view: UIView) -> Bool { true }
+
+    // MARK: Its limits
+
+    /// The bar above it, the box over its end, and how far that is above its place
+    private var head = 0.0, cover = 0.0, raised = 0.0
+    /// It can be scrolled this far although the last message ends before: a message is or was kept at the top
+    private var reach: Double?
+
+    private var first: Double { -head }
+    /// Where the end of the last message lies on the box
+    private var end: Double { max(first, high + cover + raised - bounds.height) }
+    private var last: Double { max(end, reach ?? first) }
+    private var isMoved: Bool { isTracking || isDragging || isDecelerating }
+
+    /// Tells iOS how far it can be scrolled, which must not move it
+    private func limit() {
+        let new = UIEdgeInsets(top: head, left: 0, bottom: max(cover + raised, (reach ?? -.infinity) - high + bounds.height), right: 0)
+        guard new != contentInset else { return }
+        let now = contentOffset
+        contentInset = new
+        verticalScrollIndicatorInsets = UIEdgeInsets(top: head, left: 0, bottom: cover + raised, right: 0)
+        if !isMoved, contentOffset != now { contentOffset = now }
+    }
+
+    func settle(in bounds: CGRect, head: Double, cover: Double) {
+        guard bounds.width > 0, frame != bounds || head != self.head || cover != self.cover else { return }
+        let wasAtEnd = isPlaced && contentOffset.y > end - 3
+        frame = bounds
+        (self.head, self.cover) = (head, cover)
+        if host?.frame.width != bounds.width { host?.frame = CGRect(x: 0, y: 0, width: bounds.width, height: max(high, 1)) }
+        limit()
+        if wasAtEnd { move(to: last) }
+        if places.height > 0 { grew() }
+    }
+
+    /// The box got taller or lower
+    func covers(_ new: Double) {
+        guard new != cover else { return }
+        let wasAtEnd = isPlaced && pin == nil && contentOffset.y > end - 3
+        cover = new
+        limit()
+        if wasAtEnd, !isMoved { UIView.animate(withDuration: 0.25) { self.move(to: self.last) } }
+        look()
+    }
+
+    // MARK: Its rows
+
+    private var isPlaced = false
+    private var isLoading = false
+    /// The message to show, from a search
+    private var target: ID?
+
+    /// The rows were laid out anew
+    func grew() {
+        guard bounds.height > 0, places.height > 0 else { return }
+        let new = places.rows, now = Double(contentOffset.y), wasAtEnd = now > end - 3
+        // The first message on screen stays where it is
+        var shift = 0.0
+        for row in rows where row.maxY > now + head + 1 {
+            guard let id = row.id, let place = new.first(where: { $0.id == id }) else { continue }
+            shift = place.minY - row.minY
+            break
+        }
+        (rows, high, isLoading) = (new, places.height, false)
+        let size = CGSize(width: bounds.width, height: high)
+        if contentSize != size { contentSize = size }
+        if host?.frame.size != size { host?.frame = CGRect(origin: .zero, size: size) }
+        if let goal = pinGoal { reach = goal } else if let old = reach, shift != 0 { reach = old + shift }
+        limit()
+        if !isPlaced {
+            isPlaced = true
+            move(to: last)
+            alpha = 1
+        } else {
+            if contentOffset.y != now + shift, !isMoved || shift != 0 { move(to: now + shift) }
+            if !isMoved {
+                if wasAtEnd, isAtEnd, pin == nil, !isActive { move(to: last) } else if contentOffset.y > last + 0.5 {
+                    UIView.animate(withDuration: 0.35) { self.move(to: self.last) }
+                }
+            }
+        }
+        if let target, let row = rows.first(where: { $0.id == target }) {
+            self.target = nil
+            isAtEnd = false
+            move(to: min(max(first, row.minY - head - 16), last))
+        }
+        load()
+        look()
+    }
+
+    private func load() {
+        guard isPlaced, !isLoading, shelf.hidden > 0, contentOffset.y + head < bounds.height * 1.5 else { return }
+        isLoading = true
+        Task { shelf.hidden = max(0, shelf.hidden - 2) }
+    }
+
+    /// Shows a message, whose row may not be there yet
+    func show(_ id: ID, at index: Int) {
+        target = id
+        if shelf.hidden > index { shelf.hidden = max(0, index - 1) } else { grew() }
+    }
+
+    // MARK: Where it is
+
+    /// Kept here as iOS rounds its own to whole pixels
+    private var y = 0.0
+
+    private func move(to new: Double) {
+        let old = abs(contentOffset.y - y) > 1.5 ? Double(contentOffset.y) : y
+        if let way { self.way = (way.start + new - old, way.share) }
+        y = new
+        if contentOffset.y != new { contentOffset.y = new }
+    }
+
+    func scrollViewDidScroll(_ view: UIScrollView) {
+        onScroll()
+        guard isPlaced else { return }
+        if isMoved {
+            isAtEnd = contentOffset.y >= end - 40
+            if let old = reach, pin == nil {
+                // The space below the last message is gone as soon as it is scrolled away
+                let new = min(old, contentOffset.y)
+                reach = new > end ? new : nil
+                if new != old { limit() }
+            }
+        } else if contentOffset.y >= end - 40 { isAtEnd = true }
+        load()
+        look()
+    }
+
+    func scrollViewWillBeginDragging(_ view: UIScrollView) { letGo() }
+
+    func scrollViewWillEndDragging(_ view: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) { isFlicked = abs(velocity.y) > 0.3 }
+
+    func scrollViewShouldScrollToTop(_ view: UIScrollView) -> Bool {
+        letGo()
+        isAtEnd = false
+        return true
+    }
+
+    /// A finger has it
+    private func letGo() {
+        pin = nil
+        isPinning = false
+        way = nil
+    }
+
+    private func stopRolling() {
+        setContentOffset(contentOffset, animated: false)
+        y = contentOffset.y
+    }
+
+    /// Something in it opens or closes by hand, which goes downwards, away from the finger
+    func stay() {
+        isAtEnd = false
+        isSettling = false
+        tick()
+    }
+
+    private var isFar = false
+    /// Says whether the last message is out of sight
+    private func look() {
+        let far = rows.count > 0 && !isActive && end - contentOffset.y > 120
+        guard far != isFar else { return }
+        isFar = far
+        Task { if motion?.showsEnd != isFar { motion?.showsEnd = isFar } }
+    }
+
+    // MARK: With the message box
+
+    /// Where the chat is while the box is in its place, and how much of the box's way it goes along. Kept until the chat itself is
+    /// scrolled, so that it comes back to the same point however often the box goes up and down.
+    private var way: (start: Double, share: Double)?
+    private var isFlicked = false
+
+    /// The box leaves the place where it rests, and will go up to this height at most
+    func leaves(for top: Double) {
+        let now = Double(contentOffset.y)
+        if let way, abs(way.start + raised * way.share - now) < 2 { return }
+        if raised < 0.5 {
+            // Free space below the last message is used up by the box alone. Spread over its whole way, the chat never starts or stops with a jolt.
+            let free = max(0, now - (high + cover - bounds.height))
+            way = (now, rows.isEmpty || top < 1 ? 0 : min(max((top - free) / top, 0), 1))
+        } else {
+            // With the box, but not past the start or the end of the chat
+            let start = min(max(now - raised, first), max(first, high + cover - bounds.height, reach ?? first))
+            way = (start, (now - start) / raised)
+        }
+    }
+
+    func ride(_ new: Double) {
+        guard new != raised else { return }
+        if isDecelerating, !isFlicked { stopRolling() }
+        if !isMoved, way == nil { leaves(for: max(new, BoxMotion.gap(motion?.full ?? 0))) }
+        raised = new
+        if isMoved {
+            // The finger moves it, and the box takes the end of the chat along
+            limit()
+            if !isTracking, contentOffset.y > last { contentOffset.y = last }
+        } else {
+            limit()
+            if let way {
+                y = way.start + new * way.share
+                contentOffset.y = y
+            }
+        }
+        #if DEBUG
+        note()
+        #endif
+    }
+
+    func arrived() { look() }
+
+    // MARK: While a reply is written
+
+    /// Follows the end of the chat
+    private var isAtEnd = true
+    private var isRunning = false
+    /// Goes on a little longer than the reply is written, as its text comes in later
+    private var isSettling = false
+    /// The sent message that stays at the top, and whether it is still on its way there
+    private var pin: ID?
+    private var isPinning = false
+    private var settling: Task<Void, Never>?
+    /// This much of a long sent message stays in view
+    private static let peek = 120.0
+
+    private var isActive: Bool { (isRunning || isSettling) && isAtEnd && pin == nil }
+
+    private var pinGoal: Double? {
+        guard let pin, let row = rows.first(where: { $0.id == pin }) else { return nil }
+        return max(first, row.maxY - min(Self.peek, row.maxY - row.minY) - head - 16)
+    }
+
+    func runs(_ on: Bool) {
+        guard on != isRunning else { return }
+        isRunning = on
+        settle()
+    }
+
+    func sent(_ id: ID, pins: Bool) {
+        stopRolling()
+        (pin, isPinning) = (pins ? id : nil, pins)
+        if !pins { isAtEnd = true }
+        settle()
+    }
+
+    /// Goes to the end, also while it still rolls from a flick
+    func jump() {
+        stopRolling()
+        (pin, isPinning, reach) = (nil, false, nil)
+        isAtEnd = true
+        settle()
+    }
+
+    private func settle() {
+        isSettling = true
+        settling?.cancel()
+        settling = Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled else { return }
+            isSettling = false
+            tick()
+        }
+        tick()
+    }
+
+    private func tick() {
+        if isRunning || isSettling || isPinning { clock.start { [weak self] in self?.step($0) } } else { clock.stop() }
+        look()
+    }
+
+    private func step(_ seconds: Double) {
+        guard isPlaced, !isMoved else { return }
+        guard let goal = pin != nil ? (isPinning ? pinGoal : nil) : isAtEnd ? end : nil else { return }
+        if abs(contentOffset.y - y) > 1.5 { y = contentOffset.y }
+        let gap = goal - y
+        if abs(gap) < 0.4 {
+            if gap != 0 { move(to: goal) }
+            if isPinning {
+                isPinning = false
+                tick()
+            }
+        } else { move(to: y + gap * (1 - exp(-seconds * 9))) }
+    }
+
+    #if DEBUG
+    /// Where the box and the end of the chat were, for the tests
+    private var links: [String] = []
+    private var writing: Task<Void, Never>?
+    private func note() {
+        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+        links.append("\(Int(raised)) \(Int(end - contentOffset.y))")
+        writing?.cancel()
+        writing = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            Diary.note("box at \(Int(raised)), chat \(Int(contentOffset.y)) of \(Int(end))")
+            try? links.joined(separator: "\n").write(toFile: folder + "/link.txt", atomically: true, encoding: .utf8)
+            links = []
+        }
+    }
+    #endif
+
+    // MARK: Haptics
+
+    private let haptics = UIImpactFeedbackGenerator(style: .soft)
+    private var pulsed = 0.0
+
+    /// Letters of the reply appeared on screen
+    func pulse() {
+        let now = CACurrentMediaTime()
+        guard now - pulsed > 0.075, window != nil else { return }
+        pulsed = now
+        haptics.impactOccurred(intensity: 0.4)
+    }
+}

@@ -200,8 +200,7 @@ struct AssistantBasicsPage: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                SwitchRow("Use Assistant Avatar", isOn: assistant.usesOwnAvatar)
-            } footer: { Text("Shows the avatar and name of the assistant in chats instead of those of the model.") }
+            }
             Section {
                 RowLabel("Chat Model")
                 ModelField(id: assistant.modelID, clears: true)

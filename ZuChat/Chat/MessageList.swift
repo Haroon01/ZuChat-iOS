@@ -1,52 +1,28 @@
 import SwiftUI
 import ZuChatCore
 
+/// The messages of a chat. Where they are on screen is up to the scroll view they lie in.
 struct MessageList: View {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
-    @Environment(\.theme) private var theme
     let session: Session
-    let assistant: Assistant
     let motion: BoxMotion
-    @State private var isAtBottom = true
-    @State private var isMoving = false
-    @State private var height = 600.0
-    /// The sent message that starts the last item
-    @State private var turn: ID?
-    @State private var questionHeight = 0.0
-    /// Whether that message stays at the top while its reply grows below it
-    @State private var isPinned = false
-    /// Keeps free space below a short reply, so that its question can stay at the top
-    @State private var fills = false
-    /// Where the last message ends
-    @State private var tail = Place()
-    /// Where the part of the sent message is that stays in view
-    @State private var question = Place()
+    let scroll: ChatScroll
     @State private var asksPrompt = false
-    /// Keeps gliding to the end a little longer than the reply is written, as its text comes in later
-    @State private var isSettling = false
-    @State private var jumps = 0
-    @State private var settles = 0
 
-    /// This much of a long sent message stays in view
-    private static let peek = 120.0
-
-    private func row(_ node: Node, _ nodes: [Node]) -> some View {
-        let isLast = node.id == nodes.last?.id, isQuestion = node.id == turn
+    private func row(_ node: Node, _ nodes: [Node], _ assistant: Assistant) -> some View {
+        let isLast = node.id == nodes.last?.id
         return MessageRow(
             node: node, session: session, assistant: assistant,
             isWriting: session.isRunning && isLast && !session.isCompressing, isLast: isLast
         )
-        .overlay(alignment: .bottom) {
-            if isQuestion { PlaceReader(place: question).frame(height: min(Self.peek, max(1, questionHeight))).allowsHitTesting(false) }
-        }
-        .onGeometryChange(for: Double.self) { isQuestion ? $0.size.height : 0 } action: { if $0 > 0 { questionHeight = $0 } }
         .modifier(Peeking(peek: app.peek, date: node.message.createdAt))
-        .id(node.id)
         .transition(.asymmetric(
-            insertion: node.message.role == .user ? .offset(y: 70).combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)).combined(with: .opacity) : .identity,
+            // A message from the box flies to its place
+            insertion: node.message.role == .user && motion.flying != node.id ? .offset(y: 70).combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)).combined(with: .opacity) : .identity,
             removal: .opacity
         ))
+        .layoutValue(key: RowID.self, value: node.id)
     }
 
     /// Text of the reply is coming in, which takes the place of the dots
@@ -67,7 +43,7 @@ struct MessageList: View {
         return MessageRow.waits(last, engine.settings.display)
     }
 
-    @ViewBuilder private func ending(_ isRunning: Bool) -> some View {
+    @ViewBuilder private func ending(_ isRunning: Bool, _ assistant: Assistant) -> some View {
         if isRunning, !isReading, !hasDots {
             Group {
                 if startsReply {
@@ -108,121 +84,48 @@ struct MessageList: View {
         return Stage(isRunning: session.isRunning, count: session.chat.nodes.count, parts: parts)
     }
 
-    private func settle() {
-        isSettling = true
-        settles += 1
-    }
-
     var body: some View {
-        let nodes = session.chat.nodes
-        let glides = isPinned ? isSettling : (session.isRunning || isSettling) && isAtBottom
-        let isRunning = session.isRunning
-        // The last question and its reply are one item, at least as tall as the screen, so that the question can stay at the top
-        let start = turn.flatMap { id in nodes.firstIndex { $0.id == id } } ?? nodes.count
-        ScrollViewReader { reader in
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Bubble.gap) {
-                ForEach(nodes[..<start]) { row($0, nodes) }
-                if start < nodes.count {
-                    VStack(alignment: .leading, spacing: Bubble.gap) {
-                        ForEach(nodes[start...]) { row($0, nodes) }
-                        ending(isRunning)
-                    }
-                    .background(alignment: .bottom) { PlaceReader(place: tail).frame(height: 1) }
-                    .frame(minHeight: !fills ? 0 : max(0, height - 40 + max(0, questionHeight - Self.peek)), alignment: .top)
-                } else { ending(isRunning) }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
-            .animation(.smooth(duration: 0.42), value: stage)
-            .background { RidesBox(motion: motion, isActive: glides, jumps: jumps, turn: isPinned ? turn : nil, isEmpty: nodes.isEmpty, tail: tail, question: question) { isPinned = false } }
+        let nodes = session.chat.nodes, isRunning = session.isRunning
+        let assistant = engine.settings.assistant(session.chat.assistantID)
+        RowStack(places: scroll.places) {
+            ForEach(nodes.dropFirst(min(scroll.shelf.hidden, max(0, nodes.count - 1)))) { row($0, nodes, assistant) }
+            ending(isRunning, assistant)
         }
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(isAtBottom && !isPinned && !glides && !isMoving ? .bottom : .top, for: .sizeChanges)
-        .scrollDismissesKeyboard(.interactively)
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        // The message box is glass, which needs to see the chat as it is
-        .scrollEdgeEffectHidden(true, for: .bottom)
-        .onScrollGeometryChange(for: Bool.self) { space in
-            space.contentOffset.y + space.containerSize.height >= space.contentSize.height + space.contentInsets.bottom - 40
-        } action: { _, new in
-            // Only a finger lets go of the end; a growing reply does not
-            if new { isAtBottom = true } else if isMoving { isAtBottom = false }
-        }
-        .onScrollGeometryChange(for: Double.self) { $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom } action: { height = $1 }
-        .onScrollPhaseChange { _, phase, space in
-            isMoving = phase == .interacting || phase == .decelerating
-            #if DEBUG
-            Diary.note("chat \(phase), pinned \(isPinned)")
-            #endif
-            // Only a drag lets go of a message at the top (onDrag), not everything that iOS calls interacting
-            if phase == .interacting {
-                let end = space.geometry.contentSize.height + space.geometry.contentInsets.bottom
-                isAtBottom = space.geometry.contentOffset.y + space.geometry.containerSize.height >= end - 40
-            }
-            // Whoever moves the chat no longer wants the free space
-            if phase == .idle, fills, !isPinned { withAnimation(.smooth(duration: 0.35)) { fills = false } }
-        }
+        .animation(.smooth(duration: 0.42), value: stage)
+        .coordinateSpace(.named(RowStack.space))
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { _ in scroll.grew() }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: nodes.count) { old, new in
-            guard new > old, isRunning, let sent = nodes.last(where: { $0.message.role == .user && !$0.message.isCheckpoint }) else { return }
-            if engine.settings.display.scrollMode == .pin {
+            guard new > old, let sent = nodes.last(where: { $0.message.role == .user && !$0.message.isCheckpoint }) else { return }
+            if engine.settings.display.scrollMode == .pin, isRunning {
                 // Comes twice, for the message and for its reply
-                if turn != sent.id {
-                    questionHeight = 0
-                    turn = sent.id
-                }
-                isPinned = true
-                fills = true
-                settle()
-            } else if new == old + 1, nodes.last?.message.role == .user {
-                isAtBottom = true
-            }
+                if pinned != sent.id { scroll.sent(sent.id, pins: true) }
+                pinned = sent.id
+            } else if nodes.last?.message.role == .user { scroll.sent(sent.id, pins: false) }
         }
-        .onChange(of: isRunning) { settle() }
-        .task(id: settles) {
-            guard isSettling else { return }
-            try? await Task.sleep(for: .seconds(1.6))
-            if !Task.isCancelled { isSettling = false }
-        }
+        .onChange(of: isRunning, initial: true) { scroll.runs(isRunning) }
+        .onChange(of: nodes.isEmpty && !isRunning, initial: true) { _, isEmpty in motion.stage?.shows(empty: isEmpty) }
         .task {
-            guard let target = app.target, let node = nodes.first(where: { $0.messages.contains { $0.id == target } }) else { return }
+            guard let target = app.target, let index = nodes.firstIndex(where: { $0.messages.contains { $0.id == target } }) else { return }
             app.target = nil
-            isAtBottom = false
-            // The list needs to be on screen before it can move
-            try? await Task.sleep(for: .milliseconds(120))
-            reader.scrollTo(node.id, anchor: .top)
+            scroll.show(nodes[index].id, at: index)
         }
         // Read there and not here, as this whole list would be done again
-        .background {
-            Listener(motion: motion) {
-                // Also while the chat still rolls from a flick, which would let go of the end again
-                isMoving = false
-                isPinned = false
-                isAtBottom = true
-                jumps += 1
-                settle()
-            }
-        }
+        .background { Listener(motion: motion) { scroll.jump() } }
         // What is opened by hand grows downwards, away from the finger
-        .environment(\.staysInPlace) {
-            isAtBottom = false
-            isSettling = false
-        }
-        .overlay {
-            if nodes.isEmpty, !isRunning { Text("New chat").font(.subheadline).foregroundStyle(.tertiary).allowsHitTesting(false).transition(.opacity) }
-        }
-        .animation(.smooth(duration: 0.3), value: nodes.isEmpty)
-        .sensoryFeedback(trigger: session.chat.nodes.last?.message.text.count ?? 0) { old, new in
-            engine.settings.display.haptics && isRunning && new > old ? .impact(flexibility: .soft, intensity: 0.4) : nil
-        }
+        .environment(\.staysInPlace) { scroll.stay() }
+        .environment(\.motion, motion)
+        // Only for what can be seen: thinking behind the dots is felt as little as it is seen
+        .environment(\.onLetters) { [engine] in if engine.settings.display.haptics { scroll.pulse() } }
         .sheet(isPresented: $asksPrompt) {
             TextEditorSheet(title: "Conversation system prompt", text: session.chat.systemPrompt ?? "", prompt: assistant.systemPrompt.nonBlank ?? "System prompt") {
                 engine.setPrompt($0, in: session)
             }
         }
-        }
     }
+
+    /// The sent message that was put at the top last
+    @State private var pinned: ID?
 }
 
 /// Hears of the arrow for the list

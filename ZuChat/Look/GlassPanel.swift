@@ -39,24 +39,6 @@ private struct Fitted<Content: View>: View {
     }
 }
 
-/// Where a view is in the window, asked for only when it is needed
-@MainActor final class Place {
-    weak var view: UIView?
-    var frame: CGRect { view.map { $0.convert($0.bounds, to: nil) } ?? .zero }
-}
-
-struct PlaceReader: UIViewRepresentable {
-    let place: Place
-
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        view.isUserInteractionEnabled = false
-        return view
-    }
-
-    func updateUIView(_ view: UIView, context: Context) { place.view = view }
-}
-
 /// The title of a panel
 struct PanelTitle: View {
     let text: String

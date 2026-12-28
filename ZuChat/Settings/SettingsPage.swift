@@ -164,14 +164,11 @@ struct InterfacePage: View {
                 }
             } header: { Text("Colours") } footer: { Text("Your messages are blue as in iMessage or green as in SMS. Black or Dark Grey is used while your iPhone is in Dark Mode.") }
             Section {
-                SwitchRow("Show User Avatar", isOn: display.showsUserAvatar)
                 SwitchRow("Show Assistant Message Bubble", isOn: display.replyBubble)
                 if shown.replyBubble { SwitchRow("Split Bubbles by Paragraph", isOn: display.splitsBubbles) }
                 SliderRow(title: "Glass Opacity", value: $engine.settings.palette.glassOpacity, range: 0...1, step: 0.05)
             } header: { Text("Message Display") } footer: { Text("25% is the normal glass of iOS.") }
             Section {
-                SwitchRow("Show Model Icon", isOn: display.showsModelIcon)
-                SwitchRow("Show Model Name", isOn: display.showsModelName)
                 SwitchRow("Show Cost & Speed Under Replies", isOn: display.showsTokens)
                 SwitchRow("Show Context & Cost in Header", isOn: display.showsContext)
             }

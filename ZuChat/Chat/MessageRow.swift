@@ -25,7 +25,6 @@ struct MessageRow: View {
             let groups = shownGroups(message.parts)
             let waits = isWriting && (Self.waits(message, display) || !hasBegun && Self.canWait(message, display) && message.text.count < 80)
             VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
-                if !groups.isEmpty || waits { header(message, isUser, display) }
                 VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
                     // A reply is one bubble with its thinking, unless each paragraph gets its own
                     if isUser || !display.replyBubble || display.splitsBubbles {
@@ -151,14 +150,15 @@ struct MessageRow: View {
                 let isGrowing = isWriting && group.id == message.parts.count - 1
                 if isUser {
                     bubble(isUser: true, isWide: shown.count > 400, hasTail: isLast) { MarkdownView(text: shown) }
+                        .modifier(Landing(id: node.id))
                         .onTapGesture(perform: edit)
                 } else if display.replyBubble, !isInside {
                     let texts = Markdown.paragraphs(shown)
                     ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
-                        bubble(isUser: false, isWide: text.count > 400, hasTail: isLast && index == texts.count - 1) { MarkdownView(text: text, isWriting: isGrowing) }
+                        bubble(isUser: false, isWide: text.count > 400, hasTail: isLast && index == texts.count - 1) { MarkdownView(text: text, isWriting: isGrowing, isFelt: true) }
                     }
                 } else {
-                    MarkdownView(text: shown, isWriting: isGrowing)
+                    MarkdownView(text: shown, isWriting: isGrowing, isFelt: true)
                 }
             case .image(let url): PictureTile(url: url).frame(maxWidth: 300, alignment: isUser ? .trailing : .leading)
             case .video, .audio, .document: FileChip(part: part)
@@ -187,31 +187,7 @@ struct MessageRow: View {
             .contentShape(.rect)
     }
 
-    // MARK: Above and below
-
-    @ViewBuilder private func header(_ message: Message, _ isUser: Bool, _ display: Display) -> some View {
-        if isUser {
-            if display.showsUserAvatar {
-                let name = display.nickname.nonBlank ?? "User"
-                HStack(spacing: 8) {
-                    Text(name).font(.subheadline.weight(.semibold))
-                    AvatarView(name: name, avatar: display.avatar, size: 32)
-                }
-            }
-        } else {
-            let model = message.modelID.flatMap(engine.settings.model)
-            let name = assistant.usesOwnAvatar ? assistant.title : model?.title ?? message.modelName ?? message.modelSlug ?? ""
-            if display.showsModelIcon || display.showsModelName, !name.isEmpty {
-                HStack(spacing: 8) {
-                    if display.showsModelIcon {
-                        if assistant.usesOwnAvatar { AvatarView(name: assistant.title, avatar: assistant.avatar, size: 32) }
-                        else { ModelIcon(name: model?.slug ?? message.modelSlug ?? name, size: 26) }
-                    }
-                    if display.showsModelName { Text(name).font(.subheadline.weight(.semibold)).lineLimit(1) }
-                }
-            }
-        }
-    }
+    // MARK: Its menu
 
     @ViewBuilder private func menu(_ message: Message) -> some View {
         let model = message.modelID.flatMap(engine.settings.model)?.title ?? message.modelName

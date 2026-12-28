@@ -81,7 +81,11 @@ struct MessageList: View {
             // Only a finger lets go of the end; a growing reply does not
             if new { isAtBottom = true } else if isMoving { isAtBottom = false }
         }
-        .onScrollGeometryChange(for: Double.self) { $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom } action: { height = $1 }
+        .onScrollGeometryChange(for: Double.self) { $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom } action: {
+            height = $1
+            // The screen grows when the keyboard closes after sending
+            if isPinned { Task { withAnimation(.smooth(duration: 0.3)) { reader.scrollTo("question", anchor: .top) } } }
+        }
         .onScrollPhaseChange { _, phase, space in
             isMoving = phase == .interacting || phase == .decelerating
             if phase == .interacting {
@@ -106,6 +110,8 @@ struct MessageList: View {
                     // The new item has to be laid out before it can be scrolled to
                     try? await Task.sleep(for: .milliseconds(60))
                     withAnimation(.smooth(duration: 0.45)) { reader.scrollTo("question", anchor: .top) }
+                    try? await Task.sleep(for: .milliseconds(600))
+                    if isPinned { withAnimation(.smooth(duration: 0.3)) { reader.scrollTo("question", anchor: .top) } }
                 }
             } else if new == old + 1, nodes.last?.message.role == .user {
                 isAtBottom = true

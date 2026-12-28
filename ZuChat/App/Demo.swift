@@ -15,7 +15,32 @@ enum Demo {
             UserDefaults.standard.set(41, forKey: "launches")
             try fill(store, isDark: arguments.contains("--dark"))
         }
-        return AppModel(try Engine(store: store, device: .phone, transport: DemoTransport()))
+        let app = AppModel(try Engine(store: store, device: .phone, transport: DemoTransport()))
+        if arguments.contains("--backup") { Task { await tryBackups(app.engine) } }
+        return app
+    }
+
+    /// Restores a backup made here and one of the Android app, and writes down what came back
+    private static func tryBackups(_ engine: Engine) async {
+        let environment = ProcessInfo.processInfo.environment
+        guard let out = environment["ZUCHAT_OUT"], let android = environment["ZUCHAT_ANDROID"] else { return }
+        var lines: [String] = []
+        do {
+            let own = try engine.store.createBackup(.init(), settings: engine.settings, launches: 3)
+            let chats = engine.chats.count
+            let first = try await engine.restore(own, .init())
+            lines.append("own \(first.chats == chats && engine.chats.count == chats && first.messages > 0)")
+        } catch { lines.append("own \(error.localizedDescription)") }
+        do {
+            let url = FileManager.default.temporaryDirectory.appending(path: "android.zip")
+            let zip = try ZipWriter(url)
+            try zip.add("settings.json", engine.settings.raw.data)
+            try zip.add("rikka_hub.db", Data(contentsOf: URL(filePath: android)))
+            try zip.finish()
+            let result = try await engine.restore(url, .init())
+            lines.append("android \(result.chats == 1 && result.messages == 2 && engine.chats.first?.title == "Trip")")
+        } catch { lines.append("android \(error.localizedDescription)") }
+        try? lines.joined(separator: "\n").write(toFile: out + "/backup.txt", atomically: true, encoding: .utf8)
     }
 
     private static func fill(_ store: Store, isDark: Bool) throws {

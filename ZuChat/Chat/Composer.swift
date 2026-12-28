@@ -62,6 +62,7 @@ struct Composer: View {
             .padding(.bottom, 6)
         }
         .glassEffect(theme.glass, in: .rect(cornerRadius: 28))
+        .background { KeyboardPull() }
         .padding(.horizontal, 10)
         .padding(.bottom, isFocused ? 8 : 2)
         .sheet(isPresented: $picksModel) {

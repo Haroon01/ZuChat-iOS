@@ -59,6 +59,42 @@ final class UseTests: Walk {
         picture("use 8 after a restart")
     }
 
+    @MainActor func testBackupsRestore() {
+        forget("backup.txt")
+        start("--light", "--backup")
+        XCTAssertEqual(written("backup.txt"), "own true\nandroid true")
+        openDrawer()
+        picture("use 10 drawer after an Android backup")
+    }
+
+    /// Pulls the message box down with the keyboard and compares the way of the finger with that of the box
+    @MainActor private func pull(from place: CGVector, _ name: String) {
+        forget("pull.txt")
+        let box = app.textViews["message"]
+        box.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
+        Thread.sleep(forTimeInterval: 1.5)
+        let from = box.coordinate(withNormalizedOffset: place)
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 260)), withVelocity: 250, thenHoldForDuration: 0.3)
+        let rows = (written("pull.txt") ?? "").split(separator: "\n").map { $0.split(separator: " ").compactMap { Double($0) } }
+        print("PULL \(name): " + rows.map { "\($0)" }.joined(separator: " "))
+        guard let first = rows.first, let last = rows.last, rows.count > 20 else { return XCTFail("\(name): the pull did not start") }
+        let gaps = rows.map { ($0[1] - first[1]) - ($0[0] - first[0]) }
+        XCTAssertGreaterThan(last[1] - first[1], 120, "\(name): the box did not move")
+        XCTAssertLessThan(gaps.map(abs).max() ?? 999, 24, "\(name): the box is not under the finger")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "\(name): the keyboard is still open")
+    }
+
+    @MainActor func testPullingTheKeyboardDown() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        pull(from: CGVector(dx: 0.5, dy: 0.5), "text")
+        picture("pull 1 closed")
+        pull(from: CGVector(dx: 0.5, dy: 1.6), "buttons")
+    }
+
     @MainActor func testSafeMode() {
         app = XCUIApplication()
         app.launchArguments = ["--safe"]

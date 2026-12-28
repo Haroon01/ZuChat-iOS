@@ -9,9 +9,27 @@ class Walk: XCTestCase {
     @MainActor func start(_ arguments: String...) {
         app = XCUIApplication()
         app.launchArguments = ["--demo"] + arguments
+        app.launchEnvironment["ZUCHAT_OUT"] = Self.out.path
+        app.launchEnvironment["ZUCHAT_ANDROID"] = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Core/Tests/ZuChatCoreTests/Fixtures/android.db").path
         app.launch()
         XCTAssertTrue(app.buttons["Conversation list"].waitForExistence(timeout: 30))
     }
+
+    /// The app writes what a picture cannot show here
+    static let out = FileManager.default.temporaryDirectory
+
+    /// Waits for a file from the app
+    func written(_ name: String) -> String? {
+        let url = Self.out.appending(path: name)
+        for _ in 0..<40 {
+            if let text = try? String(contentsOf: url, encoding: .utf8) { return text }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return nil
+    }
+
+    func forget(_ name: String) { try? FileManager.default.removeItem(at: Self.out.appending(path: name)) }
 
     @MainActor func picture(_ name: String) {
         // Lets animations and pictures finish

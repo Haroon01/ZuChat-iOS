@@ -5,12 +5,13 @@ import SwiftUI
     private(set) var way = 0.0
     /// The part of the screen between the header and the message box
     @ObservationIgnored var visible: ClosedRange<Double> = 0...800
-    static let width = 72.0
+    /// A pull of about 90 points brings the times into view as a whole
+    static let width = 50.0
     private static let limit = 130.0
 
     func pull(_ distance: Double) {
         // Heavier than the finger from the start, and more so the further it goes
-        let new = Self.limit * (1 - 1 / (max(0, distance) * 0.75 / Self.limit + 1))
+        let new = Self.limit * (1 - 1 / (max(0, distance) * 0.9 / Self.limit + 1))
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction) { way = new }
@@ -48,7 +49,7 @@ struct Peeking: ViewModifier {
                                 return label.offset(y: bottom > top ? min(max((top + bottom) / 2 - frame.midY, -limit), limit) : 0)
                             }
                             .offset(x: TimePeek.width - way)
-                            .opacity(min(1, way / 45))
+                            .opacity(min(1, way / 32))
                             .transition(.identity)
                     }
                 }
@@ -63,7 +64,7 @@ struct Peeking: ViewModifier {
             .monospacedDigit()
             .foregroundStyle(.secondary)
             .fixedSize()
-            .frame(width: TimePeek.width - 8, alignment: .trailing)
+            .frame(width: TimePeek.width - 6, alignment: .trailing)
             .allowsHitTesting(false)
         }
     }

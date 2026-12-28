@@ -55,7 +55,6 @@ final class SheetController: UIViewController {
     private let blur = BlurView()
     private let clock = FrameClock()
     private let edge = UIView()
-    private let light = CAGradientLayer()
     private let line = CAShapeLayer()
 
     override func viewDidLoad() {
@@ -82,10 +81,8 @@ final class SheetController: UIViewController {
         shade.isUserInteractionEnabled = false
         shade.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         edge.isUserInteractionEnabled = false
-        edge.layer.addSublayer(light)
-        light.mask = line
+        edge.layer.addSublayer(line)
         line.fillColor = nil
-        line.strokeColor = UIColor.black.cgColor
         line.lineWidth = 1
         carrier.layer.shadowColor = UIColor.black.cgColor
         carrier.layer.shadowOffset = CGSize(width: -5, height: 0)
@@ -98,10 +95,8 @@ final class SheetController: UIViewController {
         view.backgroundColor = UIColor(theme.drawer)
         sheet.backgroundColor = UIColor(theme.background)
         carrier.layer.shadowOpacity = theme.isDark ? 0.42 : 0.143
-        let tones: [UIColor] = theme.isDark
-            ? [.white.withAlphaComponent(0.242), .white.withAlphaComponent(0.088), .white.withAlphaComponent(0.165)]
-            : [.black.withAlphaComponent(0.088), .black.withAlphaComponent(0.044), .black.withAlphaComponent(0.077)]
-        light.colors = tones.map(\.cgColor)
+        // The same all the way round, and hardly to be seen: the shadow makes the sheet
+        line.strokeColor = (theme.isDark ? UIColor.white.withAlphaComponent(0.1) : .black.withAlphaComponent(0.05)).cgColor
         guard width != self.width || corner != self.corner || theme.isDark != isDark else { return }
         (self.width, self.corner, isDark) = (width, corner, theme.isDark)
         view.setNeedsLayout()
@@ -120,7 +115,6 @@ final class SheetController: UIViewController {
         carrier.layer.shadowPath = UIBezierPath(roundedRect: carrier.bounds, cornerRadius: corner).cgPath
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        light.frame = carrier.bounds
         line.frame = carrier.bounds
         line.path = UIBezierPath(roundedRect: carrier.bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: corner - 0.5).cgPath
         CATransaction.commit()

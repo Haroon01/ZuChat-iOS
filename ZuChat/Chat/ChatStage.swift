@@ -109,12 +109,12 @@ final class StageController: UIViewController {
         carrier.height = new
         guard viewIfLoaded?.window != nil else { return }
         scroll.covers(cover)
-        placeLabel()
     }
 
+    /// Above a box of the usual height. A larger or stretched one just reaches over it.
     private func placeLabel() {
         label.sizeToFit()
-        label.center = CGPoint(x: view.bounds.midX, y: (view.safeAreaInsets.top + view.bounds.height - cover) / 2)
+        label.center = CGPoint(x: view.bounds.midX, y: (view.safeAreaInsets.top + view.bounds.height - motion.floor - 106) / 2)
     }
 
     func shows(empty isEmpty: Bool) {

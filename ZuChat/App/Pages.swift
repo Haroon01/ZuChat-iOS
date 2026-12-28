@@ -192,9 +192,11 @@ private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, U
         shade.frame = below.bounds
         shade.backgroundColor = .black
         below.addSubview(shade)
-        page.layer.cornerRadius = corner
+        // Only the side that comes into view is round: what lies below would show through the corners on the other one
+        page.layer.maskedCorners = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
         page.layer.cornerCurve = .continuous
         page.clipsToBounds = true
+        round()
         place(way)
         if let end { settle(goes: end.goes, speed: end.speed) }
     }
@@ -202,9 +204,13 @@ private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, U
     func move(_ way: Double) {
         self.way = max(0, way)
         guard let context, let page else { return }
+        round()
         place(self.way)
         context.updateInteractiveTransition(min(self.way / max(page.bounds.width, 1), 1))
     }
+
+    /// Square while it covers everything
+    private func round() { page?.layer.cornerRadius = way > 0 ? corner : 0 }
 
     private func place(_ way: Double) {
         guard let page, let below else { return }
@@ -224,6 +230,7 @@ private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, U
             page.transform = .identity
             below.transform = .identity
             page.layer.cornerRadius = 0
+            page.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
             page.clipsToBounds = false
             self.shade.removeFromSuperview()
             context.completeTransition(goes)

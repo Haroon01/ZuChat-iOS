@@ -46,6 +46,13 @@ final class SendTests: Walk {
         print("PLACE of the sent message: \(place)")
         print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
         XCTAssertTrue(place > 130 && place < 230, "The message is at \(sent.frame)")
+        // Taps have to land on what is seen
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: 293)).tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        picture("pin 2 thinking opened")
+        XCTAssertEqual(sent.frame.minY, place, accuracy: 1, "Opening the thinking moved the chat")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: 293)).tap()
+        Thread.sleep(forTimeInterval: 1.5)
         // It is there again after the keyboard was open
         box.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))

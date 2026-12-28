@@ -392,6 +392,19 @@ struct Follower: UIViewRepresentable {
             Diary.note("held at \(Int(y)), iOS wanted \(Int(now))")
             #endif
             scroll.contentOffset.y = y
+            report()
+        }
+
+        private var isReporting = false
+        /// SwiftUI is in the middle of its own move when it is held, and would go on taking the chat to be where it wanted it
+        private func report() {
+            guard !isReporting else { return }
+            isReporting = true
+            Task {
+                try? await Task.sleep(for: .milliseconds(50))
+                isReporting = false
+                if let scroll { scroll.delegate?.scrollViewDidScroll?(scroll) }
+            }
         }
 
         private func step(_ seconds: Double) {

@@ -225,28 +225,6 @@ struct Badge: View {
     }
 }
 
-/// Text that can be copied piece by piece, unlike SwiftUI's own
-struct SelectableText: UIViewRepresentable {
-    let text: String
-    var isMonospaced = false
-
-    func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
-        view.isEditable = false
-        view.backgroundColor = .clear
-        view.adjustsFontForContentSizeCategory = true
-        view.textContainerInset = UIEdgeInsets(top: 16, left: 14, bottom: 32, right: 14)
-        return view
-    }
-
-    func updateUIView(_ view: UITextView, context: Context) {
-        let body = UIFont.preferredFont(forTextStyle: .body)
-        view.font = isMonospaced ? .monospacedSystemFont(ofSize: body.pointSize - 3, weight: .regular) : body
-        view.textColor = .label
-        if view.text != text { view.text = text }
-    }
-}
-
 /// Failed requests, over the message box
 struct FailureCards: View {
     @Environment(Engine.self) private var engine

@@ -221,6 +221,47 @@ final class UseTests: Walk {
         XCTAssertTrue(app.buttons["Conversation list"].isHittable, "The list did not close")
     }
 
+    /// Only a part of a long message is lifted for its menu, in its own size
+    @MainActor func testMenuOfALongMessage() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 2)
+        for (name, height) in [("end", 0.35), ("low", 0.7)] {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: height)).press(forDuration: 1)
+            picture("use 59 long message \(name)")
+            XCTAssertTrue(app.buttons["Regenerate"].isHittable, "There is no menu")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.06)).tap()
+            Thread.sleep(forTimeInterval: 1)
+            app.swipeDown()
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
+    /// The text is selected inside its bubble, and a tap elsewhere ends that
+    @MainActor func testSelectingInABubble() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 2)
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        Thread.sleep(forTimeInterval: 2)
+        picture("use 60 before selecting")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45)).press(forDuration: 1)
+        app.buttons["Select and Copy"].tap()
+        picture("use 61 selecting in the bubble")
+        XCTAssertTrue(app.textViews.count > 1, "No text can be selected")
+        let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: 3), "There is no menu for the selection")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 62 after selecting")
+    }
+
     /// The bar over the chat belongs to its assistant
     @MainActor func testTheHeaderOpensTheAssistant() {
         start("--light")

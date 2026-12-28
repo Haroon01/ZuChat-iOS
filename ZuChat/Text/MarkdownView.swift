@@ -43,14 +43,44 @@ private struct BlocksView: View {
     var spacing: Double?
     /// Letters at the end that are still fading in
     var tail = 0
+    @Environment(\.selectsText) private var selectsText
 
     var body: some View {
         VStack(alignment: .leading, spacing: spacing ?? size * 0.7) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
-                BlockView(block: block, size: size, tail: index == blocks.count - 1 ? tail : 0).equatable()
+            if selectsText {
+                ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                    if TextMaker.isText(piece[0]) { JoinedText(blocks: piece, size: size, gap: spacing ?? size * 0.7) } else { BlockView(block: piece[0], size: size) }
+                }
+            } else {
+                ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                    BlockView(block: block, size: size, tail: index == blocks.count - 1 ? tail : 0).equatable()
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Paragraphs, titles and lists that follow each other, to select across all of them
+    private var pieces: [[Block]] {
+        var result: [[Block]] = []
+        for block in blocks {
+            if let last = result.last, TextMaker.isText(last[0]), TextMaker.isText(block) { result[result.count - 1].append(block) } else { result.append([block]) }
+        }
+        return result
+    }
+}
+
+private struct JoinedText: View {
+    @Environment(Engine.self) private var engine
+    @Environment(\.theme) private var theme
+    @Environment(\.isQuoted) private var isQuoted
+    let blocks: [Block]
+    let size: Double
+    let gap: Double
+
+    var body: some View {
+        let above: Double = if case .heading(let level, _) = blocks[0] { level < 3 ? 6 : 2 } else { 0 }
+        SelectedText(text: TextMaker(display: engine.settings.display, theme: theme, size: size, isQuoted: isQuoted).text(blocks, gap: gap)).padding(.top, above)
     }
 }
 
@@ -67,7 +97,7 @@ private struct BlockView: View, Equatable {
         case .paragraph(let runs):
             RunsText(runs: runs, size: size, tail: tail)
         case .heading(let level, let runs):
-            RunsText(runs: runs, size: size * [1.5, 1.32, 1.18, 1.08, 1, 1][min(max(level, 1), 6) - 1], weight: .bold)
+            RunsText(runs: runs, size: size * TextMaker.heading(level), weight: .bold)
                 .padding(.top, level < 3 ? 6 : 2)
                 .accessibilityAddTraits(.isHeader)
         case .code(let language, let text, let isClosed):
@@ -80,6 +110,7 @@ private struct BlockView: View, Equatable {
         case .image(let url, let title): PictureTile(url: url, title: title)
         case .quote(let blocks):
             BlocksView(blocks: blocks, size: size)
+                .environment(\.isQuoted, true)
                 .foregroundStyle(.secondary)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Capsule().fill(theme.accent.opacity(0.4)).frame(width: 4) }
@@ -174,8 +205,16 @@ struct RunsText: View {
     let size: Double
     var weight: Font.Weight?
     var tail = 0
+    @Environment(\.selectsText) private var selectsText
+    @Environment(\.isQuoted) private var isQuoted
 
     var body: some View {
+        if selectsText {
+            SelectedText(text: TextMaker(display: engine.settings.display, theme: theme, size: size, isQuoted: isQuoted).line(runs, size: size, weight: weight == nil ? nil : .semibold))
+        } else { plain }
+    }
+
+    private var plain: some View {
         text
             .font(font)
             .lineSpacing(size * 0.24)

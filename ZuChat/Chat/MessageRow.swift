@@ -11,7 +11,9 @@ struct MessageRow: View {
     let assistant: Assistant
     let isWriting: Bool
     let isLast: Bool
-    @State private var showsText = false
+    /// The text of the bubble can be selected
+    @State private var isSelecting = false
+    @Environment(\.chatScroll) private var scroll
     /// Was drawn once, with the dots: a reply that begins with its text grows out of them too
     @State private var hasBegun = false
 
@@ -49,9 +51,9 @@ struct MessageRow: View {
                         .animation(.spring(duration: 0.45, bounce: 0.24), value: waits)
                     }
                 }
-                .contentShape(.contextMenuPreview, .rect(cornerRadius: Bubble.corner))
+                .modifier(Lifted(isWriting: isWriting))
                 // A reply that is still growing would move under its own menu
-                .contextMenu { if !(isLast && session.isRunning) { menu(message) } }
+                .contextMenu { if !(isLast && session.isRunning), !isSelecting { menu(message) } }
                 .padding(isUser ? .leading : .trailing, isUser ? 56 : display.replyBubble ? 24 : 0)
                 if !message.citations.isEmpty { Citations(citations: message.citations) }
                 if display.showsTokens, !isWriting, let usage = message.usage, !isUser {
@@ -67,7 +69,6 @@ struct MessageRow: View {
                 if url.scheme == "zuchat-citation" { return openCitation(String(url.absoluteString.dropFirst(16)), message) }
                 return .systemAction
             })
-            .sheet(isPresented: $showsText) { CopySheet(message: message) }
         }
     }
 
@@ -149,16 +150,16 @@ struct MessageRow: View {
                 let shown = text.applying(assistant.regexes, to: isUser ? .user : .assistant, visual: true)
                 let isGrowing = isWriting && group.id == message.parts.count - 1
                 if isUser {
-                    bubble(isUser: true, isWide: shown.count > 400, hasTail: isLast) { MarkdownView(text: shown) }
+                    bubble(isUser: true, isWide: shown.count > 400, hasTail: isLast) { MarkdownView(text: shown).environment(\.selectsText, isSelecting) }
                         .modifier(Landing(id: node.id))
-                        .onTapGesture(perform: edit)
+                        .gesture(TapGesture().onEnded { edit() }, isEnabled: !isSelecting)
                 } else if display.replyBubble, !isInside {
                     let texts = Markdown.paragraphs(shown)
                     ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
-                        bubble(isUser: false, isWide: text.count > 400, hasTail: isLast && index == texts.count - 1) { MarkdownView(text: text, isWriting: isGrowing, isFelt: true) }
+                        bubble(isUser: false, isWide: text.count > 400, hasTail: isLast && index == texts.count - 1) { MarkdownView(text: text, isWriting: isGrowing, isFelt: true).environment(\.selectsText, isSelecting) }
                     }
                 } else {
-                    MarkdownView(text: shown, isWriting: isGrowing, isFelt: true)
+                    MarkdownView(text: shown, isWriting: isGrowing, isFelt: true).environment(\.selectsText, isSelecting)
                 }
             case .image(let url): PictureTile(url: url).frame(maxWidth: 300, alignment: isUser ? .trailing : .leading)
             case .video, .audio, .document: FileChip(part: part)
@@ -193,7 +194,11 @@ struct MessageRow: View {
         let model = message.modelID.flatMap(engine.settings.model)?.title ?? message.modelName
         Section([message.createdAt.formatted(date: .abbreviated, time: .shortened), message.role == .assistant ? model : nil].compactMap { $0 }.joined(separator: " · ")) {
             Button("Copy", systemImage: "doc.on.doc") { copy(message) }
-            Button("Select and Copy", systemImage: "character.cursor.ibeam") { showsText = true }
+            Button("Select and Copy", systemImage: "character.cursor.ibeam") {
+                guard let scroll else { return }
+                isSelecting = true
+                scroll.selects(in: node.id) { isSelecting = false }
+            }.disabled(message.text.isBlank)
             Button("Edit", systemImage: "pencil", action: edit)
             Button("Regenerate", systemImage: "arrow.clockwise") { engine.regenerate(message.id, in: session) }.disabled(session.isRunning)
             Button("Create a fork", systemImage: "arrow.triangle.branch") { if let fork = engine.fork(message.id, in: session) { app.show(fork) } }
@@ -231,6 +236,31 @@ struct MessageRow: View {
             if let url = items.first(where: { $0["id"].content == id })?["url"].string.flatMap(URL.init) { return .systemAction(url) }
         }
         return .discarded
+    }
+}
+
+/// What iOS lifts out of the chat for the menu of a message: its bubble, or a part of one that is longer than that
+private struct Lifted: ViewModifier {
+    @Environment(\.chatScroll) private var scroll
+    let isWriting: Bool
+    /// Only of a long message
+    @State private var frame: CGRect?
+    nonisolated private static let limit = 380.0
+
+    func body(content: Content) -> some View {
+        let isWriting = isWriting
+        content
+            .contentShape(.contextMenuPreview, Part(rect: frame.flatMap { scroll?.grip.part(of: $0, limit: Self.limit) }))
+            .onGeometryChange(for: CGRect?.self) { space in
+                isWriting || space.size.height <= Self.limit ? nil : space.frame(in: .named(RowStack.space))
+            } action: { frame = $0 }
+    }
+
+    nonisolated private struct Part: Shape {
+        let rect: CGRect?
+        func path(in whole: CGRect) -> Path {
+            Path(roundedRect: rect?.offsetBy(dx: whole.minX, dy: whole.minY) ?? whole, cornerRadius: Bubble.corner, style: .continuous)
+        }
     }
 }
 
@@ -460,28 +490,6 @@ private struct CheckpointRow: View {
                 .padding(14)
                 .background(theme.code, in: .rect(cornerRadius: Corner.block))
             }
-        }
-    }
-}
-
-struct CopySheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let message: Message
-
-    var body: some View {
-        NavigationStack {
-            SelectableText(text: message.text.nonBlank ?? "No text content available to copy")
-                .navigationTitle("Select and Copy")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "xmark") { dismiss() } }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Copy All", systemImage: "doc.on.doc") {
-                            UIPasteboard.general.string = message.text
-                            dismiss()
-                        }
-                    }
-                }
         }
     }
 }

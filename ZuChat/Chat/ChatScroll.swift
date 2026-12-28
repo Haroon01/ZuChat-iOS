@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 import ZuChatCore
 
 /// Puts the messages below each other, and writes down where each of them is
@@ -46,6 +47,43 @@ nonisolated struct RowID: LayoutValueKey { static let defaultValue: ID? = nil }
     var hidden = 0
 }
 
+/// The part of the chat on screen when a finger last came down. All in the space of the rows.
+@MainActor @Observable final class Grip {
+    private var place = (finger: 0.0, top: 0.0, bottom: 0.0)
+
+    func touched(at finger: Double, from top: Double, to bottom: Double) {
+        if place != (finger, top, bottom) { place = (finger, top, bottom) }
+    }
+
+    /// Which part of a message this tall is lifted for its menu: what is on screen from the top on, and always with the finger on it.
+    /// iOS would otherwise shrink the whole message until it fits.
+    func part(of frame: CGRect, limit: Double) -> CGRect {
+        var top = max(frame.minY, place.top), bottom = min(frame.maxY, place.bottom, top + limit)
+        if place.finger > bottom - 30 {
+            bottom = min(frame.maxY, place.finger + 60)
+            top = max(frame.minY, bottom - limit)
+        }
+        return CGRect(x: 0, y: top - frame.minY, width: frame.width, height: max(bottom - top, 44))
+    }
+}
+
+/// Only looks at where a finger comes down
+private final class TouchReader: UIGestureRecognizer {
+    private let onTouch: (CGPoint) -> Void
+
+    init(_ onTouch: @escaping (CGPoint) -> Void) {
+        self.onTouch = onTouch
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesEnded = false
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first { onTouch(touch.location(in: view)) }
+        state = .failed
+    }
+}
+
 /// The scroll view of the chat. It alone decides where the chat is:
 /// - what is on screen stays where it is, whatever appears or grows above it
 /// - at its end it stays at the end, and glides there while a reply is written
@@ -54,6 +92,7 @@ nonisolated struct RowID: LayoutValueKey { static let defaultValue: ID? = nil }
 final class ChatScroll: UIScrollView, UIScrollViewDelegate {
     let places = RowStack.Places()
     let shelf = Shelf()
+    let grip = Grip()
     weak var host: UIView?
     weak var motion: BoxMotion?
     var onScroll: () -> Void = {}
@@ -73,6 +112,11 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
         bottomEdgeEffect.isHidden = true
         // Until it is at its place
         alpha = 0
+        addGestureRecognizer(TouchReader { [weak self] finger in
+            guard let self else { return }
+            finger(at: finger)
+            grip.touched(at: finger.y, from: contentOffset.y + head, to: contentOffset.y + bounds.height - cover - raised)
+        })
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -84,6 +128,47 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         onScroll()
+    }
+
+    // MARK: Selecting text in a bubble
+
+    private var selection: (row: ID, end: () -> Void)?
+    private var finger = CGPoint.zero
+
+    /// The text of this message can be selected now, starting with the paragraph that was held
+    func selects(in row: ID, onEnd: @escaping () -> Void) {
+        endSelection()
+        selection = (row, onEnd)
+        let place = finger
+        Task {
+            // The menu puts the bubble back first
+            try? await Task.sleep(for: .milliseconds(450))
+            guard selection?.row == row, let host else { return }
+            let texts = selectable(host)
+            for text in texts { text.onEmpty = { [weak self] in self?.endSelection() } }
+            let near = texts.min { away($0, place, host) < away($1, place, host) }
+            near?.select(at: host.convert(place, to: near))
+        }
+    }
+
+    private func away(_ text: UIView, _ place: CGPoint, _ host: UIView) -> Double {
+        let frame = text.convert(text.bounds, to: host)
+        return max(frame.minY - place.y, place.y - frame.maxY, 0) + max(frame.minX - place.x, place.x - frame.maxX, 0) / 1000
+    }
+
+    private func selectable(_ view: UIView) -> [SelectView] { view.subviews.flatMap { ($0 as? SelectView).map { [$0] } ?? selectable($0) } }
+
+    func endSelection() {
+        guard let selection else { return }
+        self.selection = nil
+        selection.end()
+    }
+
+    /// Outside of the bubble it ends. The handles reach over its edge a little.
+    private func finger(at place: CGPoint) {
+        finger = place
+        guard let selection else { return }
+        guard let row = rows.first(where: { $0.id == selection.row }), place.y > row.minY - 24, place.y < row.maxY + 24 else { return endSelection() }
     }
 
     // MARK: Its limits

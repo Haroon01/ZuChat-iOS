@@ -106,6 +106,7 @@ private struct CodeText: View {
     let wraps: Bool
     let showsNumbers: Bool
     let size: Double
+    @Environment(\.selectsText) private var selectsText
 
     var body: some View {
         let text = highlighted
@@ -122,7 +123,8 @@ private struct CodeText: View {
                 }
                 .padding(14)
             } else {
-                Text(text).font(font).lineSpacing(3).frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                Group { if selectsText { SelectedText(text: TextMaker.code(text, size: size)) } else { Text(text).font(font).lineSpacing(3) } }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(14)
             }
         } else {
             HStack(alignment: .top, spacing: 0) {
@@ -135,7 +137,7 @@ private struct CodeText: View {
                         .padding(.leading, 12)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Text(text).font(font).lineSpacing(3).fixedSize().padding(14)
+                    Group { if selectsText { SelectedText(text: TextMaker.code(text, size: size)) } else { Text(text).font(font).lineSpacing(3) } }.fixedSize().padding(14)
                 }
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             }

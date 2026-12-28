@@ -343,7 +343,7 @@ private extension UIView {
 
     /// The message box's text, if it is being typed in
     var firstText: UITextView? {
-        if let text = self as? UITextView, text.isFirstResponder { return text }
+        if let text = self as? UITextView, !(text is SelectView), text.isFirstResponder { return text }
         for view in subviews { if let text = view.firstText { return text } }
         return nil
     }

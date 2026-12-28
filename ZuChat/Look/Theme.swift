@@ -21,6 +21,7 @@ struct Theme: Equatable {
     var onGlass = Color(uiColor: .secondarySystemFill)
     var code = Color(uiColor: .secondarySystemBackground)
     var link = Color(uiColor: .link)
+    var text = Color.primary
     var chart = Color.accentColor
     /// Text of the second rank that is there to be read, such as thinking
     var quiet = Color.primary.opacity(0.78)
@@ -35,6 +36,7 @@ struct Theme: Equatable {
         var theme = self
         if sent {
             theme.accent = bubbleText
+            theme.text = bubbleText
             theme.link = bubbleText
             theme.code = .black.opacity(0.22)
             theme.quiet = bubbleText.opacity(0.85)

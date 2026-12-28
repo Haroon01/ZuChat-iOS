@@ -79,8 +79,11 @@ jobs:
           (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
           xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             ${{ matrix.tests }} -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
             -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
           grep -E 'error:|TEST|Test Case|Executed' out/build.log || true
+          # Also shown on the page of the run
+          grep -E ' error: ' out/build.log | cut -c1-300 | head -8 | sed 's/^/::error::/' || true
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true
           (cd shots && zip -qr ../out/screenshots.zip .) || true
           rm -rf out/tests.xcresult

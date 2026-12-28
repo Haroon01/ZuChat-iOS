@@ -26,14 +26,14 @@ struct MessageRow: View {
             VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
                 if !message.isEmpty { header(message, isUser, display) }
                 ForEach(groups(message.parts)) { group in
-                    content(group, message, isUser, display)
+                    content(group, message, isUser, display).transition(.opacity)
                 }
                 if !message.citations.isEmpty { Citations(citations: message.citations) }
                 if !message.isEmpty, !(isLast && session.isRunning) {
-                    actions(message, display)
+                    actions(message, display).transition(.opacity.combined(with: .offset(y: 12)))
                 }
                 if display.showsTokens, let usage = message.usage, !isUser {
-                    UsageLine(message: message, usage: usage)
+                    UsageLine(message: message, usage: usage).transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)

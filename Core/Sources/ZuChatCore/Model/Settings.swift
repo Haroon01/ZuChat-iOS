@@ -262,6 +262,10 @@ public struct Display: JSONBacked {
     public var sendsOnReturn: Bool {
         get { raw["sendOnEnter", default: false] } set { raw["sendOnEnter", default: false] = newValue }
     }
+    /// Only this app has it: the keyboard neither corrects nor learns
+    public var privateKeyboard: Bool {
+        get { raw["iosPrivateKeyboard", default: false] } set { raw["iosPrivateKeyboard", default: false] = newValue }
+    }
     public var scrollMode: ScrollMode {
         get { raw["chatScrollMode", default: .follow] } set { raw["chatScrollMode", default: .follow] = newValue }
     }

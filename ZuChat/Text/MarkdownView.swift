@@ -7,11 +7,16 @@ struct MarkdownView: View {
     let text: String
     var isWriting = false
     var scale = 1.0
+    @State private var pace = Pace()
 
     var body: some View {
         let display = engine.settings.display
-        let blocks = Self.blocks(text, maths: display.maths, quotes: display.highlightsQuotes, keeps: !isWriting)
-        BlocksView(blocks: blocks, size: theme.fontSize * scale)
+        let growing = pace.shown ?? (isWriting ? "" : nil)
+        let blocks = Self.blocks(growing.map(Markdown.closed) ?? text, maths: display.maths, quotes: display.highlightsQuotes, keeps: growing == nil)
+        BlocksView(blocks: blocks, size: theme.fontSize * scale, tail: scale == 1 ? pace.tail : 0)
+            .onChange(of: text, initial: true) { pace.follow(text, isWriting: isWriting) }
+            .onChange(of: isWriting) { pace.follow(text, isWriting: isWriting) }
+            .onDisappear { pace.stop() }
     }
 
     private final class Parsed { let blocks: [Block]; init(_ blocks: [Block]) { self.blocks = blocks } }
@@ -30,11 +35,13 @@ private struct BlocksView: View {
     let blocks: [Block]
     let size: Double
     var spacing: Double?
+    /// Letters at the end that are still fading in
+    var tail = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: spacing ?? size * 0.7) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
-                BlockView(block: block, size: size).equatable()
+                BlockView(block: block, size: size, tail: index == blocks.count - 1 ? tail : 0).equatable()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -45,13 +52,14 @@ private struct BlockView: View, Equatable {
     @Environment(\.theme) private var theme
     let block: Block
     let size: Double
+    var tail = 0
 
-    nonisolated static func == (a: BlockView, b: BlockView) -> Bool { a.block == b.block && a.size == b.size }
+    nonisolated static func == (a: BlockView, b: BlockView) -> Bool { a.block == b.block && a.size == b.size && a.tail == b.tail }
 
     var body: some View {
         switch block {
         case .paragraph(let runs):
-            RunsText(runs: runs, size: size)
+            RunsText(runs: runs, size: size, tail: tail)
         case .heading(let level, let runs):
             RunsText(runs: runs, size: size * [1.5, 1.32, 1.18, 1.08, 1, 1][min(max(level, 1), 6) - 1], weight: .bold)
                 .padding(.top, level < 3 ? 6 : 2)
@@ -159,11 +167,13 @@ struct RunsText: View {
     let runs: [Run]
     let size: Double
     var weight: Font.Weight?
+    var tail = 0
 
     var body: some View {
         text
             .font(font)
             .lineSpacing(size * 0.24)
+            .contentTransition(.identity)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -191,6 +201,14 @@ struct RunsText: View {
                     line += swatch
                 }
                 line += styled(run)
+            }
+        }
+        if tail > 0 {
+            var place = line.endIndex
+            for step in 0..<min(tail, line.characters.count) {
+                let before = line.characters.index(before: place)
+                line[before..<place].foregroundColor = (line[before..<place].foregroundColor ?? .primary).opacity(Double(step + 1) / Double(tail + 1))
+                place = before
             }
         }
         flush()

@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// Lets a finger that starts anywhere on the message box pull the keyboard down, box and all
+/// Lets a finger that starts anywhere on the message box pull the keyboard down, box and all. A swipe up opens it.
 struct KeyboardPull: UIViewRepresentable {
+    let onLift: () -> Void
+
     func makeUIView(context: Context) -> Anchor { Anchor() }
-    func updateUIView(_ view: Anchor, context: Context) {}
+    func updateUIView(_ view: Anchor, context: Context) { view.puller.onLift = onLift }
     static func dismantleUIView(_ view: Anchor, coordinator: ()) { view.release() }
 
     /// Lies behind the message box and has its size
     final class Anchor: UIView {
-        private let puller = Puller()
+        let puller = Puller()
 
         init() {
             super.init(frame: .zero)
@@ -36,6 +38,7 @@ struct KeyboardPull: UIViewRepresentable {
     /// iOS moves the keyboard with the finger only for a scroll view, so this one exists for its gesture alone
     final class Puller: UIScrollView, UIGestureRecognizerDelegate {
         weak var box: UIView?
+        var onLift: () -> Void = {}
         /// The top edge of the open keyboard in the window
         private var keyboardTop: Double?
 
@@ -80,7 +83,12 @@ struct KeyboardPull: UIViewRepresentable {
         override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard recognizer === panGestureRecognizer, let window else { return super.gestureRecognizerShouldBegin(recognizer) }
             let speed = panGestureRecognizer.velocity(in: window)
-            guard speed.y > 0, speed.y > abs(speed.x), let text = window.firstText, text.isFirstResponder else { return false }
+            guard abs(speed.y) > abs(speed.x) else { return false }
+            guard let text = window.firstText else {
+                if speed.y < 0 { onLift() }
+                return false
+            }
+            guard speed.y > 0 else { return false }
             // Long text scrolls back to its start first
             return text.contentOffset.y <= 1
         }

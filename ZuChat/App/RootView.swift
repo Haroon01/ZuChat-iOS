@@ -25,6 +25,7 @@ struct RootView: View {
             .overlay(alignment: .top) { if let toast = app.toast { ToastView(text: toast).padding(.top, 8) } }
         }
         .preferredColorScheme(engine.settings.colorMode.scheme)
+        .autocorrectionDisabled(engine.settings.display.privateKeyboard)
         .onChange(of: phase) { if phase == .background { app.left() } }
     }
 }
@@ -68,65 +69,148 @@ private struct SideBySide<Main: View>: View {
     /// The main screen keeps the corners of the iPhone's screen when it moves
     let corner: Double
     @ViewBuilder let main: Main
-    @State private var drag = 0.0
-    @State private var isDragging = false
+    @State private var slide = Slide()
 
     var body: some View {
         // Closed while a page is open, and back when it closes, as on Android
         let isShown = app.isDrawerOpen && app.path.isEmpty
-        let progress = min(max((isShown ? 1 : 0) + drag / width, 0), 1)
+        // Nothing here may read the progress: it changes with every frame, and only the modifiers below should be done again
         ZStack(alignment: .leading) {
             theme.drawer.ignoresSafeArea()
             DrawerView()
                 .frame(width: width)
                 .ignoresSafeArea(edges: .bottom)
-                .offset(x: (progress - 1) * width * 0.25)
-                .accessibilityHidden(progress == 0)
-                .accessibilityAction(.escape) { set(false) }
+                .modifier(Shift(slide: slide, from: -width * 0.25, to: 0))
+                .accessibilityHidden(!isShown)
+                .accessibilityAction(.escape) { settle(false) }
             ZStack {
                 main.accessibilityHidden(isShown)
-                Color.black.opacity((theme.isDark ? 0.18 : 0.04) * progress)
+                Color.black
+                    .opacity(theme.isDark ? 0.18 : 0.04)
+                    .modifier(Shows(slide: slide))
                     .ignoresSafeArea()
-                    .onTapGesture { set(false) }
-                    .allowsHitTesting(progress > 0)
+                    .onTapGesture { settle(false) }
+                    .allowsHitTesting(isShown)
                     .accessibilityHidden(true)
-                edge.opacity(progress > 0 ? 1 : 0)
+                edge
             }
-            .offset(x: progress * width)
+            .modifier(Shift(slide: slide, from: 0, to: width))
         }
-        .background { SwipeReader(isActive: app.path.isEmpty, isOpen: isShown, onChange: changed, onEnd: ended) }
-        // Without a bounce, as that would show the list on the other side
-        .animation(isDragging ? nil : .spring(duration: 0.34, bounce: 0), value: progress)
-        .onChange(of: isShown) { if isShown { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } }
+        .background { SwipeReader(isActive: app.path.isEmpty, isOpen: isShown, onStart: started, onChange: { slide.move($0 / width) }, onEnd: ended) }
+        .onChange(of: isShown, initial: true) {
+            if isShown { closeKeyboard() }
+            slide.settle(isShown)
+        }
     }
 
     /// Paints over what is outside the rounded corners. Clipping the screen would also cut the glass off from what is behind it.
+    /// It is always there: at rest it lies outside the iPhone's own corners.
     private var edge: some View {
         ZStack {
             OutsideCorners(radius: corner).fill(theme.drawer, style: FillStyle(eoFill: true))
-            RoundedRectangle(cornerRadius: corner).strokeBorder(.primary.opacity(theme.isDark ? 0.14 : 0.08), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: corner)
+                .strokeBorder(.primary.opacity(theme.isDark ? 0.14 : 0.08), lineWidth: 0.5)
+                .modifier(Shows(slide: slide))
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func set(_ open: Bool) { app.isDrawerOpen = open }
+    private func closeKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 
-    private func changed(_ distance: Double) {
-        isDragging = true
-        drag = distance
+    private func settle(_ open: Bool, speed: Double = 0) {
+        slide.settle(open, speed: speed)
+        // After the frame in which the movement starts, so that nothing delays it
+        Task { app.isDrawerOpen = open }
     }
 
-    private func ended(_ distance: Double, _ speed: Double) {
-        isDragging = false
-        let start = app.isDrawerOpen ? 1.0 : 0
-        let end = start + (distance + speed * 0.18) / width
-        drag = 0
-        let open = end > 0.5
-        if open != app.isDrawerOpen { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
-        set(open)
+    private func started() {
+        closeKeyboard()
+        slide.start()
     }
+
+    private func ended(_ speed: Double) {
+        let open = slide.progress + speed * 0.18 / width > 0.5, isNew = open != app.isDrawerOpen
+        settle(open, speed: speed / width)
+        if isNew { Task { slide.tap() } }
+    }
+}
+
+/// How far the main screen is moved aside, from 0 to 1
+@MainActor @Observable private final class Slide {
+    private(set) var progress = 0.0
+    /// What is on screen now, which differs from the progress during an animation
+    @ObservationIgnored var visible = 0.0
+    @ObservationIgnored private var start = 0.0
+    @ObservationIgnored private let haptics = UIImpactFeedbackGenerator(style: .soft)
+    #if DEBUG
+    @ObservationIgnored var samples: [String] = []
+    #endif
+
+    func start() {
+        haptics.prepare()
+        // A moving screen can be caught
+        start = visible
+        set(start)
+    }
+
+    func move(_ distance: Double) { set(min(max(start + distance, 0), 1)) }
+
+    private func set(_ value: Double) {
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { progress = value }
+    }
+
+    func tap() { haptics.impactOccurred() }
+
+    /// Goes on at the speed of the finger, in widths per second
+    func settle(_ open: Bool, speed: Double = 0) {
+        let end = open ? 1.0 : 0, distance = end - progress
+        guard distance != 0 else { return }
+        withAnimation(.interpolatingSpring(duration: 0.38, bounce: 0, initialVelocity: min(max(speed / distance, 0), 25))) { progress = end }
+        #if DEBUG
+        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(0.9))
+            try? samples.joined(separator: " ").write(toFile: folder + "/slide.txt", atomically: true, encoding: .utf8)
+            samples = []
+        }
+        #endif
+    }
+}
+
+private struct Shift: ViewModifier {
+    let slide: Slide
+    let from: Double
+    let to: Double
+
+    func body(content: Content) -> some View { content.modifier(Moved(slide: slide, progress: slide.progress, from: from, to: to)) }
+
+    private struct Moved: ViewModifier, Animatable {
+        let slide: Slide
+        var progress: Double
+        let from: Double
+        let to: Double
+        var animatableData: Double { get { progress } set { progress = newValue } }
+
+        func body(content: Content) -> some View {
+            if from == 0 {
+                slide.visible = progress
+                #if DEBUG
+                slide.samples.append("\(Int(CACurrentMediaTime() * 1000)):\(Int(progress * to))")
+                #endif
+            }
+            // Never past the left edge, where the list would show on the other side
+            return content.offset(x: from + (to - from) * max(0, progress))
+        }
+    }
+}
+
+private struct Shows: ViewModifier {
+    let slide: Slide
+    func body(content: Content) -> some View { content.opacity(min(max(slide.progress, 0), 1)) }
 }
 
 /// A rectangle without the rounded rectangle of the same size inside it
@@ -144,8 +228,9 @@ private nonisolated struct OutsideCorners: Shape {
 private struct SwipeReader: UIViewRepresentable {
     let isActive: Bool
     let isOpen: Bool
+    let onStart: () -> Void
     let onChange: (Double) -> Void
-    let onEnd: (Double, Double) -> Void
+    let onEnd: (Double) -> Void
 
     func makeCoordinator() -> Swipe { Swipe() }
 
@@ -158,7 +243,7 @@ private struct SwipeReader: UIViewRepresentable {
 
     func updateUIView(_ view: UIView, context: Context) {
         let swipe = context.coordinator
-        (swipe.isActive, swipe.isOpen, swipe.onChange, swipe.onEnd) = (isActive, isOpen, onChange, onEnd)
+        (swipe.isActive, swipe.isOpen, swipe.onStart, swipe.onChange, swipe.onEnd) = (isActive, isOpen, onStart, onChange, onEnd)
     }
 
     static func dismantleUIView(_ view: UIView, coordinator: Swipe) { coordinator.pan.view?.removeGestureRecognizer(coordinator.pan) }
@@ -175,7 +260,8 @@ private struct SwipeReader: UIViewRepresentable {
     final class Swipe: NSObject, UIGestureRecognizerDelegate {
         var isActive = true, isOpen = false
         var onChange: (Double) -> Void = { _ in }
-        var onEnd: (Double, Double) -> Void = { _, _ in }
+        var onStart: () -> Void = {}
+        var onEnd: (Double) -> Void = { _ in }
         lazy var pan: UIPanGestureRecognizer = {
             let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
             pan.delegate = self
@@ -184,11 +270,14 @@ private struct SwipeReader: UIViewRepresentable {
         }()
 
         @objc func moved(_ pan: UIPanGestureRecognizer) {
-            let distance = pan.translation(in: pan.view).x
             switch pan.state {
-            case .changed: onChange(distance)
-            case .ended: onEnd(distance, pan.velocity(in: pan.view).x)
-            case .cancelled, .failed: onEnd(0, 0)
+            case .began:
+                // Without the way the finger needed to be recognised, which would be a jump
+                pan.setTranslation(.zero, in: pan.view)
+                onStart()
+            case .changed: onChange(pan.translation(in: pan.view).x)
+            case .ended: onEnd(pan.velocity(in: pan.view).x)
+            case .cancelled, .failed: onEnd(0)
             default: break
             }
         }

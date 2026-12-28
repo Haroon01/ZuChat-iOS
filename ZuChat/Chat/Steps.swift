@@ -50,7 +50,9 @@ struct StepsView: View {
         }
         .padding(.horizontal, isCard ? 14 : 0)
         .padding(.vertical, isCard ? 6 : 0)
-        .background { if isCard { RoundedRectangle(cornerRadius: Corner.block).fill(theme.code.opacity(theme.bubbleOpacity)) } }
+        // What closes is cut off at the edge of the card while the card shrinks
+        .clipShape(.rect(cornerRadius: isCard ? Corner.block : 0))
+        .glassEffect(isCard ? theme.glass : .identity, in: .rect(cornerRadius: Corner.block))
     }
 
     @ViewBuilder private var summary: some View {
@@ -91,7 +93,7 @@ private struct StepRow<Extra: View>: View {
                 Image(systemName: symbol)
                     .frame(width: 20)
                     .symbolEffect(.pulse, options: .repeating, isActive: isRunning)
-                Text(title).lineLimit(1)
+                Text(title).lineLimit(1).monospacedDigit().contentTransition(.opacity)
                 extra
             }
             .font(.subheadline.weight(.medium))
@@ -140,17 +142,18 @@ struct ThinkingStep: View {
                     .textSelection(.enabled)
                     .padding(.leading, 28)
                     .padding(.bottom, 8)
+                    .transition(.opacity)
             } else if isShort, !reasoning.text.isBlank {
                 // The last lines, moving up as it thinks
                 ScrollView {
-                    MarkdownView(text: shown, isWriting: true, scale: 0.86).foregroundStyle(.secondary).padding(.vertical, 12)
+                    MarkdownView(text: shown, isWriting: true, scale: 0.86).foregroundStyle(.secondary).padding(.vertical, 12).background { Follower(isActive: true) }
                 }
-                .defaultScrollAnchor(.bottom)
                 .scrollDisabled(true)
                 .frame(height: 96)
                 .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3), .init(color: .black, location: 0.8), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
                 .padding(.leading, 28)
                 .allowsHitTesting(false)
+                .transition(.opacity)
             }
         }
     }

@@ -19,6 +19,9 @@ struct MessageList: View {
     @State private var isPinned = false
     @State private var asksPrompt = false
     @State private var visible: Set<ID> = []
+    /// Keeps gliding to the end a little longer than the reply is written, as its text comes in later
+    @State private var isSettling = false
+    @State private var settles = 0
 
     /// This much of a long sent message stays in view
     private static let peek = 120.0
@@ -34,11 +37,18 @@ struct MessageList: View {
         }
         .onGeometryChange(for: Double.self) { isQuestion ? $0.size.height : 0 } action: { if $0 > 0 { questionHeight = $0 } }
         .id(node.id)
+        .transition(.asymmetric(
+            insertion: node.message.role == .user ? .offset(y: 70).combined(with: .scale(0.92, anchor: .bottomTrailing)).combined(with: .opacity) : .opacity,
+            removal: .opacity
+        ))
         .onScrollVisibilityChange(threshold: 0.01) { if $0 { visible.insert(node.id) } else { visible.remove(node.id) } }
     }
 
     @ViewBuilder private func ending(_ isRunning: Bool) -> some View {
-        if isRunning { WaitingRow(status: session.status) }
+        if isRunning {
+            WaitingRow(status: session.status, isAlone: session.replyID == nil || session.chat.nodes.last?.message.isEmpty != false)
+                .transition(.opacity.combined(with: .scale(0.8, anchor: .leading)))
+        }
         if !isRunning, assistant.allowsChatPrompt {
             Button(session.chat.systemPrompt == nil ? "Set a system prompt for this chat" : "Edit this chat's system prompt", systemImage: "text.badge.star") {
                 asksPrompt = true
@@ -49,8 +59,34 @@ struct MessageList: View {
         }
     }
 
+    /// Changes when something appears, ends or goes, but not while text grows. Each change is animated.
+    private struct Stage: Hashable {
+        var isRunning: Bool
+        var count: Int
+        var parts: [Int]
+    }
+
+    private var stage: Stage {
+        let last = session.chat.nodes.last?.message
+        let parts = (last?.parts ?? []).map { part in
+            switch part.kind {
+            case .reasoning(let reasoning): (reasoning.finishedAt == nil ? 1 : 2) + (reasoning.text.isBlank ? 0 : 2)
+            case .tool(let tool): tool.isExecuted ? 6 : tool.isPending ? 7 : 8
+            case .serverTool(let tool): tool.isFinished ? 9 : 10
+            default: part.isVisible ? 11 : 12
+            }
+        }
+        return Stage(isRunning: session.isRunning, count: session.chat.nodes.count, parts: parts)
+    }
+
+    private func settle() {
+        isSettling = true
+        settles += 1
+    }
+
     var body: some View {
         let nodes = session.chat.nodes
+        let glides = (session.isRunning || isSettling) && isAtBottom && !isPinned
         let isRunning = session.isRunning
         // The last question and its reply are one item, at least as tall as the screen, so that the question can stay at the top
         let start = turn.flatMap { id in nodes.firstIndex { $0.id == id } } ?? nodes.count
@@ -69,12 +105,16 @@ struct MessageList: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 24)
+            .animation(.smooth(duration: 0.42), value: stage)
+            .background { Follower(isActive: glides) }
         }
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(isAtBottom && !isPinned ? .bottom : .top, for: .sizeChanges)
+        .defaultScrollAnchor(isAtBottom && !isPinned && !glides ? .bottom : .top, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
-        .scrollEdgeEffectStyle(.soft, for: .all)
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        // The message box is glass, which needs to see the chat as it is
+        .scrollEdgeEffectHidden(true, for: .bottom)
         .onScrollGeometryChange(for: Bool.self) { space in
             space.contentOffset.y + space.containerSize.height >= space.contentSize.height + space.contentInsets.bottom - 40
         } action: { _, new in
@@ -115,8 +155,13 @@ struct MessageList: View {
                 }
             } else if new == old + 1, nodes.last?.message.role == .user {
                 isAtBottom = true
-                withAnimation(.smooth) { position.scrollTo(edge: .bottom) }
             }
+        }
+        .onChange(of: isRunning) { settle() }
+        .task(id: settles) {
+            guard isSettling else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            if !Task.isCancelled { isSettling = false }
         }
         .task {
             guard let target = app.target, let node = nodes.first(where: { $0.messages.contains { $0.id == target } }) else { return }
@@ -148,7 +193,7 @@ struct MessageList: View {
                 jump("Scroll to top", "chevron.up.2") { position.scrollTo(edge: .top) }
                 jump("Previous message", "chevron.up") { step(-1, nodes, reader) }
                 jump("Next message", "chevron.down") { step(1, nodes, reader) }
-                jump("Scroll to bottom", "chevron.down.2") { isAtBottom = true; position.scrollTo(edge: .bottom) }
+                jump("Scroll to bottom", "chevron.down.2") { isAtBottom = true; settle() }
             }
         }
         .padding(8)
@@ -158,6 +203,7 @@ struct MessageList: View {
         Button(title, systemImage: symbol) {
             isPinned = false
             isAtBottom = false
+            isSettling = false
             withAnimation(.smooth, action)
         }
         .labelStyle(.iconOnly)
@@ -178,6 +224,8 @@ struct MessageList: View {
 private struct WaitingRow: View {
     @Environment(\.theme) private var theme
     let status: String?
+    /// Nothing of the reply is there yet
+    let isAlone: Bool
 
     var body: some View {
         HStack(spacing: 10) {
@@ -188,6 +236,10 @@ private struct WaitingRow: View {
             if let status { Text(status).font(.footnote).foregroundStyle(.secondary).transition(.opacity) }
         }
         .frame(height: 28)
+        .padding(.horizontal, isAlone ? 16 : 0)
+        .padding(.vertical, isAlone ? 6 : 0)
+        .glassEffect(isAlone ? theme.glass : .identity, in: .capsule)
+        .animation(.smooth, value: isAlone)
         .animation(.smooth, value: status)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(status ?? "Generating")

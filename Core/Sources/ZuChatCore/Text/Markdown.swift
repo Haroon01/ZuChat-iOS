@@ -59,6 +59,38 @@ public struct Markdown: Sendable, Hashable {
         blocks = reader.read(text)
     }
 
+    /// Closes what is still open at the end of growing text, so that `**bo` is bold from its first letter
+    /// and half a link or formula does not show its code
+    public static func closed(_ text: String) -> String {
+        let fences = text.split(separator: "\n").count { $0.drop { $0 == " " }.hasPrefix("```") }
+        guard fences.isMultiple(of: 2) else { return text }
+        let start = text.range(of: "\n\n", options: .backwards)?.upperBound ?? text.startIndex
+        var end = text[start...]
+        let formulas = end.ranges(of: "$$")
+        if !formulas.count.isMultiple(of: 2), let open = formulas.last { return String(text[..<open.lowerBound]) }
+        if let open = end.firstMatch(of: /\$(?=[^$\s])[^$\n]*\\[^$\n]*$/) { end = end[..<open.range.lowerBound] }
+        if let open = end.firstMatch(of: /!\[[^\]\n]*(\](\([^)\n]*)?)?$/) { end = end[..<open.range.lowerBound] }
+        var line = String(end)
+        if let open = line.firstMatch(of: /\[([^\[\]\n]*)\]\([^)\n]*$/) { line.replaceSubrange(open.range, with: String(open.output.1)) }
+        while let last = line.last, "*_`~ ".contains(last) {
+            // After a letter it closes something, unless there is one too many
+            let before = line.last { $0 != last }
+            if last != " ", before?.isWhitespace == false, line.count(where: { $0 == last }).isMultiple(of: 2) { break }
+            line.removeLast()
+        }
+        if !line.count(where: { $0 == "`" }).isMultiple(of: 2) { return text[..<start] + line + "`" }
+        let bold = line.ranges(of: "**").count
+        // A star with room on both sides, or a bullet, is just a star
+        let letters = Array(line.replacing("**", with: ""))
+        let single = letters.indices.count { i in
+            letters[i] == "*" && ((i + 1 < letters.count && !letters[i + 1].isWhitespace) || (i > 0 && !letters[i - 1].isWhitespace))
+        }
+        if !single.isMultiple(of: 2) { line += "*" }
+        if !bold.isMultiple(of: 2) { line += "**" }
+        if !line.ranges(of: "~~").count.isMultiple(of: 2) { line += "~~" }
+        return text[..<start] + line
+    }
+
     /// The text of the top-level blocks, one bubble each
     public static func paragraphs(_ text: String) -> [String] {
         _ = Reader.setup

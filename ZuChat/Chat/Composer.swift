@@ -24,7 +24,7 @@ struct Composer: View {
                 if session.draft.isEmpty {
                     Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(.tertiary).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
                 }
-                InputBox(text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, onPaste: paste) { send(reply: true) }
+                InputBox(text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.display.privateKeyboard, onPaste: paste) { send(reply: true) }
                     .padding(.trailing, isFocused ? 34 : 0)
             }
             .overlay(alignment: .topTrailing) {
@@ -60,8 +60,8 @@ struct Composer: View {
             .buttonStyle(.plain)
             .padding([.horizontal, .bottom], Corner.boxGap)
         }
-        .glassEffect(theme.glass, in: .rect(cornerRadius: Corner.box))
-        .background { KeyboardPull() }
+        .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: Corner.box))
+        .background { KeyboardPull { isFocused = true } }
         // The gaps between the buttons belong to the box, not to the chat behind it
         .contentShape(.rect(cornerRadius: Corner.box))
         .onTapGesture { isFocused = true }
@@ -216,6 +216,7 @@ private struct InputBox: UIViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
     let sendsOnReturn: Bool
+    let isPrivate: Bool
     let onPaste: () -> Bool
     let onReturn: () -> Void
 
@@ -251,8 +252,12 @@ private struct InputBox: UIViewRepresentable {
         view.onPaste = onPaste
         if view.text != text { view.text = text }
         let key = sendsOnReturn ? UIReturnKeyType.send : .default
-        if view.returnKeyType != key {
+        let correction = isPrivate ? UITextAutocorrectionType.no : .default
+        if view.returnKeyType != key || view.autocorrectionType != correction {
             view.returnKeyType = key
+            view.autocorrectionType = correction
+            view.spellCheckingType = isPrivate ? .no : .default
+            view.inlinePredictionType = isPrivate ? .no : .default
             view.reloadInputViews()
         }
         if isFocused != view.isFirstResponder {

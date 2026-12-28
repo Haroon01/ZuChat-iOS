@@ -3,6 +3,23 @@ import Testing
 @testable import ZuChatCore
 
 struct MarkdownTests {
+    @Test func growingTextIsClosed() {
+        #expect(Markdown.closed("Some **bo") == "Some **bo**")
+        #expect(Markdown.closed("Some **bold** and *it") == "Some **bold** and *it*")
+        #expect(Markdown.closed("Some **") == "Some")
+        #expect(Markdown.closed("Some **bold**") == "Some **bold**")
+        #expect(Markdown.closed("Use `let x = a * b") == "Use `let x = a * b`")
+        #expect(Markdown.closed("See [the page](https://exa") == "See the page")
+        #expect(Markdown.closed("See ![a pict") == "See")
+        #expect(Markdown.closed("It is $\\frac{1}{2") == "It is")
+        #expect(Markdown.closed("It costs $5 and") == "It costs $5 and")
+        #expect(Markdown.closed("Text\n\n$$x^2") == "Text\n\n")
+        #expect(Markdown.closed("```swift\nlet a = **") == "```swift\nlet a = **")
+        #expect(Markdown.closed("- one\n- **two") == "- one\n- **two**")
+        #expect(Markdown.closed("* one\n* tw") == "* one\n* tw")
+        #expect(Markdown.closed("2 * 3 is") == "2 * 3 is")
+    }
+
     private func blocks(_ text: String, quotes: Bool = false) -> [Block] { Markdown(text, quotes: quotes).blocks }
 
     @Test func inlineStyles() {

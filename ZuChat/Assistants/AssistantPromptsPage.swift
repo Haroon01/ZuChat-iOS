@@ -15,7 +15,7 @@ struct AssistantPromptsPage: View {
                 HStack {
                     Text("Available variables: ").font(.footnote).foregroundStyle(.secondary)
                     Spacer()
-                    Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { isFullScreen = true }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                    Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { isFullScreen = true }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
                 }
                 FlowLayout(spacing: 6) {
                     ForEach(Placeholders.names, id: \.key) { name in
@@ -51,7 +51,7 @@ struct AssistantPromptsPage: View {
                                 Text("Assistant").tag(Role.assistant)
                             }
                             .pickerStyle(.segmented)
-                            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { assistant.wrappedValue.presets.removeAll { $0.id == message.id } } }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { assistant.wrappedValue.presets.removeAll { $0.id == message.id } } }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
                         }
                         TextField("Content", text: Binding { message.text } set: { preset(message, assistant, \.parts).wrappedValue = [.text($0)] }, axis: .vertical).lineLimit(1...10)
                     }

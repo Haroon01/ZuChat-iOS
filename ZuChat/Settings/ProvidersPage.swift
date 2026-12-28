@@ -136,7 +136,7 @@ private struct ConnectionFields: View {
                     }
                     .accessibilityLabel("API Key")
                     .plainInput()
-                    Button(showsKey ? "Hide" : "Show", systemImage: showsKey ? "eye.slash" : "eye") { showsKey.toggle() }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                    Button(showsKey ? "Hide" : "Show", systemImage: showsKey ? "eye.slash" : "eye") { showsKey.toggle() }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
                 }
             }
             .padding(.vertical, 2)
@@ -144,7 +144,7 @@ private struct ConnectionFields: View {
                 HStack {
                     FieldRow(title: "API Base Url", text: $provider.baseURL).plainInput()
                     if provider.baseURL != provider.kind.defaultURL, !provider.isBuiltIn {
-                        Button("Reset to default", systemImage: "arrow.uturn.backward") { provider.baseURL = provider.kind.defaultURL }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                        Button("Reset to default", systemImage: "arrow.uturn.backward") { provider.baseURL = provider.kind.defaultURL }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
                     }
                 }
                 if URL(string: provider.baseURL)?.host() == nil { Text("Invalid address").font(.caption).foregroundStyle(.red) }
@@ -290,7 +290,7 @@ private struct QuotaFields: View {
                         HStack {
                             TextField("Header Name", text: header(index, \.name))
                             TextField("Header Value", text: header(index, \.value))
-                            Button("Delete Header", systemImage: "minus.circle.fill", role: .destructive) { provider.quota.headers?.remove(at: index) }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                            Button("Delete Header", systemImage: "minus.circle.fill", role: .destructive) { provider.quota.headers?.remove(at: index) }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
                         }
                         .plainInput()
                     }
@@ -339,6 +339,7 @@ private struct TestSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
             .onAppear { if modelID == nil { modelID = models.first?.id } }
         }
+        .scrollContentBackground(.hidden)
         .presentationDetents([.medium, .large])
     }
 

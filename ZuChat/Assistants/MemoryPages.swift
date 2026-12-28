@@ -28,7 +28,7 @@ struct AssistantMemoryPage: View {
                         Text("No memories yet").font(.headline)
                         Text(value.memory ? "The assistant will remember what you tell it as you chat. You can also tap + to add one" : "Memory is off for this assistant. Turn it on to let it remember what you tell it")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        if !value.memory { Button("Settings") { withAnimation { showsSettings = true } }.buttonStyle(.bordered).buttonBorderShape(.capsule).padding(.top, 4) }
+                        if !value.memory { Button("Settings") { withAnimation { showsSettings = true } }.buttonStyle(.glass).buttonBorderShape(.capsule).padding(.top, 4) }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
@@ -50,7 +50,7 @@ struct AssistantMemoryPage: View {
                                         asksDelete = true
                                     }
                                 }
-                                .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary).frame(width: 36, height: 44)
+                                .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small).foregroundStyle(.secondary).frame(width: 36, height: 44)
                                 }
                             }
                             .swipeActions {
@@ -129,7 +129,7 @@ private struct DreamingCard: View {
             }
             Spacer()
             if status.isRunning { ProgressView() } else {
-                Button(status.last?.error == nil ? "Dream now" : "Retry") { engine.memory.organise(bank) }.buttonStyle(.bordered).buttonBorderShape(.capsule).font(.footnote.weight(.medium))
+                Button(status.last?.error == nil ? "Dream now" : "Retry") { engine.memory.organise(bank) }.buttonStyle(.glass).buttonBorderShape(.capsule).font(.footnote.weight(.medium))
             }
         }
         .padding(.vertical, 2)

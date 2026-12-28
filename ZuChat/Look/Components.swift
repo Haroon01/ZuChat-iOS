@@ -135,7 +135,7 @@ struct Chip: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .foregroundStyle(isSelected ? theme.onAccent : .primary)
-        .background(isSelected ? AnyShapeStyle(theme.accent) : AnyShapeStyle(theme.bubble.opacity(0.7)), in: .capsule)
+        .glassEffect(isSelected ? .regular.tint(theme.accent).interactive() : theme.glass.interactive(), in: .capsule)
     }
 }
 
@@ -236,7 +236,7 @@ private struct FailureCard: View {
             Button("Dismiss error", systemImage: "xmark") { withAnimation { engine.dismiss(failure) } }
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
+        .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
         .padding(14)
         .glassEffect(.regular.tint(.red.opacity(0.12)), in: .rect(cornerRadius: Corner.block))
     }

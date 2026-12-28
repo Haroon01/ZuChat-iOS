@@ -214,7 +214,7 @@ struct InterfacePage: View {
                         }
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
                 }
                 SliderRow(title: "Chat Font Size", value: display.fontScale, range: 0.5...2, step: 0.05)
                 MarkdownView(text: "The quick brown fox jumps over the lazy dog. **Bold**, *italic* and `code` look like this in a chat.")
@@ -245,7 +245,7 @@ struct InterfacePage: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 68)
-            .background(isSelected ? theme.bubble : .clear, in: .rect(cornerRadius: 18))
+            .glassEffect(isSelected ? .regular.tint(theme.accent.opacity(0.3)).interactive() : theme.glass.interactive(), in: .rect(cornerRadius: 18))
             .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(isSelected ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.quaternary), lineWidth: isSelected ? 2 : 1) }
             .contentShape(.rect)
         }

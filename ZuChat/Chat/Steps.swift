@@ -204,7 +204,7 @@ private struct ToolStep: View {
                 }
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.bordered)
+            .buttonStyle(.glass)
             .buttonBorderShape(.circle)
             if case .denied(let reason) = tool.approval {
                 Text("Denied" + (reason.nonBlank.map { ": \($0)" } ?? "")).font(.footnote).foregroundStyle(.red).padding(.leading, 28)
@@ -214,7 +214,7 @@ private struct ToolStep: View {
                 ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach(pictures, id: \.self) { PictureTile(url: $0, side: 90) } } }
             }
         }
-        .sheet(isPresented: $showsResult) { ToolSheet(tool: tool) }
+        .glassPanel(isPresented: $showsResult) { ToolSheet(tool: tool) }
         .alert("Deny Tool Execution", isPresented: $asksReason) {
             TextField("Reason (optional)", text: $reason)
             Button("Cancel", role: .cancel) {}
@@ -279,23 +279,18 @@ private struct ToolStep: View {
 }
 
 private struct ToolSheet: View {
-    @Environment(\.dismiss) private var dismiss
     let tool: ToolCall
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
+        VStack(spacing: 0) {
+            PanelTitle(ToolStep.title(tool)).lineLimit(1).padding(.horizontal, 20)
+            PanelList(limit: 520) {
                 VStack(alignment: .leading, spacing: 18) {
                     block("Input", tool.name == "eval_javascript" ? tool.arguments["code"].string : nil, tool.input, "javascript")
                     if tool.isExecuted { block("Result", nil, tool.outputText, "json") }
                 }
-                .padding(16)
             }
-            .navigationTitle(ToolStep.title(tool))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
     }
 
     @ViewBuilder private func block(_ title: String, _ code: String?, _ raw: String, _ language: String) -> some View {

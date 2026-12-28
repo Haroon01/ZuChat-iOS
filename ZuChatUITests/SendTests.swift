@@ -49,7 +49,8 @@ final class SendTests: Walk {
         start("--light")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch.tap()
         picture("sheet 1 models")
-        tap("Close")
+        app.swipeDown(velocity: .fast)
+        Thread.sleep(forTimeInterval: 1)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reasoning'")).firstMatch.tap()
         picture("sheet 2 reasoning")
         app.swipeDown(velocity: .fast)
@@ -60,6 +61,9 @@ final class SendTests: Walk {
         picture("sheet 3 plus")
         tap("Compress History")
         picture("sheet 4 compress")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.buttons["Confirm"].exists)
     }
 
     @MainActor func testAFailedRequest() {

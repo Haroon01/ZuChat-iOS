@@ -60,8 +60,8 @@ struct DrawerView: View {
             if app.folder == deleted.id { app.folder = nil }
             engine.deleteFolder(deleted.id)
         }
-        .sheet(isPresented: $movesToFolder) { FolderSheet(chat: moving) }
-        .sheet(isPresented: $movesToAssistant) {
+        .glassPanel(isPresented: $movesToFolder) { FolderSheet(chat: moving) }
+        .glassPanel(isPresented: $movesToAssistant) {
             AssistantSheet(title: "Move to Assistant", selected: moving?.assistantID) { id in
                 guard let moving else { return }
                 engine.move(moving.id, toAssistant: id)
@@ -125,8 +125,8 @@ struct DrawerView: View {
         .padding(.leading, 16)
         .padding(.trailing, 10)
         .frame(height: 46)
-        .background(theme.card, in: .capsule)
         .contentShape(.capsule)
+        .glassEffect(theme.glass.interactive(), in: .capsule)
         .onTapGesture { isSearching = true }
         .padding(.horizontal, 12)
         .task(id: Search(query: query, assistant: searchesAll ? nil : engine.settings.assistantID, chats: engine.chats.count)) { await find() }
@@ -232,7 +232,10 @@ struct DrawerView: View {
             }
             .labelStyle(.iconOnly)
             .foregroundStyle(.secondary)
-            .frame(width: 44, height: 36)
+            .frame(width: 36, height: 36)
+            .contentShape(.circle)
+            .glassEffect(theme.glass.interactive(), in: .circle)
+            .padding(.trailing, 12)
         }
     }
 
@@ -245,8 +248,8 @@ struct DrawerView: View {
             .font(.footnote.weight(.medium))
             .padding(.horizontal, 13)
             .padding(.vertical, 8)
-            .background(isSelected ? theme.bubble : theme.card, in: .capsule)
             .contentShape([.interaction, .contextMenuPreview], .capsule)
+            .glassEffect(isSelected ? .regular.tint(theme.accent.opacity(0.45)).interactive() : theme.glass.interactive(), in: .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -412,22 +415,20 @@ struct DrawerView: View {
     }
 
     private func assistantButton(_ assistant: Assistant) -> some View {
-        HStack(spacing: 0) {
-            Button { pick(true) } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "face.smiling")
-                    Text(assistant.title).font(.body.weight(.medium)).lineLimit(1)
-                    Spacer()
-                }
-                .padding(.leading, 18)
-                .frame(height: 54)
-                .contentShape(.rect)
+        Button { pick(true) } label: {
+            HStack(spacing: 12) {
+                AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
+                Text(assistant.title).font(.body.weight(.medium)).lineLimit(1)
+                Spacer(minLength: 0)
             }
-            .accessibilityHint("Changes the assistant")
-            Button { app.path.append(.assistant(assistant.id)) } label: { AvatarView(name: assistant.title, avatar: assistant.avatar, size: 34).padding(10) }
-                .accessibilityLabel("Settings of \(assistant.title)")
+            // The same gap all around the avatar
+            .padding(.leading, 9)
+            .padding(.trailing, 18)
+            .frame(height: 54)
+            .contentShape(.rect(cornerRadius: 27))
         }
         .buttonStyle(.plain)
+        .accessibilityHint("Changes the assistant")
         .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: 27))
         .glassEffectID("assistant", in: glass)
     }
@@ -474,81 +475,55 @@ extension Date {
 }
 
 private struct FolderSheet: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.closePanel) private var close
     @Environment(Engine.self) private var engine
     let chat: ChatSummary?
 
     var body: some View {
-        NavigationStack {
-            List {
+        VStack(spacing: 0) {
+            PanelTitle("Move to Folder")
+            PanelList {
                 row("Remove from Folder", "folder.badge.minus", nil)
                 ForEach(engine.folders.filter { $0.assistantID == chat?.assistantID }) { row($0.name, "folder", $0.id) }
             }
-            .navigationTitle("Move to Folder")
-            .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 
     private func row(_ name: String, _ symbol: String, _ id: ID?) -> some View {
-        Button {
+        PanelRow(isSelected: id != nil && id == chat?.folderID) {
+            close()
             if let chat { engine.move(chat.id, toFolder: id) }
-            dismiss()
-        } label: {
-            HStack {
-                Label(name, systemImage: symbol)
-                Spacer()
-                if id != nil, id == chat?.folderID { Image(systemName: "checkmark").foregroundStyle(.tint) }
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
+        } label: { Label(name, systemImage: symbol) }
     }
 }
 
 /// Chooses an assistant, with the tags as a filter
 struct AssistantSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(AppModel.self) private var app
+    @Environment(\.closePanel) private var close
     @Environment(Engine.self) private var engine
-    @Environment(\.theme) private var theme
     let title: String
     let selected: ID?
     let onSelect: (ID) -> Void
     @State private var tags: Set<ID> = []
 
     var body: some View {
-        NavigationStack {
-            List {
-                if !engine.settings.tags.isEmpty { Section { TagFilter(tags: $tags).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) } }
+        VStack(spacing: 0) {
+            PanelTitle(title)
+            if !engine.settings.tags.isEmpty { TagFilter(tags: $tags).padding(.horizontal, 16).padding(.bottom, 8) }
+            PanelList {
                 ForEach(engine.settings.assistants.filter { tags.isEmpty || !tags.isDisjoint(with: $0.tags) }) { assistant in
-                    HStack {
-                        Button {
-                            dismiss()
-                            onSelect(assistant.id)
-                        } label: {
-                            HStack(spacing: 12) {
-                                AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(assistant.title).font(.body.weight(.medium))
-                                    if assistant.id == selected { Text("Current Assistant").font(.caption).foregroundStyle(.secondary) }
-                                }
-                                Spacer()
-                            }
-                            .contentShape(.rect)
+                    PanelRow(isSelected: assistant.id == selected) {
+                        close()
+                        onSelect(assistant.id)
+                    } label: {
+                        HStack(spacing: 12) {
+                            AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
+                            Text(assistant.title).font(.body.weight(.medium))
                         }
-                        .buttonStyle(.plain)
                     }
-                    .listRowBackground(assistant.id == selected ? theme.bubble : theme.card)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 }
 

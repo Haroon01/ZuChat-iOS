@@ -73,9 +73,11 @@ struct CodeBlock: View {
         Button(title, systemImage: symbol, action: action)
             .labelStyle(.iconOnly)
             .font(.footnote)
-            .frame(width: 38, height: 36)
-            .contentShape(.rect)
+            .frame(width: 32, height: 32)
+            .contentShape(.circle)
             .buttonStyle(.plain)
+            .glassEffect(theme.glass.interactive(), in: .circle)
+            .padding(3)
             .foregroundStyle(.secondary)
             .contentTransition(.symbolEffect(.replace))
     }

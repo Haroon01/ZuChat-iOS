@@ -142,7 +142,7 @@ struct BackupCard: View {
             }
             .buttonStyle(.plain)
             .padding(12)
-            .background(theme.bubble, in: .rect(cornerRadius: Corner.block))
+            .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: Corner.block))
         }
     }
 }

@@ -2,7 +2,7 @@ import SwiftUI
 import ZuChatCore
 
 struct ModelPicker: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.closePanel) private var close
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
@@ -14,7 +14,18 @@ struct ModelPicker: View {
     var body: some View {
         let providers = engine.settings.providers.filter { $0.enabled && $0.models.contains { $0.type == .chat } }
         ScrollViewReader { reader in
-            NavigationStack {
+            VStack(spacing: 0) {
+                PanelTitle("Select Model")
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Enter model name to search", text: $query)
+                    if !query.isEmpty { Button("Clear", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary) }
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+                .background(.quaternary, in: .capsule)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
                 List {
                     if providers.isEmpty { Text("No available AI providers, please add in settings").foregroundStyle(.secondary) }
                     let favourites = engine.settings.favourites.compactMap(engine.settings.model)
@@ -37,13 +48,11 @@ struct ModelPicker: View {
                         }
                     }
                 }
-                .listStyle(.insetGrouped)
+                .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Enter model name to search")
+                .scrollDismissesKeyboard(.immediately)
+                .frame(maxHeight: 520)
                 .autocorrectionDisabled()
-                .navigationTitle("Select Model")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
                 .safeAreaInset(edge: .bottom) {
                     if providers.count > 1 {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -66,7 +75,6 @@ struct ModelPicker: View {
                 }
             }
         }
-        .presentationDragIndicator(.visible)
     }
 
     private func isCollapsed(_ provider: Provider) -> Bool { query.isBlank && collapsed.contains(provider.id) }
@@ -87,6 +95,7 @@ struct ModelPicker: View {
         }
         .buttonStyle(.plain)
         .textCase(nil)
+        .listRowBackground(Color.clear)
     }
 
     private func row(_ model: Model) -> some View {
@@ -94,7 +103,7 @@ struct ModelPicker: View {
         return HStack(spacing: 12) {
             Button {
                 onSelect(model)
-                dismiss()
+                close()
             } label: { ModelLabel(model: model).contentShape(.rect) }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(model.id == selected ? .isSelected : [])
@@ -102,14 +111,16 @@ struct ModelPicker: View {
                 withAnimation { if isFavourite { engine.settings.favourites.removeAll { $0 == model.id } } else { engine.settings.favourites.append(model.id) } }
             }
             .labelStyle(.iconOnly)
+            // Hundreds of pieces of glass would slow the list down
             .buttonStyle(.borderless)
             .foregroundStyle(isFavourite ? .red : .secondary)
         }
-        .listRowBackground(model.id == selected ? theme.bubble : theme.card)
+        .listRowBackground(model.id == selected ? AnyView(RoundedRectangle(cornerRadius: Corner.block).fill(theme.bubble.opacity(0.7)).padding(.horizontal, 8)) : AnyView(Color.clear))
+        .listRowSeparator(.hidden)
         .contextMenu {
             Button("Provider Settings", systemImage: "gearshape") {
                 guard let provider = engine.settings.provider(of: model) else { return }
-                dismiss()
+                close()
                 app.path.append(.provider(provider.id))
             }
         }

@@ -4,6 +4,7 @@ import ZuChatCore
 /// The message box: text on top, and below it the model, thinking, attachments and send buttons
 struct Composer: View {
     @Environment(AppModel.self) private var app
+    @Environment(PanelHost.self) private var panels
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
     @Bindable var session: Session
@@ -68,7 +69,7 @@ struct Composer: View {
             .buttonStyle(.plain)
             .padding([.horizontal, .bottom], Corner.boxGap)
         }
-        .background { BoxGestures(motion: motion, isActive: !app.isDrawerOpen && app.path.isEmpty) { isFocused = true } }
+        .background { BoxGestures(motion: motion, isActive: !app.isDrawerOpen && app.path.isEmpty && !panels.isOpen) { isFocused = true } }
         // The gaps between the buttons belong to the box, not to the chat behind it
         .contentShape(.rect(cornerRadius: Corner.box))
         .onTapGesture { isFocused = true }
@@ -81,20 +82,16 @@ struct Composer: View {
         .padding(.bottom, isFocused ? 8 : 2)
         .animation(.smooth(duration: 0.3), value: isFocused)
         .modifier(Lifted(motion: motion))
-        .sheet(isPresented: $picksModel) {
+        .glassPanel(isPresented: $picksModel, from: .bottomLeading) {
             ModelPicker(selected: model?.id) { engine.setModel($0.id, in: session) }
         }
-        .sheet(isPresented: $picksReasoning) {
+        .glassPanel(isPresented: $picksReasoning, from: .bottomLeading) {
             ReasoningPicker(level: engine.settings.assistant(of: session.chat).reasoning) { engine.setReasoning($0, in: session) }
         }
-        .sheet(isPresented: $showsMore) {
+        .glassPanel(isPresented: $showsMore, from: .bottomTrailing) {
             MoreSheet(session: session) { source in
                 showsMore = false
-                // Another sheet can only open once this one is gone
-                Task {
-                    try? await Task.sleep(for: .milliseconds(450))
-                    attaching = source
-                }
+                attaching = source
             }
         }
         .fullScreenCover(isPresented: $editsReasoning) {
@@ -359,8 +356,8 @@ struct ReasoningPicker: View {
             Text("Not all models support depth adjustment. Refer to the model and provider documentation.")
                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
-        .padding(24)
-        .presentationDetents([.height(400)])
-        .presentationDragIndicator(.visible)
+        .padding(.horizontal, 24)
+        .padding(.top, 6)
+        .padding(.bottom, 28)
     }
 }

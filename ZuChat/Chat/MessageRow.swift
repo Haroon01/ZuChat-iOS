@@ -41,7 +41,7 @@ struct MessageRow: View {
                 if url.scheme == "zuchat-citation" { return openCitation(String(url.absoluteString.dropFirst(16)), message) }
                 return .systemAction
             })
-            .sheet(isPresented: $showsActions) { MessageActions(message: message, onPick: pick) }
+            .glassPanel(isPresented: $showsActions) { MessageActions(message: message, onPick: pick) }
             .sheet(isPresented: $showsText) { CopySheet(message: message) }
             .confirmation(
                 "Regenerate", isPresented: $asksRegenerate, button: "Confirm", role: nil,
@@ -169,7 +169,9 @@ struct MessageRow: View {
                 Text(message.createdAt.formatted(date: .abbreviated, time: .shortened)).font(.caption2).foregroundStyle(.tertiary).padding(.leading, 6)
             }
         }
-        .padding(.horizontal, -8)
+        .padding(.horizontal, 4)
+        .padding(.trailing, display.showsTime ? 10 : 0)
+        .glassEffect(theme.glass.interactive(), in: .capsule)
     }
 
     private func action(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
@@ -337,7 +339,7 @@ private struct CheckpointRow: View {
                         Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
                     }
                     .font(.footnote)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.glass)
                     .buttonBorderShape(.capsule)
                 }
                 .padding(14)
@@ -376,30 +378,23 @@ struct MessageActions: View {
     let onPick: (Choice) -> Void
 
     var body: some View {
-        List {
-            Section {
-                row("Select and Copy", "selection.pin.in.out", .select)
-                row("Edit", "pencil", .edit)
-                row("Create a fork", "arrow.triangle.branch", .fork)
-                row("Delete", "trash", .delete).foregroundStyle(.red)
-            } footer: {
-                VStack(spacing: 2) {
-                    Text(message.createdAt.formatted(date: .long, time: .shortened))
-                    if let name = message.modelID.flatMap(engine.settings.model)?.title ?? message.modelName { Text(name) }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 8)
+        PanelList {
+            row("Select and Copy", "selection.pin.in.out", .select)
+            row("Edit", "pencil", .edit)
+            row("Create a fork", "arrow.triangle.branch", .fork)
+            row("Delete", "trash", .delete).foregroundStyle(.red)
+            VStack(spacing: 2) {
+                Text(message.createdAt.formatted(date: .long, time: .shortened))
+                if let name = message.modelID.flatMap(engine.settings.model)?.title ?? message.modelName { Text(name) }
             }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
         }
-        .scrollContentBackground(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
-        .contentMargins(.top, 28, for: .scrollContent)
-        .presentationDetents([.height(340)])
-        .presentationDragIndicator(.visible)
     }
 
     private func row(_ title: String, _ symbol: String, _ choice: Choice) -> some View {
-        Button { onPick(choice) } label: { Label(title, systemImage: symbol).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
-            .buttonStyle(.plain)
+        PanelRow { onPick(choice) } label: { Label(title, systemImage: symbol) }
     }
 }

@@ -76,7 +76,7 @@ struct AssistantsPage: View {
             }
             Spacer(minLength: 0)
             Menu("More options", systemImage: "ellipsis") { actions(assistant) }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary).frame(width: 36, height: 44)
+                .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small).foregroundStyle(.secondary).frame(width: 36, height: 44)
         }
         .padding(.vertical, 4)
     }
@@ -138,6 +138,7 @@ private struct AddAssistantSheet: View {
             }
             .onAppear { isFocused = true }
         }
+        .scrollContentBackground(.hidden)
         .presentationDetents([.medium, .large])
     }
 
@@ -272,7 +273,7 @@ private struct TagSheet: View {
             List {
                 HStack {
                     TextField("New tag", text: $name).onSubmit(add)
-                    Button("Add", systemImage: "plus.circle.fill", action: add).labelStyle(.iconOnly).buttonStyle(.borderless).disabled(name.isBlank)
+                    Button("Add", systemImage: "plus.circle.fill", action: add).labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small).disabled(name.isBlank)
                 }
                 ForEach($engine.settings.tags) { $tag in
                     HStack {
@@ -298,6 +299,7 @@ private struct TagSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
         }
+        .scrollContentBackground(.hidden)
         .presentationDetents([.medium, .large])
     }
 

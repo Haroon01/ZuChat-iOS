@@ -11,7 +11,7 @@ struct BoxGestures: UIViewRepresentable {
 
     func makeUIView(context: Context) -> Anchor { Anchor() }
     func updateUIView(_ view: Anchor, context: Context) {
-        view.puller.motion = motion
+        (view.puller.motion, view.puller.isActive) = (motion, isActive)
         (view.mover.motion, view.mover.isActive, view.mover.onOpen) = (motion, isActive, onOpen)
     }
 
@@ -153,6 +153,7 @@ struct BoxGestures: UIViewRepresentable {
     final class Puller: UIScrollView, UIGestureRecognizerDelegate {
         weak var box: UIView?
         var motion: BoxMotion?
+        var isActive = true
         /// The top edge of the open keyboard in the window
         private var keyboardTop: Double?
 
@@ -180,7 +181,7 @@ struct BoxGestures: UIViewRepresentable {
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            guard recognizer === panGestureRecognizer, let window, let box else { return false }
+            guard isActive, recognizer === panGestureRecognizer, let window, let box else { return false }
             let place = touch.location(in: window), frame = box.convert(box.bounds, to: window)
             let isInside = frame.contains(place)
             // The keyboard starts to move when the finger is this far above it: at once on the box, and at the box's top edge elsewhere

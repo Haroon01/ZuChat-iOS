@@ -37,7 +37,7 @@ struct FilesPage: View {
                         asksDelete = true
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
                     .foregroundStyle(.secondary)
                 }
                 .contentShape(.rect)
@@ -137,6 +137,7 @@ private struct CleanSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
         }
+        .scrollContentBackground(.hidden)
         .presentationDetents([.medium, .large])
     }
 }

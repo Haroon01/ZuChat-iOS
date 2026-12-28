@@ -7,6 +7,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     /// Replaced by the real one as soon as iOS tells it
     @State private var screenCorner = 55.0
+    @State private var panels = PanelHost()
 
     var body: some View {
         @Bindable var app = app
@@ -24,8 +25,10 @@ struct RootView: View {
                 }
             }
             .background { ScreenCornerReader(radius: $screenCorner) }
+            .overlay { PanelLayer(screenCorner: screenCorner) }
             .overlay(alignment: .top) { if let toast = app.toast { ToastView(text: toast).padding(.top, 8) } }
         }
+        .environment(panels)
         .preferredColorScheme(engine.settings.colorMode.scheme)
         .autocorrectionDisabled(engine.settings.display.privateKeyboard)
         .onChange(of: phase) { if phase == .background { app.left() } }
@@ -75,6 +78,7 @@ private struct Destination: View {
 /// The chat list lies still under the main screen, which moves right to uncover it, by button or by swiping right anywhere on the chat
 private struct SideBySide<Main: View>: View {
     @Environment(AppModel.self) private var app
+    @Environment(PanelHost.self) private var panels
     @Environment(\.theme) private var theme
     let width: Double
     /// The main screen keeps the corners of the iPhone's screen when it moves
@@ -106,7 +110,7 @@ private struct SideBySide<Main: View>: View {
             }
             .modifier(Shift(slide: slide, width: width))
         }
-        .background { SwipeReader(isActive: app.path.isEmpty, isOpen: isShown, onStart: started, onChange: { slide.move($0 / width) }, onEnd: ended) }
+        .background { SwipeReader(isActive: app.path.isEmpty && !panels.isOpen, isOpen: isShown, onStart: started, onChange: { slide.move($0 / width) }, onEnd: ended) }
         .onChange(of: isShown, initial: true) {
             closeKeyboard()
             slide.settle(isShown)

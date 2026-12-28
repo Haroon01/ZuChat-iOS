@@ -64,10 +64,10 @@ struct ModelField: View {
             }
             .buttonStyle(.plain)
             if clears, model != nil {
-                Button("Clear", systemImage: "xmark.circle.fill") { id = nil }.labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+                Button("Clear", systemImage: "xmark.circle.fill") { id = nil }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small).foregroundStyle(.secondary)
             }
         }
-        .sheet(isPresented: $picks) { ModelPicker(selected: id) { id = $0.id } }
+        .glassPanel(isPresented: $picks) { ModelPicker(selected: id) { id = $0.id } }
     }
 }
 
@@ -86,6 +86,6 @@ struct ReasoningRow: View {
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         }
         .buttonStyle(.plain)
-        .sheet(isPresented: $picks) { ReasoningPicker(level: level) { level = $0 } }
+        .glassPanel(isPresented: $picks) { ReasoningPicker(level: level) { level = $0 } }
     }
 }

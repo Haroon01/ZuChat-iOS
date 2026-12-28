@@ -28,7 +28,7 @@ struct UsageLine: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .sheet(isPresented: $showsDetails) { details }
+        .glassPanel(isPresented: $showsDetails) { details }
     }
 
     private func item(_ symbol: String, _ text: String) -> some View {
@@ -50,8 +50,9 @@ private struct UsageSheet: View {
 
     var body: some View {
         let limit = modelID.flatMap(engine.settings.model).map(\.contextLength).flatMap { $0 > 0 ? $0 : nil }
-        NavigationStack {
-            List {
+        VStack(spacing: 0) {
+            PanelTitle("Usage")
+            PanelList {
                 VStack(alignment: .leading, spacing: 12) {
                     LabeledContent("Context") {
                         if let limit {
@@ -79,6 +80,7 @@ private struct UsageSheet: View {
                     }
                 }
                 .padding(.vertical, 4)
+                VStack(spacing: 14) {
                 if steps > 1 {
                     LabeledContent("Steps", value: steps.formatted())
                     LabeledContent("Total input", value: total.prompt.formatted())
@@ -87,11 +89,10 @@ private struct UsageSheet: View {
                 }
                 if let speed { LabeledContent("Speed", value: speed) }
                 if let seconds { LabeledContent("Duration", value: String(format: "%.1fs", seconds)) }
+                }
+                .padding(.top, 14)
             }
-            .navigationTitle("Usage")
-            .navigationBarTitleDisplayMode(.inline)
+            .padding(.horizontal, 10)
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 }

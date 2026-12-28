@@ -120,7 +120,13 @@ final class UseTests: Walk {
         var pixels = [UInt8](repeating: 0, count: 40 * 40 * 4)
         let context = CGContext(data: &pixels, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 160, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         context.draw(image, in: CGRect(x: 0, y: 0, width: 40, height: 40))
-        return [(20, 5), (20, 34), (8, 10)].map { x, y in (0..<3).map { Double(pixels[(y * 40 + x) * 4 + $0]) }.reduce(0, +) / 3 }
+        var tones: [Double] = []
+        for (x, y) in [(20, 5), (20, 34), (8, 10)] {
+            let start = (y * 40 + x) * 4
+            let sum = Int(pixels[start]) + Int(pixels[start + 1]) + Int(pixels[start + 2])
+            tones.append(Double(sum) / 3)
+        }
+        return tones
     }
 
     /// The buttons below the list keep their glass, however fast and from wherever the list is opened and closed

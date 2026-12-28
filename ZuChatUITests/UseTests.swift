@@ -247,12 +247,19 @@ final class UseTests: Walk {
         start("--light")
         openDrawer()
         tap("Everything Markdown can do")
-        // The list slides away first, which would close the keyboard again
         Thread.sleep(forTimeInterval: 2)
         let box = app.textViews["message"]
         let low = box.frame.minY
+        forget("keyboard.txt")
         box.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 8) {
+            print("BOX first tap: \(written("keyboard.txt") ?? "nothing happened") at \(box.frame)")
+            picture("use 30 no keyboard")
+            box.tap()
+            let second = app.keyboards.firstMatch.waitForExistence(timeout: 8)
+            print("BOX second tap: \(second) \(written("keyboard.txt") ?? "nothing happened")")
+            XCTFail("A tap did not open the keyboard")
+        }
         Thread.sleep(forTimeInterval: 1.5)
         XCTAssertFalse(app.buttons["Scroll to bottom"].exists, "The arrow is there with the keyboard")
         picture("use 30 keyboard")

@@ -24,6 +24,10 @@ struct BoxGestures: UIViewRepresentable {
         let mover = Mover()
         var motion: BoxMotion?
         private let finger = Finger()
+        #if DEBUG
+        /// What iOS said about the keyboard, for the tests
+        private var news: [String] = []
+        #endif
 
         init() {
             super.init(frame: .zero)
@@ -38,6 +42,12 @@ struct BoxGestures: UIViewRepresentable {
         @objc private func keyboardMoves(_ note: Notification) {
             guard let window, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             let height = height(over: window.convert(end, from: window.screen.coordinateSpace).minY, in: window)
+            #if DEBUG
+            if let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] {
+                news.append("\(Int(CACurrentMediaTime() * 1000) % 1_000_000) \(Int(height)) text \(window.firstText != nil) active \(puller.isActive())")
+                try? news.joined(separator: " | ").write(toFile: folder + "/keyboard.txt", atomically: true, encoding: .utf8)
+            }
+            #endif
             // Keyboards for other text are not for the box
             guard height == 0 || window.firstText?.isDescendant(of: page ?? window) == true && puller.isActive() else { return }
             finger.hasNews = true

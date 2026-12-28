@@ -17,10 +17,8 @@ struct RootView: View {
                 let width = space.size.width - 32
                 // Pages lie above both the chat and the list, which stay as they are until the page is gone
                 NavigationStack(path: $app.path) {
-                    SideBySide(width: width, corner: screenCorner) {
-                        // No navigation stack of its own: with one in another, iOS cannot find the pages
-                        ChatPage(session: app.session).id(app.session.id)
-                    }
+                    // No other navigation stack in this one: iOS would not find the pages
+                    Home(width: width, corner: screenCorner)
                     .toolbarVisibility(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { Destination(route: $0) }
                 }
@@ -76,35 +74,21 @@ private struct Destination: View {
     }
 }
 
-/// The chat list lies still under the main screen, which moves right to uncover it, by button or by swiping right anywhere on the chat
-private struct SideBySide<Main: View>: View {
+/// The chat with its list, and what moves them: a button, or a swipe to the right anywhere on the chat
+private struct Home: View {
     @Environment(AppModel.self) private var app
     @Environment(PanelHost.self) private var panels
-    @Environment(\.theme) private var theme
     let width: Double
-    /// The main screen keeps the corners of the iPhone's screen when it moves
     let corner: Double
-    @ViewBuilder let main: Main
     @State private var slide = Slide()
 
     var body: some View {
-        // Nothing here may read the progress, which changes with every frame, or whether the list is open: doing the chat again
-        // at the start of a movement would hold it up
-        ZStack(alignment: .leading) {
-            theme.drawer.ignoresSafeArea()
-            DrawerView()
-                .frame(width: width)
-                .ignoresSafeArea(edges: .bottom)
-                .modifier(Speaks(whenOpen: true))
-                .accessibilityAction(.escape) { settle(false) }
-            ZStack {
-                // The message box follows the keyboard by itself
-                main.ignoresSafeArea(.keyboard, edges: .bottom).modifier(Speaks(whenOpen: false))
-                Shade { settle(false) }.modifier(Shows(slide: slide))
-                SheetEdge(corner: corner, slide: slide)
-            }
-            .modifier(Shift(slide: slide, width: width))
+        SideBySide(slide: slide, width: width, corner: corner, onTap: { settle(false) }) {
+            DrawerView().ignoresSafeArea(edges: .bottom).accessibilityAction(.escape) { settle(false) }
+        } main: {
+            OpenChat()
         }
+        .ignoresSafeArea()
         .background {
             SwipeReader(
                 isActive: { [app, panels] in app.path.isEmpty && !panels.isOpen }, isOpen: { [app] in app.isDrawerOpen },
@@ -132,6 +116,12 @@ private struct SideBySide<Main: View>: View {
     }
 }
 
+/// Asks for the chat itself, so that another one does not touch anything else
+private struct OpenChat: View {
+    @Environment(AppModel.self) private var app
+    var body: some View { ChatPage(session: app.session).id(app.session.id) }
+}
+
 private extension UIApplication {
     func closeKeyboard() { sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 }
@@ -146,150 +136,6 @@ private struct Watcher: View {
             UIApplication.shared.closeKeyboard()
             onChange(app.isDrawerOpen)
         }
-    }
-}
-
-/// VoiceOver reads only the part that can be used
-private struct Speaks: ViewModifier {
-    @Environment(AppModel.self) private var app
-    let whenOpen: Bool
-    func body(content: Content) -> some View { content.accessibilityHidden(app.isDrawerOpen != whenOpen) }
-}
-
-/// Lies on the main screen while the list is open; a tap brings the screen back
-private struct Shade: View {
-    @Environment(AppModel.self) private var app
-    @Environment(\.theme) private var theme
-    let onTap: () -> Void
-
-    var body: some View {
-        Color.black
-            .opacity(theme.isDark ? 0.18 : 0.04)
-            .ignoresSafeArea()
-            .onTapGesture(perform: onTap)
-            .allowsHitTesting(app.isDrawerOpen)
-            .accessibilityHidden(true)
-    }
-}
-
-/// Makes the main screen a sheet that lies on the list: round corners, a shadow on the list and light along the edge.
-/// It paints over what is outside the corners, as clipping the screen would also cut the glass off from what is behind it.
-/// The corners are always there: at rest they lie outside the iPhone's own.
-private struct SheetEdge: View {
-    @Environment(\.theme) private var theme
-    let corner: Double
-    let slide: Slide
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: corner)
-        ZStack {
-            OutsideCorners(radius: corner).fill(theme.drawer, style: FillStyle(eoFill: true))
-            ZStack {
-                // Only what falls outside the sheet is wanted
-                shape
-                    .fill(.black.shadow(.drop(color: .black.opacity(theme.isDark ? 0.7 : 0.22), radius: 26, x: -6)))
-                    .mask { OutsideCorners(radius: corner, reach: 90).fill(style: FillStyle(eoFill: true)) }
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: theme.isDark ? [.white.opacity(0.42), .white.opacity(0.14), .white.opacity(0.26)] : [.black.opacity(0.16), .black.opacity(0.08), .black.opacity(0.14)],
-                        startPoint: .top, endPoint: .bottom
-                    ),
-                    lineWidth: 1
-                )
-                // The edge of a thick sheet catches the light
-                shape.inset(by: 1).strokeBorder(.white.opacity(theme.isDark ? 0.08 : 0.9), lineWidth: 1)
-            }
-            .compositingGroup()
-            .modifier(Shows(slide: slide))
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-/// How far the main screen is moved aside, from 0 to 1
-@MainActor @Observable private final class Slide {
-    private(set) var progress = 0.0
-    /// What is on screen now, which differs from the progress during an animation
-    @ObservationIgnored var visible = 0.0
-    @ObservationIgnored private var origin = 0.0
-    @ObservationIgnored private let haptics = UIImpactFeedbackGenerator(style: .soft)
-    #if DEBUG
-    @ObservationIgnored var samples: [String] = []
-    #endif
-
-    func start() {
-        haptics.prepare()
-        // A moving screen can be caught
-        origin = visible
-        set(origin)
-    }
-
-    func move(_ distance: Double) { set(min(max(origin + distance, 0), 1)) }
-
-    private func set(_ value: Double) {
-        var transaction = Transaction(animation: nil)
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { progress = value }
-    }
-
-    func tap() { haptics.impactOccurred() }
-
-    /// Goes on at the speed of the finger, in widths per second
-    func settle(_ open: Bool, speed: Double = 0) {
-        let end = open ? 1.0 : 0, distance = end - progress
-        guard distance != 0 else { return }
-        withAnimation(.interpolatingSpring(duration: 0.38, bounce: 0, initialVelocity: min(max(speed / distance, 0), 25))) { progress = end }
-        #if DEBUG
-        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
-        Task {
-            try? await Task.sleep(for: .seconds(0.9))
-            try? samples.joined(separator: " ").write(toFile: folder + "/slide.txt", atomically: true, encoding: .utf8)
-            samples = []
-        }
-        #endif
-    }
-}
-
-private struct Shift: ViewModifier {
-    let slide: Slide
-    let width: Double
-
-    func body(content: Content) -> some View { content.modifier(Moved(slide: slide, progress: slide.progress, width: width)) }
-
-    private struct Moved: ViewModifier, Animatable {
-        let slide: Slide
-        var progress: Double
-        let width: Double
-        var animatableData: Double { get { progress } set { progress = newValue } }
-
-        func body(content: Content) -> some View {
-            slide.visible = progress
-            #if DEBUG
-            slide.samples.append("\(Int(CACurrentMediaTime() * 1000)):\(Int(progress * width))")
-            #endif
-            // Never past the left edge, where the list would show on the other side
-            return content.offset(x: width * max(0, progress))
-        }
-    }
-}
-
-private struct Shows: ViewModifier {
-    let slide: Slide
-    func body(content: Content) -> some View { content.opacity(min(max(slide.progress, 0), 1)) }
-}
-
-/// A rectangle without the rounded rectangle of the same size inside it
-private nonisolated struct OutsideCorners: Shape {
-    let radius: Double
-    /// How far it goes on beyond the screen
-    var reach = 0.0
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path(rect.insetBy(dx: -reach, dy: -reach))
-        path.addPath(RoundedRectangle(cornerRadius: radius).path(in: rect))
-        return path
     }
 }
 

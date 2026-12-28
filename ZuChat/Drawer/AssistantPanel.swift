@@ -8,12 +8,23 @@ struct AssistantPanel: View {
     let selected: ID
     let onSelect: (ID) -> Void
     let onEdit: (ID) -> Void
+    let onAdd: () -> Void
     @State private var tags: Set<ID> = []
     @State private var height = 200.0
 
     var body: some View {
         VStack(spacing: 8) {
             Text("Assistants").font(.headline).accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .trailing) {
+                    Button("New Assistant", systemImage: "plus") { onAdd() }
+                        .labelStyle(.iconOnly)
+                        .font(.body.weight(.medium))
+                        .buttonStyle(.plain)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                        .padding(.trailing, Corner.boxGap + 4)
+                }
             if !engine.settings.tags.isEmpty { TagFilter(tags: $tags).padding(.horizontal, 12) }
             ScrollView {
                 VStack(spacing: 2) {

@@ -51,6 +51,9 @@ final class SheetController: UIViewController {
     /// Cuts the corners off
     private let sheet = UIView()
     private let shade = UIView()
+    /// The main screen gets out of focus as it leaves
+    private let blur = BlurView()
+    private let clock = FrameClock()
     private let edge = UIView()
     private let light = CAGradientLayer()
     private let line = CAShapeLayer()
@@ -67,6 +70,7 @@ final class SheetController: UIViewController {
         view.addSubview(carrier)
         carrier.addSubview(sheet)
         sheet.addSubview(main.view)
+        sheet.addSubview(blur)
         sheet.addSubview(shade)
         carrier.addSubview(edge)
         list.didMove(toParent: self)
@@ -111,7 +115,7 @@ final class SheetController: UIViewController {
         // The frame of a moved view must not be set
         carrier.bounds = CGRect(origin: .zero, size: bounds.size)
         carrier.center = CGPoint(x: bounds.midX, y: bounds.midY)
-        for part in [sheet, main.view!, shade, edge] where part.frame != carrier.bounds { part.frame = carrier.bounds }
+        for part in [sheet, main.view!, blur, shade, edge] where part.frame != carrier.bounds { part.frame = carrier.bounds }
         sheet.layer.cornerRadius = corner
         carrier.layer.shadowPath = UIBezierPath(roundedRect: carrier.bounds, cornerRadius: corner).cgPath
         CATransaction.begin()
@@ -127,6 +131,17 @@ final class SheetController: UIViewController {
         carrier.transform = CGAffineTransform(translationX: width * progress, y: 0)
         shade.alpha = progress * (isDark ? 0.099 : 0.033)
         edge.alpha = min(1, progress * 4)
+    }
+
+    /// Under a finger. iOS cannot move a blur by itself, so it follows the sheet from frame to frame while that is on its way.
+    func focus(_ progress: Double) { blur.strength = progress * 0.32 }
+
+    func followFocus(_ on: Bool) {
+        guard on else { return clock.stop() }
+        clock.start { [weak self] _ in
+            guard let self else { return }
+            focus(min(max(visible, 0), 1))
+        }
     }
 
     /// Where the sheet is on screen now
@@ -166,12 +181,17 @@ extension UISpringTimingParameters {
         stop()
         origin = now
         sheet?.place(now)
+        sheet?.focus(now)
         #if DEBUG
         record()
         #endif
     }
 
-    func move(_ distance: Double) { sheet?.place(min(max(origin + distance, 0), 1)) }
+    func move(_ distance: Double) {
+        let new = min(max(origin + distance, 0), 1)
+        sheet?.place(new)
+        sheet?.focus(new)
+    }
 
     func tap() { haptics.impactOccurred() }
 
@@ -187,8 +207,14 @@ extension UISpringTimingParameters {
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(distance) > 0.001 ? speed / distance : 0))
         animator.isInterruptible = true
         animator.addAnimations { sheet.place(end) }
+        animator.addCompletion { [weak self] _ in
+            guard let self, self.animator === animator else { return }
+            sheet.followFocus(false)
+            sheet.focus(end)
+        }
         animator.startAnimation()
         self.animator = animator
+        sheet.followFocus(true)
         #if DEBUG
         record()
         Task {
@@ -201,6 +227,7 @@ extension UISpringTimingParameters {
     private func stop() {
         if let animator, animator.state == .active { animator.stopAnimation(true) }
         animator = nil
+        sheet?.followFocus(false)
     }
 
     #if DEBUG

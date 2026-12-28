@@ -94,7 +94,7 @@ struct AssistantsPage: View {
     }
 }
 
-private struct AddAssistantSheet: View {
+struct AddAssistantSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine

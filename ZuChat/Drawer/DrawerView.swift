@@ -22,39 +22,31 @@ struct DrawerView: View {
     @State private var isSelecting = false
     @State private var selected: Set<ID> = []
     @FocusState private var isSearching: Bool
+    @State private var bars = DrawerBars()
+    @State private var adds = false
 
     var body: some View {
         // The chats run on under the glass at the top and the bottom, which would have nothing to bend on a plain background
-        list
-            .safeAreaBar(edge: .top, spacing: 0) {
-                VStack(spacing: 10) {
-                    BackupCard().padding(.horizontal, 12)
-                    profile
-                    search
-                    if let undo = app.undo {
-                        HStack {
-                            Text(undo == 1 ? "Chat deleted" : "\(undo) chats deleted").font(.subheadline.weight(.medium)).monospacedDigit()
-                            Spacer()
-                            Button("Undo") { app.undoRemoving() }.font(.subheadline.weight(.semibold)).buttonStyle(.glass)
-                        }
-                        .padding(.leading, 18)
-                        .padding(.trailing, 6)
-                        .frame(height: 46)
-                        .glassEffect(theme.glass, in: .capsule)
-                        .padding(.horizontal, 12)
-                        .transition(.scale(scale: 0.9).combined(with: .opacity))
-                    }
-                    Group { if isSelecting { selection } else if query.isBlank { folders } else { scope } }.transition(.opacity)
-                }
-                .padding(.top, 8)
-                .padding(.bottom, 6)
-            }
-            .safeAreaBar(edge: .bottom, spacing: 0) { bottom }
+        GeometryReader { space in
+            list(inset: space.safeAreaInsets.top)
+                .overlay(alignment: .top) { DrawerTop(bars: bars, inset: space.safeAreaInsets.top) { top } }
+                .overlay(alignment: .bottom) { DrawerBottom(bars: bars, picks: $picksAssistant) { isSearching = false } onAdd: { adds = true } }
+                .ignoresSafeArea()
+        }
         .animation(.snappy, value: query.isBlank)
-        .onChange(of: app.isDrawerOpen) { 
+        // What is there to do now must be in view
+        .onChange(of: isSelecting || isSearching || !query.isBlank || app.undo != nil) { _, isBusy in if isBusy { bars.reset() } }
+        .onChange(of: app.isDrawerOpen) {
             guard !app.isDrawerOpen else { return }
+            bars.reset()
             if isSelecting { endSelection() }
             picksAssistant = false
+        }
+        .sheet(isPresented: $adds) {
+            AddAssistantSheet {
+                engine.settings.assistants.append($0)
+                app.select(assistant: $0.id)
+            }
         }
         .textPrompt("Nickname", isPresented: $asksNickname, text: $text, placeholder: "Nickname") { engine.settings.display.nickname = $0.trimmed }
         .textPrompt(renamed == nil ? "New Folder" : "Rename Folder", isPresented: $asksName, text: $text, placeholder: "Folder name") { name in
@@ -72,6 +64,28 @@ struct DrawerView: View {
     }
 
     // MARK: Top
+
+    private var top: some View {
+        VStack(spacing: 10) {
+            search
+            if let undo = app.undo {
+                HStack {
+                    Text(undo == 1 ? "Chat deleted" : "\(undo) chats deleted").font(.subheadline.weight(.medium)).monospacedDigit()
+                    Spacer()
+                    Button("Undo") { app.undoRemoving() }.font(.subheadline.weight(.semibold)).buttonStyle(.glass)
+                }
+                .padding(.leading, 18)
+                .padding(.trailing, 6)
+                .frame(height: 46)
+                .glassEffect(theme.glass, in: .capsule)
+                .padding(.horizontal, 12)
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
+            }
+            Group { if isSelecting { selection } else if query.isBlank { folders } else { scope } }.transition(.opacity)
+        }
+        .padding(.top, 6)
+        .padding(.bottom, 6)
+    }
 
     private var profile: some View {
         HStack(spacing: 12) {
@@ -285,10 +299,17 @@ struct DrawerView: View {
         return days
     }
 
-    private var list: some View {
+    private func list(inset: Double) -> some View {
         let days = days
         return ScrollViewReader { reader in
             ScrollView {
+                VStack(spacing: 10) {
+                    BackupCard().padding(.horizontal, 12)
+                    profile
+                }
+                .padding(.top, 8)
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { bars.profile = $0 + 4 }
+                Room(bars: bars)
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if days.isEmpty {
                         Text(found == nil ? "No Chats" : "No results").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 40)
@@ -308,12 +329,28 @@ struct DrawerView: View {
                     }
                 }
                 .padding(.horizontal, 12)
-                .padding(.bottom, 12)
             }
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .contentMargins(.top, inset, for: .scrollContent)
+            .contentMargins(.bottom, DrawerBottom.height + 12, for: .scrollContent)
+            .scrollEdgeEffectHidden(true, for: .top)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .scrollDismissesKeyboard(.immediately)
+            .onScrollGeometryChange(for: Place.self) { Place(now: $0.contentOffset.y + $0.contentInsets.top, end: $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height) } action: { _, new in
+                bars.scrolls(to: new.now, end: new.end)
+            }
+            .onScrollPhaseChange { _, new in bars.changes(to: new) }
             .onAppear { reader.scrollTo(app.session.id) }
         }
+    }
+
+    private struct Place: Equatable {
+        let now, end: Double
+    }
+
+    /// As high as the bar that lies over it. Not read in the list itself, which would be done again.
+    private struct Room: View {
+        let bars: DrawerBars
+        var body: some View { Color.clear.frame(height: max(0, bars.height)) }
     }
 
     private func row(_ chat: ChatSummary) -> some View {
@@ -381,67 +418,6 @@ struct DrawerView: View {
             rest = rest[rest.index(after: end)...]
         }
         return result + AttributedString(rest)
-    }
-
-    // MARK: Bottom
-
-    private var bottom: some View {
-        let assistant = engine.settings.assistant
-        // One piece of glass for iOS to draw, whose drops run into each other when one is pulled
-        return GlassEffectContainer(spacing: 7) {
-            VStack(spacing: 8) {
-            if assistant.memory, engine.memory.status[assistant.memoryID]?.isRunning == true {
-                Button { app.path.append(.memory(assistant.id)) } label: {
-                    HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Dreaming…").font(.footnote.weight(.medium)); Spacer() }
-                        .padding(.horizontal, 16)
-                        .frame(height: 38)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-            }
-            assistantButton(assistant)
-            HStack(spacing: 8) {
-                action("Assistant Settings", "person.2", .assistants)
-                action("Statistics", "chart.bar", .statistics)
-                action("Settings", "gearshape", .settings)
-            }
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 24)
-    }
-
-    private func assistantButton(_ assistant: Assistant) -> some View {
-        Button {
-            isSearching = false
-            picksAssistant = true
-        } label: {
-            HStack(spacing: 12) {
-                AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
-                Text(assistant.title).font(.body.weight(.medium)).lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .frame(height: 40)
-        }
-        .glassButton(theme.glass)
-        .accessibilityHint("Changes the assistant")
-        .glassPanel(isPresented: $picksAssistant) {
-            AssistantPanel(selected: assistant.id) { id in
-                picksAssistant = false
-                if id != assistant.id { app.select(assistant: id) }
-            } onEdit: { id in
-                picksAssistant = false
-                app.path.append(.assistant(id))
-            }
-        }
-    }
-
-    private func action(_ title: String, _ symbol: String, _ route: Route) -> some View {
-        Button { app.path.append(route) } label: {
-            Image(systemName: symbol).font(.body.weight(.medium)).frame(maxWidth: .infinity).frame(height: 32)
-        }
-        .glassButton(theme.glass)
-        .accessibilityLabel(title)
     }
 }
 

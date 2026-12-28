@@ -43,7 +43,7 @@ read once a day, splits that into input and output, and gives an estimate (marke
 
 GitHub builds every push with Xcode 27 and attaches `ZuChat.ipa`, the log and pictures of every page to pre-releases named
 after the branch. The release with the app is called ZuChat and shows the newest file of `changelog/`. Each
-release gets its own `release-YYYY-MM-DD-HHMM.md` (UK time) with everything that changed since the one before. `swift test --package-path Core` tests the core on a Mac or on Linux.
+release gets its own `release-YYYY-MM-DD-HHMM.md` (UTC) with everything that changed since the one before. `swift test --package-path Core` tests the core on a Mac or on Linux.
 
 ## Backups from Android
 

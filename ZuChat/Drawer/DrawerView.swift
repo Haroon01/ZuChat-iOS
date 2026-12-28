@@ -56,7 +56,7 @@ struct DrawerView: View {
             if isSelecting { endSelection() }
             picksAssistant = false
         }
-        .textPrompt("Edit Nickname", isPresented: $asksNickname, text: $text, placeholder: "Nickname") { engine.settings.display.nickname = $0.trimmed }
+        .textPrompt("Nickname", isPresented: $asksNickname, text: $text, placeholder: "Nickname") { engine.settings.display.nickname = $0.trimmed }
         .textPrompt(renamed == nil ? "New Folder" : "Rename Folder", isPresented: $asksName, text: $text, placeholder: "Folder name") { name in
             guard let name = name.trimmed.nonBlank else { return }
             if let renamed { engine.rename(renamed, name) } else { engine.addFolder(name) }
@@ -204,6 +204,7 @@ struct DrawerView: View {
     private var folders: some View {
         HStack(spacing: 4) {
             ScrollView(.horizontal, showsIndicators: false) {
+                GlassEffectContainer(spacing: 4) {
                 HStack(spacing: 6) {
                     chip("Chat", nil, app.folder == nil) { app.folder = nil }
                     ForEach(ownFolders) { folder in
@@ -228,6 +229,7 @@ struct DrawerView: View {
                     }
                 }
                 .padding(.leading, 12)
+                }
             }
             Menu("Sort chats", systemImage: "arrow.up.arrow.down") {
                 @Bindable var engine = engine
@@ -289,7 +291,7 @@ struct DrawerView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if days.isEmpty {
-                        Text(found == nil ? "No conversations" : "No results").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 40)
+                        Text(found == nil ? "No Chats" : "No results").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 40)
                     }
                     ForEach(days) { day in
                         HStack(spacing: 6) {
@@ -385,7 +387,9 @@ struct DrawerView: View {
 
     private var bottom: some View {
         let assistant = engine.settings.assistant
-        return VStack(spacing: 8) {
+        // One piece of glass for iOS to draw, whose drops run into each other when one is pulled
+        return GlassEffectContainer(spacing: 7) {
+            VStack(spacing: 8) {
             if assistant.memory, engine.memory.status[assistant.memoryID]?.isRunning == true {
                 Button { app.path.append(.memory(assistant.id)) } label: {
                     HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Dreaming…").font(.footnote.weight(.medium)); Spacer() }
@@ -396,13 +400,11 @@ struct DrawerView: View {
                 .buttonStyle(.plain)
             }
             assistantButton(assistant)
-            // Drops that touch when one is pulled run into each other
-            GlassEffectContainer(spacing: 7) {
-                HStack(spacing: 8) {
-                    action("Assistant Settings", "person.2", .assistants)
-                    action("Statistics", "chart.bar", .statistics)
-                    action("Settings", "gearshape", .settings)
-                }
+            HStack(spacing: 8) {
+                action("Assistant Settings", "person.2", .assistants)
+                action("Statistics", "chart.bar", .statistics)
+                action("Settings", "gearshape", .settings)
+            }
             }
         }
         .padding(.horizontal, 12)

@@ -28,7 +28,7 @@ struct AssistantMemoryPage: View {
                         Text("No memories yet").font(.headline)
                         Text(value.memory ? "The assistant will remember what you tell it as you chat. You can also tap + to add one" : "Memory is off for this assistant. Turn it on to let it remember what you tell it")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        if !value.memory { Button("Settings") { withAnimation { showsSettings = true } }.buttonStyle(.glass).buttonBorderShape(.capsule).padding(.top, 4) }
+                        if !value.memory { Button("Settings") { withAnimation { showsSettings = true } }.buttonStyle(.bordered).buttonBorderShape(.capsule).padding(.top, 4) }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
@@ -37,20 +37,16 @@ struct AssistantMemoryPage: View {
                     Section(Self.title(folder)) {
                         ForEach(files) { file in
                             NavigationLink(value: Route.memoryFile(bank: bank, path: file.path)) {
-                                HStack {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(file.title).font(.body.weight(.medium))
                                     if !file.description.isEmpty { Text(file.description).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
                                     Text("Updated \(file.updatedAt.formatted(.relative(presentation: .named)))").font(.caption2).foregroundStyle(.tertiary)
                                 }
-                                Spacer(minLength: 0)
-                                Menu("More options", systemImage: "ellipsis") {
-                                    Button("Delete", systemImage: "trash", role: .destructive) {
-                                        deleted = file
-                                        asksDelete = true
-                                    }
-                                }
-                                .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small).foregroundStyle(.secondary).frame(width: 36, height: 44)
+                            }
+                            .contextMenu {
+                                Button("Delete", systemImage: "trash", role: .destructive) {
+                                    deleted = file
+                                    asksDelete = true
                                 }
                             }
                             .swipeActions {
@@ -66,7 +62,7 @@ struct AssistantMemoryPage: View {
             }
         }
         .toolbar { if !showsSettings { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { app.path.append(.memoryFile(bank: bank, path: nil)) } } } }
-        .confirmation("Confirm Delete", isPresented: $asksDelete, message: "\(deleted?.title ?? "") will be deleted.") {
+        .confirmation("Delete “\(deleted?.title ?? "")”?", isPresented: $asksDelete, message: "This memory cannot be brought back.") {
             guard let deleted else { return }
             _ = try? engine.store.deleteMemory(bank, deleted.path)
             load(bank)
@@ -92,25 +88,27 @@ struct AssistantMemoryPage: View {
     @ViewBuilder private func settings(_ assistant: Binding<Assistant>) -> some View {
         let value = assistant.wrappedValue
         Section {
-            SwitchRow("Memory", "When memory is enabled, the assistant remembers what you tell it and uses it in later conversations. Memories are organized once a chat pauses. The model has to support tool calls", isOn: assistant.memory)
+            SwitchRow("Memory", isOn: assistant.memory)
             if value.memory {
-                SwitchRow("Global Memory", "Use global shared memory instead of assistant-isolated memory. When enabled, all assistants share the same memory storage", isOn: assistant.sharedMemory)
-                SwitchRow("Auto dream", "Turn chats into memories once they pause. When off, this only happens when you tap Dream now", isOn: assistant.autoMemory)
+                SwitchRow("Global Memory", isOn: assistant.sharedMemory)
+                SwitchRow("Dream Automatically", isOn: assistant.autoMemory)
             }
-        } footer: { if value.memory { Text("Memories are organized while the app is open.") } }
-        Section { SwitchRow("Reference Recent Chats", "When enabled, allows the assistant to search past conversations for relevant information", isOn: assistant.recentChats) }
+        } footer: {
+            Text("The assistant remembers what you tell it and uses it in later chats. The model has to support tool calls." + (value.memory ? " Global Memory is shared by all assistants that have it on. Dreaming turns chats into memories once they pause, while the app is open; when it is not automatic, tap Dream Now." : ""))
+        }
+        Section { SwitchRow("Reference Recent Chats", isOn: assistant.recentChats) } footer: { Text("Lets the assistant search your past chats.") }
         Section {
-            SwitchRow("Time Reminder", "Automatically inject time reminders before messages with large time gaps to help AI understand conversation intervals", isOn: assistant.timeReminder)
+            SwitchRow("Time Reminder", isOn: assistant.timeReminder)
             if value.timeReminder {
                 HStack {
-                    RowLabel("Time reminder interval", "Insert a reminder when the message gap exceeds this interval. Always remind before the first user message.")
+                    RowLabel("After a Gap of")
                     Spacer()
                     TextField("60", text: .number(Binding { value.timeReminderMinutes } set: { if let minutes = $0, minutes > 0 { assistant.wrappedValue.timeReminderMinutes = minutes } }))
                         .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 54)
                     Text("min").foregroundStyle(.secondary)
                 }
             }
-        }
+        } footer: { Text("Tells the model the time at the start of a chat, and when some time has passed between two messages.") }
     }
 }
 
@@ -129,7 +127,7 @@ private struct DreamingCard: View {
             }
             Spacer()
             if status.isRunning { ProgressView() } else {
-                Button(status.last?.error == nil ? "Dream now" : "Retry") { engine.memory.organise(bank) }.buttonStyle(.glass).buttonBorderShape(.capsule).font(.footnote.weight(.medium))
+                Button(status.last?.error == nil ? "Dream Now" : "Retry") { engine.memory.organise(bank) }.buttonStyle(.bordered).buttonBorderShape(.capsule).font(.footnote.weight(.medium))
             }
         }
         .padding(.vertical, 2)
@@ -185,7 +183,7 @@ struct MemoryFilePage: View {
                 }
             }
         }
-        .confirmation("Confirm Delete", isPresented: $asksDelete, message: "\(file?.title ?? "") will be deleted.") {
+        .confirmation("Delete “\(file?.title ?? "")”?", isPresented: $asksDelete, message: "This memory cannot be brought back.") {
             if let path { _ = try? engine.store.deleteMemory(bank, path) }
             dismiss()
         }

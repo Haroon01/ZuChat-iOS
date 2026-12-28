@@ -49,7 +49,7 @@ struct SafeModeView: View {
                 settings = try store.loadSettings()
             } catch { message = error.localizedDescription }
         }
-        .fileMover(isPresented: $saves, file: backup) { if case .success = $0 { message = "Backup successful" } }
+        .fileMover(isPresented: $saves, file: backup) { if case .success = $0 { message = "The backup is saved" } }
         .fileImporter(isPresented: $opens, allowedContentTypes: [.zip]) { picked in
             guard let url = try? picked.get() else { return }
             chosen = url
@@ -58,7 +58,7 @@ struct SafeModeView: View {
                 asksRestore = true
             }
         }
-        .confirmation("Import from File", isPresented: $asksRestore, button: "Confirm", message: "Importing a backup will overwrite app data. Continue?") { if let chosen { restore(chosen) } }
+        .confirmation("Restore This Backup?", isPresented: $asksRestore, button: "Restore", message: "It replaces the settings and chats in the app.") { if let chosen { restore(chosen) } }
     }
 
     private func export() {
@@ -78,7 +78,7 @@ struct SafeModeView: View {
             defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
             let restored = try await Task.detached { try store.restore(url, .init(), keeping: settings) }.value
             if let new = restored.settings { self.settings = new }
-            message = "Restore successful: \(restored.chats) chats"
+            message = "Backup restored: \(restored.chats) chats"
         }
     }
 

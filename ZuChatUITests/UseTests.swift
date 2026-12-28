@@ -7,7 +7,7 @@ final class UseTests: Walk {
         openDrawer()
         tap("Choosing a laptop")
         tap("Under £500")
-        tap("Submit")
+        tap("Send Answers")
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5) || app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'made-up reply'")).firstMatch.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 5)
         picture("use 1 answered")

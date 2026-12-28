@@ -15,18 +15,18 @@ struct AssistantPromptsPage: View {
                 HStack {
                     Text("Available variables: ").font(.footnote).foregroundStyle(.secondary)
                     Spacer()
-                    Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { isFullScreen = true }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
+                    Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { isFullScreen = true }.iconInRow()
                 }
                 FlowLayout(spacing: 6) {
                     ForEach(Placeholders.names, id: \.key) { name in
                         Button { assistant.wrappedValue.systemPrompt += "{{\(name.key)}}" } label: { Badge(text: "\(name.title): {{\(name.key)}}", color: theme.accent) }.buttonStyle(.plain)
                     }
                 }
-                SwitchRow("Per-Conversation System Prompt", "Allow each conversation to override the assistant's system prompt", isOn: assistant.allowsChatPrompt)
-            } header: { Text("System Prompt") }
+                SwitchRow("System Prompt per Chat", isOn: assistant.allowsChatPrompt)
+            } header: { Text("System Prompt") } footer: { Text("Lets a chat have a system prompt of its own instead of this one.") }
             Section {
                 TextField("{{ message }}", text: assistant.template, axis: .vertical).font(.callout.monospaced()).lineLimit(2...10).plainInput()
-                if value.template != "{{ message }}" { Button("Reset to default") { assistant.wrappedValue.template = "{{ message }}" } }
+                if value.template != "{{ message }}" { Button("Reset") { assistant.wrappedValue.template = "{{ message }}" } }
                 if value.template.firstMatch(of: /\{\{-?\s*message/) == nil {
                     Label("Template does not contain {{ message }}, user messages will not be sent", systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.red)
                 }
@@ -51,7 +51,7 @@ struct AssistantPromptsPage: View {
                                 Text("Assistant").tag(Role.assistant)
                             }
                             .pickerStyle(.segmented)
-                            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { assistant.wrappedValue.presets.removeAll { $0.id == message.id } } }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
+                            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { assistant.wrappedValue.presets.removeAll { $0.id == message.id } } }.iconInRow()
                         }
                         TextField("Content", text: Binding { message.text } set: { preset(message, assistant, \.parts).wrappedValue = [.text($0)] }, axis: .vertical).lineLimit(1...10)
                     }
@@ -88,7 +88,6 @@ struct AssistantPromptsPage: View {
 private struct RegexRow: View {
     @Binding var rule: RegexRule
     let onDelete: () -> Void
-    @State private var asksDelete = false
 
     var body: some View {
         DisclosureGroup {
@@ -98,12 +97,11 @@ private struct RegexRow: View {
             FieldRow(title: "Replace String", axis: .vertical, text: $rule.replacement).plainInput()
             Toggle("User", isOn: scope(.user))
             Toggle("Assistant", isOn: scope(.assistant))
-            SwitchRow("Visual Only", "Affects display only, not actual message", isOn: $rule.visualOnly)
-            Button("Delete", systemImage: "trash", role: .destructive) { asksDelete = true }
+            SwitchRow("Only Change What Is Shown", isOn: $rule.visualOnly)
+            Button("Delete", systemImage: "trash", role: .destructive) { onDelete() }
         } label: {
             Toggle(rule.name.nonBlank ?? "Unnamed", isOn: $rule.enabled).padding(.trailing, 8)
         }
-        .confirmation("Confirm Delete", isPresented: $asksDelete, message: "Are you sure you want to delete \"\(rule.name.nonBlank ?? "Unnamed")\"? This action cannot be undone.", action: onDelete)
     }
 
     private func scope(_ scope: RegexScope) -> Binding<Bool> {

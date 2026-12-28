@@ -48,7 +48,7 @@ struct ProvidersPage: View {
                 app.path.append(.provider($0.id))
             }
         }
-        .confirmation("Confirm Delete", isPresented: $asksDelete, message: "Are you sure you want to delete this provider? This action cannot be undone.") {
+        .confirmation("Delete This Provider?", isPresented: $asksDelete, message: "Its API key and models are deleted too. This cannot be undone.") {
             if let deleted { withAnimation { engine.settings.providers.removeAll { $0.id == deleted.id } } }
         }
     }
@@ -126,7 +126,7 @@ private struct ConnectionFields: View {
 
     var body: some View {
         Section {
-            SwitchRow("Enable", isOn: $provider.enabled)
+            SwitchRow("Enabled", isOn: $provider.enabled)
             FieldRow(title: "Name", text: $provider.name)
             VStack(alignment: .leading, spacing: 6) {
                 Text("API Key").font(.footnote).foregroundStyle(.secondary)
@@ -136,15 +136,15 @@ private struct ConnectionFields: View {
                     }
                     .accessibilityLabel("API Key")
                     .plainInput()
-                    Button(showsKey ? "Hide" : "Show", systemImage: showsKey ? "eye.slash" : "eye") { showsKey.toggle() }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
+                    Button(showsKey ? "Hide" : "Show", systemImage: showsKey ? "eye.slash" : "eye") { showsKey.toggle() }.iconInRow()
                 }
             }
             .padding(.vertical, 2)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    FieldRow(title: "API Base Url", text: $provider.baseURL).plainInput()
+                    FieldRow(title: "Base URL", text: $provider.baseURL).plainInput()
                     if provider.baseURL != provider.kind.defaultURL, !provider.isBuiltIn {
-                        Button("Reset to default", systemImage: "arrow.uturn.backward") { provider.baseURL = provider.kind.defaultURL }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
+                        Button("Reset", systemImage: "arrow.uturn.backward") { provider.baseURL = provider.kind.defaultURL }.iconInRow()
                     }
                 }
                 if URL(string: provider.baseURL)?.host() == nil { Text("Invalid address").font(.caption).foregroundStyle(.red) }
@@ -191,8 +191,6 @@ struct ProviderPage: View {
     @State private var asksDelete = false
     @State private var picksModels = false
     @State private var editedModel: Model?
-    @State private var deletedModel: Model?
-    @State private var asksDeleteModel = false
 
     var body: some View {
         let saved = engine.settings.providers.first { $0.id == id }
@@ -221,8 +219,8 @@ struct ProviderPage: View {
                     }
                 case .models:
                     ProviderModels(id: id, picks: $picksModels, edited: $editedModel) {
-                        deletedModel = $0
-                        asksDeleteModel = true
+                        let gone = $0.id
+                        withAnimation { engine.binding(provider: id).wrappedValue.models.removeAll { $0.id == gone } }
                     }
                 }
             }
@@ -235,7 +233,7 @@ struct ProviderPage: View {
         // Leaving keeps what was typed
         .onDisappear { if draft?.name.isBlank == false { save(quietly: true) } }
         .sheet(isPresented: $tests) { if let provider = draft ?? saved { TestSheet(provider: provider) } }
-        .confirmation("Confirm Delete", isPresented: $asksDelete, message: "Are you sure you want to delete this provider? This action cannot be undone.") {
+        .confirmation("Delete This Provider?", isPresented: $asksDelete, message: "Its API key and models are deleted too. This cannot be undone.") {
             draft = nil
             // The page may have been opened from the chat, without another one below it
             if !app.path.isEmpty { app.path.removeLast() }
@@ -249,9 +247,6 @@ struct ProviderPage: View {
                 if let index = provider.models.firstIndex(where: { $0.id == new.id }) { provider.models[index] = new } else { provider.models.append(new) }
                 engine.settings.update(provider)
             }
-        }
-        .confirmation("Confirm Delete", isPresented: $asksDeleteModel, message: "Are you sure you want to delete \"\(deletedModel?.title ?? "")\"? This action cannot be undone.") {
-            withAnimation { engine.binding(provider: id).wrappedValue.models.removeAll { $0.id == deletedModel?.id } }
         }
     }
 
@@ -278,19 +273,19 @@ private struct QuotaFields: View {
 
     var body: some View {
         Section {
-            SwitchRow("Get account balance", isOn: $provider.quota.enabled)
+            SwitchRow("Show Account Balance", isOn: $provider.quota.enabled)
             if provider.quota.enabled {
                 DisclosureGroup("Request", isExpanded: $showsMore) {
                     Picker("Method", selection: $provider.quota.method) { ForEach(["GET", "POST"], id: \.self) { Text($0) } }
                     FieldRow(title: "URL", axis: .vertical, text: $provider.quota.url).plainInput()
-                    FieldRow(title: "Result Json Key", axis: .vertical, text: $provider.quota.resultPath).plainInput()
+                    FieldRow(title: "JSON Key of the Result", axis: .vertical, text: $provider.quota.resultPath).plainInput()
                     if provider.quota.method == "POST" { FieldRow(title: "Body", axis: .vertical, text: $provider.quota.body).plainInput() }
                     let headers = provider.quota.headers ?? []
                     ForEach(headers.indices, id: \.self) { index in
                         HStack {
                             TextField("Header Name", text: header(index, \.name))
                             TextField("Header Value", text: header(index, \.value))
-                            Button("Delete Header", systemImage: "minus.circle.fill", role: .destructive) { provider.quota.headers?.remove(at: index) }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
+                            Button("Delete Header", systemImage: "minus.circle.fill", role: .destructive) { provider.quota.headers?.remove(at: index) }.iconInRow()
                         }
                         .plainInput()
                     }
@@ -400,7 +395,7 @@ private struct ProviderModels: View {
                 Button { edited = model } label: { ModelLabel(model: model).contentShape(.rect) }
                     .buttonStyle(.plain)
                     .swipeActions {
-                        Button("Delete", systemImage: "trash") { onDelete(model) }.tint(.red)
+                        Button("Delete", systemImage: "trash", role: .destructive) { onDelete(model) }
                     }
             }
             .onMove { provider.wrappedValue.models.move(fromOffsets: $0, toOffset: $1) }
@@ -449,7 +444,7 @@ private struct AvailableModels: View {
             .overlay {
                 if let error { ContentUnavailableView("Could not load the models", systemImage: "wifi.exclamationmark", description: Text(error)) } else if models == nil { ProgressView() }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Enter model name to filter")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
             .autocorrectionDisabled()
             .navigationTitle("Available Models")
             .navigationBarTitleDisplayMode(.inline)
@@ -519,7 +514,7 @@ private struct ModelEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isNew ? "Add" : "Confirm", systemImage: "checkmark") {
+                    Button(isNew ? "Add" : "Done", systemImage: "checkmark") {
                         model.slug = model.slug.trimmed
                         onSave(model)
                         dismiss()

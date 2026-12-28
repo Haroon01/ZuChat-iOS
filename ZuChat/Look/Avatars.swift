@@ -175,17 +175,17 @@ struct AvatarEditor: View {
                         Image(systemName: "pencil")
                             .font(.system(size: size * 0.16, weight: .semibold))
                             .frame(width: size * 0.32, height: size * 0.32)
-                            .glassEffect(.regular, in: .circle)
+                            .background(.regularMaterial, in: .circle)
                     }
                 }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Change avatar")
         .confirmationDialog("Change Avatar", isPresented: $isAsking, titleVisibility: .visible) {
-            Button("Pick Image") { picksPhoto = true }
-            Button("Pick Emoji") { text = ""; asksEmoji = true }
-            Button("Input URL") { text = ""; asksURL = true }
-            Button("Reset") { avatar = .none }
+            Button("Choose Photo") { picksPhoto = true }
+            Button("Choose Emoji") { text = ""; asksEmoji = true }
+            Button("Enter Web Address") { text = ""; asksURL = true }
+            Button("Remove Avatar", role: .destructive) { avatar = .none }
         }
         .photosPicker(isPresented: $picksPhoto, selection: $photo, matching: .images)
         .onChange(of: photo) {
@@ -198,8 +198,8 @@ struct AvatarEditor: View {
                 avatar = .image(file)
             }
         }
-        .textPrompt("Pick Emoji", isPresented: $asksEmoji, text: $text, placeholder: "🙂") { if let first = $0.trimmed.first { avatar = .emoji(String(first)) } }
-        .textPrompt("Input Image URL", isPresented: $asksURL, text: $text, placeholder: "https://") { if let url = $0.trimmed.nonBlank { avatar = .image(url) } }
+        .textPrompt("Choose Emoji", isPresented: $asksEmoji, text: $text, placeholder: "🙂") { if let first = $0.trimmed.first { avatar = .emoji(String(first)) } }
+        .textPrompt("Address of the Picture", isPresented: $asksURL, text: $text, placeholder: "https://") { if let url = $0.trimmed.nonBlank { avatar = .image(url) } }
     }
 
     private static func square(_ size: CGSize) -> CGSize {

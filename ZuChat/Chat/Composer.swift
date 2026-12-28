@@ -169,8 +169,11 @@ struct Composer: View {
                             .font(.system(size: 10, weight: .bold))
                             .frame(width: 22, height: 22)
                             .background(.regularMaterial, in: .circle)
+                            // Easier to hit than it looks
+                            .padding(9)
+                            .contentShape(.circle)
                             .buttonStyle(.plain)
-                            .offset(x: 6, y: -6)
+                            .offset(x: 15, y: -15)
                     }
                 }
             }

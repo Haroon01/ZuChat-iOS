@@ -49,13 +49,13 @@ struct BackupPage: View {
                 asksRestore = true
             }
         }
-        .confirmation("Import from File", isPresented: $asksRestore, button: "Confirm", message: "Importing a backup will overwrite app data. Continue?") { if let chosen { restore(chosen) } }
-        .alert("Restore successful", isPresented: Binding { result != nil } set: { if !$0 { result = nil } }) { Button("OK") {} } message: { Text(result ?? "") }
+        .confirmation("Restore This Backup?", isPresented: $asksRestore, button: "Restore", message: "It replaces the settings and chats in the app.") { if let chosen { restore(chosen) } }
+        .alert("Backup Restored", isPresented: Binding { result != nil } set: { if !$0 { result = nil } }) { Button("OK") {} } message: { Text(result ?? "") }
     }
 
     @ViewBuilder private var local: some View {
         Section {
-            SwitchRow("Chat Records", isOn: $includesChats)
+            SwitchRow("Chats", isOn: $includesChats)
             SwitchRow("Files", isOn: $includesFiles)
         } footer: { Text("Settings are always included, with your API keys. Keep the file somewhere private.") }
         Section {
@@ -69,7 +69,7 @@ struct BackupPage: View {
         @Bindable var engine = engine
         let last = engine.settings.backupReminder.lastBackup
         Section {
-            SwitchRow("Enable Backup Reminder", isOn: $engine.settings.backupReminder.enabled)
+            SwitchRow("Backup Reminder", isOn: $engine.settings.backupReminder.enabled)
             if engine.settings.backupReminder.enabled {
                 SliderRow(
                     title: "Reminder Interval", value: Binding { Double(engine.settings.backupReminder.days) } set: { engine.settings.backupReminder.days = Int($0) },
@@ -77,7 +77,7 @@ struct BackupPage: View {
                 )
             }
         } footer: {
-            Text(last == 0 ? "No backup time recorded" : "Last backup: \(Date(millis: last).formatted(date: .long, time: .shortened))")
+            Text(last == 0 ? "There is no backup yet" : "Last backup: \(Date(millis: last).formatted(date: .long, time: .shortened))")
         }
     }
 
@@ -85,7 +85,7 @@ struct BackupPage: View {
         let store = engine.store, contents = Store.BackupContents(chats: includesChats, files: includesFiles), launches = app.launches
         engine.saveAll()
         let settings = engine.settings
-        work = "Exporting..."
+        work = "Exporting…"
         Task {
             do {
                 backup = try await Task.detached { try store.createBackup(contents, settings: settings, launches: launches) }.value
@@ -101,7 +101,7 @@ struct BackupPage: View {
     }
 
     private func restore(_ url: URL) {
-        work = "Importing..."
+        work = "Importing…"
         Task {
             let isOpen = url.startAccessingSecurityScopedResource()
             defer { if isOpen { url.stopAccessingSecurityScopedResource() } }

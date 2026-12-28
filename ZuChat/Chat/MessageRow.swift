@@ -395,7 +395,7 @@ struct FileChip: View {
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .glassEffect(theme.glass.interactive(), in: .capsule)
+                .background(theme.onGlass, in: .capsule)
         }
         .buttonStyle(.plain)
         .sheet(item: $file) { QuickLook(url: $0.url, name: Self.name(part)).ignoresSafeArea() }
@@ -431,7 +431,7 @@ private struct Citations: View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(.snappy) { isOpen.toggle() } } label: {
                 Label("\(citations.count) Citations", systemImage: "globe").font(.footnote.weight(.medium)).padding(.horizontal, 12).padding(.vertical, 7)
-                    .glassEffect(theme.glass.interactive(), in: .capsule)
+                    .background(theme.onGlass, in: .capsule)
             }
             .buttonStyle(.plain)
             if isOpen {
@@ -478,7 +478,7 @@ private struct CheckpointRow: View {
                         Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
                     }
                     .font(.footnote)
-                    .buttonStyle(.glass)
+                    .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                 }
                 .padding(14)

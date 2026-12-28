@@ -18,7 +18,7 @@ struct ModelPicker: View {
                 PanelTitle("Select Model")
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Enter model name to search", text: $query)
+                    TextField("Search", text: $query)
                     if !query.isEmpty { Button("Clear", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary) }
                 }
                 .padding(.horizontal, 16)
@@ -27,10 +27,10 @@ struct ModelPicker: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 6)
                 List {
-                    if providers.isEmpty { Text("No available AI providers, please add in settings").foregroundStyle(.secondary) }
+                    if providers.isEmpty { Text("No providers yet. Add one in Settings.").foregroundStyle(.secondary) }
                     let favourites = engine.settings.favourites.compactMap(engine.settings.model)
                     if !favourites.isEmpty, query.isBlank {
-                        Section("Favorites") {
+                        Section("Favourites") {
                             ForEach(favourites) { model in
                                 // Its own id, as the model is also listed under its provider
                                 row(model).id("favourite \(model.id)")
@@ -62,7 +62,8 @@ struct ModelPicker: View {
                                         HStack(spacing: 6) { ModelIcon(name: provider.name, size: 16); Text(provider.name) }
                                             .font(.subheadline.weight(.medium))
                                     }
-                                    .glassButton(theme.glass)
+                                    .buttonStyle(.bordered)
+                                    .buttonBorderShape(.capsule)
                                 }
                             }
                             .padding(.horizontal, 16)
@@ -104,7 +105,7 @@ struct ModelPicker: View {
             } label: { ModelLabel(model: model).contentShape(.rect) }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(model.id == selected ? .isSelected : [])
-            Button("Favorites", systemImage: isFavourite ? "star.fill" : "star") {
+            Button("Favourite", systemImage: isFavourite ? "star.fill" : "star") {
                 withAnimation { if isFavourite { engine.settings.favourites.removeAll { $0 == model.id } } else { engine.settings.favourites.append(model.id) } }
             }
             .labelStyle(.iconOnly)

@@ -64,7 +64,7 @@ final class SendTests: Walk {
         picture("sheet 4 compress")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(app.buttons["Confirm"].exists)
+        XCTAssertFalse(app.buttons["Compress"].exists)
     }
 
     @MainActor func testAFailedRequest() {

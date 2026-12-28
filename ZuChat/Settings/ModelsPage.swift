@@ -19,7 +19,7 @@ struct ModelsPage: View {
             if showsPrompts {
                 Section {
                     TextField("Prompt", text: $engine.settings.titlePrompt, axis: .vertical).font(.callout).lineLimit(5...30)
-                    Button("Reset to default") { engine.settings.titlePrompt = Prompts.title }.disabled(engine.settings.titlePrompt == Prompts.title)
+                    Button("Reset") { engine.settings.titlePrompt = Prompts.title }.disabled(engine.settings.titlePrompt == Prompts.title)
                 } header: { Text("Title Generation") } footer: { Text("Variables: Conversation content: {content}, Language: {locale}") }
             } else {
                 Section {
@@ -30,7 +30,7 @@ struct ModelsPage: View {
                     RowLabel("Fast Model", "Model used for titles, compression and other fast or background tasks", symbol: "bolt")
                     ModelField(id: Binding { engine.settings.fastModelID } set: { engine.settings.fastModelID = $0 ?? "" })
                     ReasoningRow(level: $engine.settings.fastReasoning)
-                    SwitchRow("Auto-generate Conversation Titles", isOn: $engine.settings.autoTitle)
+                    SwitchRow("Name Chats Automatically", isOn: $engine.settings.autoTitle)
                 }
                 Section {
                     RowLabel("Memory Consolidation Model", "Model used to organize conversations into long-term memory; uses the fast model when not set", symbol: "brain")
@@ -64,7 +64,7 @@ struct ModelField: View {
             }
             .buttonStyle(.plain)
             if clears, model != nil {
-                Button("Clear", systemImage: "xmark.circle.fill") { id = nil }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small).foregroundStyle(.secondary)
+                Button("Clear", systemImage: "xmark.circle.fill") { id = nil }.iconInRow().foregroundStyle(.secondary)
             }
         }
         .glassPanel(isPresented: $picks) { ModelPicker(selected: id) { id = $0.id } }

@@ -80,7 +80,8 @@ struct MessageList: View {
                 asksPrompt = true
             }
             .font(.footnote.weight(.medium))
-            .buttonStyle(.glass)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
             .frame(maxWidth: .infinity)
         }
     }

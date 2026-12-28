@@ -38,7 +38,7 @@ struct AssistantsPage: View {
         .searchable(text: $query, prompt: "Search assistants")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { adds = true } } }
         .sheet(isPresented: $adds) { AddAssistantSheet { engine.settings.assistants.append($0) } }
-        .confirmation("Delete", isPresented: $asksDelete, message: "Are you sure you want to delete this assistant? Its chats and memories are deleted too. This action cannot be undone.") {
+        .confirmation("Delete “\(chosen?.title ?? "")”?", isPresented: $asksDelete, message: "Its chats and memories are deleted too. This cannot be undone.") {
             guard let chosen else { return }
             let isOpen = app.session.chat.assistantID == chosen.id
             withAnimation { engine.deleteAssistant(chosen.id) }
@@ -47,10 +47,10 @@ struct AssistantsPage: View {
                 app.session = engine.newChat()
             }
         }
-        .alert("Clone", isPresented: $asksClone) {
+        .alert("Duplicate “\(chosen?.title ?? "")”?", isPresented: $asksClone) {
             Button("Cancel", role: .cancel) {}
-            Button("Clone") { clone(memories: false) }
-            Button("Clone and copy memories") { clone(memories: true) }
+            Button("Without Memories") { clone(memories: false) }
+            Button("With Memories") { clone(memories: true) }
         }
         .task(id: engine.settings.assistants.map(\.memoryID)) {
             let store = engine.store, banks = Set(engine.settings.assistants.map(\.memoryID))
@@ -75,8 +75,6 @@ struct AssistantsPage: View {
                 }
             }
             Spacer(minLength: 0)
-            Menu("More options", systemImage: "ellipsis") { actions(assistant) }
-                .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small).foregroundStyle(.secondary).frame(width: 36, height: 44)
         }
         .padding(.vertical, 4)
     }
@@ -88,7 +86,7 @@ struct AssistantsPage: View {
                 asksDelete = true
             }
         }
-        Button("Clone", systemImage: "plus.square.on.square") {
+        Button("Duplicate", systemImage: "plus.square.on.square") {
             chosen = assistant
             asksClone = true
         }
@@ -196,61 +194,58 @@ struct AssistantBasicsPage: View {
                         RowLabel("Tags")
                         Spacer()
                         let names = engine.settings.tags.filter { value.tags.contains($0.id) }.map(\.name)
-                        Text(names.isEmpty ? "No binding" : names.joined(separator: ", ")).foregroundStyle(.secondary).lineLimit(2)
+                        Text(names.isEmpty ? "None" : names.joined(separator: ", ")).foregroundStyle(.secondary).lineLimit(2)
                     }
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                SwitchRow("Use Assistant Avatar", "Use assistant avatar and name instead of model avatar and name in chats", isOn: assistant.usesOwnAvatar)
-            }
+                SwitchRow("Use Assistant Avatar", isOn: assistant.usesOwnAvatar)
+            } footer: { Text("Shows the avatar and name of the assistant in chats instead of those of the model.") }
             Section {
-                RowLabel("Chat Model", "Set the default chat model for the assistant. If not set, the global default chat model will be used")
+                RowLabel("Chat Model")
                 ModelField(id: assistant.modelID, clears: true)
                 ReasoningRow(level: assistant.reasoning)
-                SwitchRow("Stream Output", "Whether to enable streaming output for messages", isOn: assistant.streams)
-            }
+                SwitchRow("Stream Output", isOn: assistant.streams)
+            } footer: { Text("Without a model of its own, the assistant uses the default one. Streamed replies appear while they are written.") }
             Section {
                 let isEverywhere = engine.settings.display.privateKeyboard
-                SwitchRow(
-                    "Private Keyboard",
-                    isEverywhere ? "Already on for the whole app in General settings"
-                        : "Turns off autocorrect and suggestions for this assistant, which should keep the keyboard from learning what you type",
-                    isOn: isEverywhere ? .constant(true) : assistant.privateKeyboard
-                )
-                .disabled(isEverywhere)
+                SwitchRow("Private Keyboard", isOn: isEverywhere ? .constant(true) : assistant.privateKeyboard).disabled(isEverywhere)
+            } footer: {
+                Text(engine.settings.display.privateKeyboard ? "Already on for the whole app in General."
+                    : "Turns off autocorrect and suggestions for this assistant, which should keep the keyboard from learning what you type.")
             }
             Section {
-                optional("Temperature", "Usually 1. Not recommended to change for reasoning models.", assistant.temperature, 0...2, 0.05)
-                optional("Top P", "Please don't modify this value unless you know what you're doing", assistant.topP, 0...1, 0.05)
-            }
+                optional("Temperature", assistant.temperature, 0...2, 0.05)
+                optional("Top P", assistant.topP, 0...1, 0.05)
+            } footer: { Text("Temperature is usually 1, and best left alone for models that think. Top P is for those who know what it does.") }
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    RowLabel("Context Message Limit", "Limits the number of recent messages sent to the model")
+                    RowLabel("Context Message Limit")
                     TextField("0", text: .number(Binding { value.contextLimit } set: { assistant.wrappedValue.contextLimit = $0 ?? 0 })).keyboardType(.numberPad)
                 }
             } footer: {
-                Text("Enter 0 for unlimited; otherwise 20 or more is recommended. Limiting context invalidates the prompt cache each time the context is trimmed. A larger limit trims less often; unlimited never trims and keeps the cache fully intact.")
+                Text("How many of the last messages are sent to the model. Enter 0 for unlimited; otherwise 20 or more is recommended. Limiting context invalidates the prompt cache each time the context is trimmed. A larger limit trims less often; unlimited never trims and keeps the cache fully intact.")
             }
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    RowLabel("Max Tokens", "Maximum number of tokens to generate. Leave empty for no limit.")
+                    RowLabel("Max Tokens")
                     TextField("No limit", text: .number(Binding { value.maxTokens } set: { assistant.wrappedValue.maxTokens = $0 == 0 ? nil : $0 })).keyboardType(.numberPad)
                 }
-            }
+            } footer: { Text("The longest reply the model may write. Leave empty for no limit.") }
             Section {
-                SwitchRow("Gradient Background", "Use a dynamic gradient background on the chat page", isOn: assistant.gradient)
+                SwitchRow("Gradient Background", isOn: assistant.gradient)
                 BackgroundPicker(background: assistant.background)
                 if value.background != nil {
-                    SliderRow(title: "Background Opacity", detail: "Adjust chat background image visibility", value: assistant.backgroundOpacity, range: 0...1, step: 0.05)
+                    SliderRow(title: "Background Opacity", value: assistant.backgroundOpacity, range: 0...1, step: 0.05)
                 }
             }
         }
         .sheet(isPresented: $picksTags) { TagSheet(tags: assistant.tags) }
     }
 
-    private func optional(_ title: String, _ detail: String, _ value: Binding<Double?>, _ range: ClosedRange<Double>, _ step: Double) -> some View {
+    private func optional(_ title: String, _ value: Binding<Double?>, _ range: ClosedRange<Double>, _ step: Double) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SwitchRow(title, detail, isOn: Binding { value.wrappedValue != nil } set: { on in withAnimation { value.wrappedValue = on ? 1 : nil } })
+            SwitchRow(title, isOn: Binding { value.wrappedValue != nil } set: { on in withAnimation { value.wrappedValue = on ? 1 : nil } })
             if let number = value.wrappedValue {
                 HStack {
                     Slider(value: Binding { value.wrappedValue ?? 1 } set: { value.wrappedValue = ($0 * 100).rounded() / 100 }, in: range, step: step) { Text(title) }
@@ -273,7 +268,7 @@ private struct TagSheet: View {
             List {
                 HStack {
                     TextField("New tag", text: $name).onSubmit(add)
-                    Button("Add", systemImage: "plus.circle.fill", action: add).labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small).disabled(name.isBlank)
+                    Button("Add", systemImage: "plus.circle.fill", action: add).iconInRow().disabled(name.isBlank)
                 }
                 ForEach($engine.settings.tags) { $tag in
                     HStack {
@@ -322,11 +317,11 @@ private struct BackgroundPicker: View {
 
     var body: some View {
         HStack {
-            RowLabel("Chat Background", "Set background image for assistant chat page")
+            RowLabel("Chat Background")
             Spacer()
             Menu {
-                Button("Select from Gallery", systemImage: "photo") { picks = true }
-                Button("Enter Image URL", systemImage: "link") { url = ""; asksURL = true }
+                Button("Choose Photo", systemImage: "photo") { picks = true }
+                Button("Enter Web Address", systemImage: "link") { url = ""; asksURL = true }
                 if background != nil { Button("Remove Background", systemImage: "trash", role: .destructive) { replace(nil) } }
             } label: {
                 if let background {
@@ -344,7 +339,7 @@ private struct BackgroundPicker: View {
                 replace(file)
             }
         }
-        .textPrompt("Enter Image URL", isPresented: $asksURL, text: $url, placeholder: "https://") { if let url = $0.trimmed.nonBlank { replace(url) } }
+        .textPrompt("Address of the Picture", isPresented: $asksURL, text: $url, placeholder: "https://") { if let url = $0.trimmed.nonBlank { replace(url) } }
     }
 
     private func replace(_ new: String?) {

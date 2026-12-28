@@ -86,20 +86,18 @@ struct MermaidView: View {
                 Text(error).font(.caption).foregroundStyle(.secondary).lineLimit(3)
             }
         } else {
+            Button { isLarge = true } label: {
             VStack(alignment: .trailing, spacing: 0) {
                 WebFrame(html: page(fits: true), scripts: [Self.library, Self.start], isStill: true, onMessage: received)
                     .aspectRatio(1 / (ratio ?? 0.5), contentMode: .fit)
                     .opacity(ratio == nil ? 0 : 1)
                     .overlay { if ratio == nil { ProgressView() } }
                     .allowsHitTesting(false)
-                Button("Preview", systemImage: "arrow.up.left.and.arrow.down.right") { isLarge = true }
-                    .labelStyle(.iconOnly)
-                    .font(.footnote)
-                    .buttonStyle(Springy())
-                    .padding(8)
+                Image(systemName: "arrow.up.left.and.arrow.down.right").font(.footnote).padding(8)
             }
             .contentShape(.rect)
-            .onTapGesture { isLarge = true }
+            }
+            .buttonStyle(.plain)
             .background(theme.code, in: .rect(cornerRadius: Corner.block))
             .accessibilityLabel("Diagram")
             .fullScreenCover(isPresented: $isLarge) { LargeDiagram(html: page(fits: false), scripts: [Self.library, Self.start]) }

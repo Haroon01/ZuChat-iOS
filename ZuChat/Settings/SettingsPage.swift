@@ -4,7 +4,6 @@ import ZuChatCore
 
 struct SettingsPage: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.theme) private var theme
     @Environment(Engine.self) private var engine
     @State private var storage: String?
     @State private var asksNotifications = false
@@ -15,8 +14,8 @@ struct SettingsPage: View {
             if !engine.settings.providers.contains(where: { $0.enabled && !$0.models.isEmpty }) {
                 Section {
                     VStack(alignment: .leading, spacing: 10) {
-                        RowLabel("Please configure API and model", "You haven't configured API and model yet, please configure first", symbol: "exclamationmark.triangle")
-                        Button { app.path.append(.providers) } label: { Text("Configure").foregroundStyle(theme.onAccent) }.buttonStyle(.glassProminent).frame(maxWidth: .infinity, alignment: .trailing)
+                        RowLabel("Add a Provider", "ZuChat needs an API key and a model before you can chat", symbol: "exclamationmark.triangle")
+                        Button("Set Up") { app.path.append(.providers) }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
             }
@@ -33,7 +32,7 @@ struct SettingsPage: View {
             }
             Section("General Settings") {
                 link("Preferences", "Notifications, UI and general settings", "slider.horizontal.3", .preferences)
-                link("Assistant", "Set up personalized assistants (agents)", "person.2", .assistants)
+                link("Assistant", "Names, prompts, memory and tools", "person.2", .assistants)
             }
             Section("Models & Services") {
                 link("Default Model and Prompt", "Set default models for each feature", "sparkles", .models)
@@ -41,7 +40,7 @@ struct SettingsPage: View {
             }
             Section("Data Settings") {
                 link("Data Backup", "Backup and restore app data", "externaldrive", .backup)
-                link("Storage Management", storage ?? "Calculating...", "internaldrive", .files)
+                link("Storage Management", storage ?? "Calculating…", "internaldrive", .files)
             }
             Section("About") { link("About", "About this app", "info", .about) }
         }
@@ -65,7 +64,7 @@ struct PreferencesPage: View {
         Page("Preferences") {
             Section {
                 NavigationLink(value: Route.notifications) { RowLabel("Notifications", "Message generation notifications", symbol: "bell") }
-                NavigationLink(value: Route.general) { RowLabel("General", "Interaction behavior, scrolling, input settings", symbol: "gearshape") }
+                NavigationLink(value: Route.general) { RowLabel("General", "Chats, typing and scrolling", symbol: "gearshape") }
                 NavigationLink(value: Route.interface) { RowLabel("UI Preferences", "Message display, fonts, code blocks", symbol: "textformat.size") }
             }
         }
@@ -83,7 +82,7 @@ struct NotificationsPage: View {
         Page("Notifications") {
             Section {
                 SwitchRow(
-                    "Enable notification after message generated", "Show a notification when a message is generated if the app is not in the foreground",
+                    "Notify When a Reply Is Finished",
                     isOn: Binding { engine.settings.display.notifies } set: { on in
                         engine.settings.display.notifies = on
                         if on { Task { isRefused = await !BackgroundReplies.askForNotifications() } }
@@ -95,7 +94,7 @@ struct NotificationsPage: View {
                     }
                 }
             } header: { Text("Background generation") } footer: {
-                Text("A reply goes on for a while after you leave the app. iOS shows its progress and may end it to save battery; what was written so far is kept.")
+                Text("You are only notified while the app is in the background. A reply goes on for a while after you leave the app. iOS shows its progress and may end it to save battery; what was written so far is kept.")
             }
         }
         .task(id: phase) { isRefused = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied }
@@ -111,36 +110,34 @@ struct GeneralPage: View {
         let display = $engine.settings.display
         Page("General") {
             Section {
-                SwitchRow("New chat on launch", "Create a new conversation when the app starts", isOn: $newChatOnLaunch)
-                SwitchRow("Send on Enter", "Press Return to send message instead of adding a new line", isOn: display.sendsOnReturn)
-                SwitchRow("Private Keyboard", "Turns off autocorrect and suggestions in the whole app, which should keep the keyboard from learning what you type. Each assistant also has its own switch.", isOn: display.privateKeyboard)
+                SwitchRow("New Chat on Launch", isOn: $newChatOnLaunch)
+                SwitchRow("Send with Return", isOn: display.sendsOnReturn)
+                SwitchRow("Private Keyboard", isOn: display.privateKeyboard)
+            } footer: {
+                Text("Private Keyboard turns off autocorrect and suggestions in the whole app, which should keep the keyboard from learning what you type. Each assistant also has its own switch.")
             }
             Section {
-                SwitchRow("Auto-compress Context", "Automatically compress the history into a summary when context usage exceeds the set ratio", isOn: $engine.settings.autoCompress)
+                SwitchRow("Compress Long Chats", isOn: $engine.settings.autoCompress)
                 if engine.settings.autoCompress {
-                    SliderRow(title: "Trigger Ratio", detail: "Relative to the chat model's context window", value: $engine.settings.compressThreshold, range: ZuChatCore.Settings.compressRange, step: 0.05)
+                    SliderRow(title: "When Filled To", value: $engine.settings.compressThreshold, range: ZuChatCore.Settings.compressRange, step: 0.05)
                 }
-            }
+            } footer: { Text("Turns a chat into a summary when it fills this much of the model's context window.") }
             Section {
-                VStack(alignment: .leading, spacing: 10) {
-                    RowLabel("After sending", "Keep your message at the top, or scroll along with the reply")
-                    Picker("After sending", selection: display.scrollMode) {
-                        Text("Pin my message").tag(ScrollMode.pin)
-                        Text("Follow reply").tag(ScrollMode.follow)
-                    }
-                    .pickerStyle(.segmented)
+                Picker("After Sending", selection: display.scrollMode) {
+                    Text("Pin My Message").tag(ScrollMode.pin)
+                    Text("Follow the Reply").tag(ScrollMode.follow)
                 }
-                SwitchRow("Message Generation Haptic Effect", "Enable haptic feedback when messages are being generated", isOn: display.haptics)
-            }
+                SwitchRow("Haptics While Writing", isOn: display.haptics)
+            } footer: { Text("Your message stays at the top while the reply is written below it, or the chat scrolls along with the reply.") }
             Section {
-                SwitchRow("Paste Long Text as File", "When pasting text exceeds the threshold, automatically save it as a file attachment", isOn: display.pastesAsFile)
+                SwitchRow("Paste Long Text as File", isOn: display.pastesAsFile)
                 if engine.settings.display.pastesAsFile {
                     SliderRow(
-                        title: "Text Length Threshold", value: Binding { Double(engine.settings.display.pasteThreshold) } set: { engine.settings.display.pasteThreshold = Int($0) },
+                        title: "Longer Than", value: Binding { Double(engine.settings.display.pasteThreshold) } set: { engine.settings.display.pasteThreshold = Int($0) },
                         range: 100...10000, step: 100, format: { Int($0).formatted() }
                     )
                 }
-            }
+            } footer: { Text("Text with more characters than this becomes an attachment when you paste it.") }
         }
         .animation(.smooth, value: engine.settings)
     }
@@ -166,28 +163,28 @@ struct InterfacePage: View {
                     Text("Dark Grey").tag(true)
                 }
             } header: { Text("Colours") } footer: { Text("Your messages are blue as in iMessage or green as in SMS. Black or Dark Grey is used while your iPhone is in Dark Mode.") }
-            Section("Message Display") {
-                SwitchRow("Show User Avatar", "Whether to display user avatar in chat messages", isOn: display.showsUserAvatar)
-                SwitchRow("Show Assistant Message Bubble", "Whether to show bubble background for assistant messages", isOn: display.replyBubble)
-                if shown.replyBubble { SwitchRow("Split Bubbles by Paragraph", "Show each paragraph of an assistant reply in its own bubble", isOn: display.splitsBubbles) }
-                SliderRow(title: "Glass opacity", detail: "From clear to solid. 25% is the normal glass of iOS.", value: $engine.settings.palette.glassOpacity, range: 0...1, step: 0.05)
+            Section {
+                SwitchRow("Show User Avatar", isOn: display.showsUserAvatar)
+                SwitchRow("Show Assistant Message Bubble", isOn: display.replyBubble)
+                if shown.replyBubble { SwitchRow("Split Bubbles by Paragraph", isOn: display.splitsBubbles) }
+                SliderRow(title: "Glass Opacity", value: $engine.settings.palette.glassOpacity, range: 0...1, step: 0.05)
+            } header: { Text("Message Display") } footer: { Text("25% is the normal glass of iOS.") }
+            Section {
+                SwitchRow("Show Model Icon", isOn: display.showsModelIcon)
+                SwitchRow("Show Model Name", isOn: display.showsModelName)
+                SwitchRow("Show Cost & Speed Under Replies", isOn: display.showsTokens)
+                SwitchRow("Show Context & Cost in Header", isOn: display.showsContext)
             }
             Section {
-                SwitchRow("Chat List Model Icon", "Whether to display model icons in chat list messages", isOn: display.showsModelIcon)
-                SwitchRow("Show Model Name", "Whether to display model names in chat messages", isOn: display.showsModelName)
-                SwitchRow("Show Token & Context Stats", "Cost and speed under each reply", isOn: display.showsTokens)
-                SwitchRow("Show Context & Cost in Header", "The size and cost of the chat under its title", isOn: display.showsContext)
-            }
-            Section {
-                Picker("Thinking & tool steps style", selection: display.thinkingStyle) {
+                Picker("Thinking & Tool Steps", selection: display.thinkingStyle) {
                     Text("Card").tag(ThinkingStyle.card)
                     Text("Text").tag(ThinkingStyle.text)
                 }
             }
             Section {
-                SwitchRow("Enable LaTeX Rendering", "Render mathematical expressions and formulas using LaTeX syntax", isOn: display.maths)
-                SwitchRow("Highlight Quoted Text", "Color text inside quotation marks in blue to make character dialogue stand out", isOn: display.highlightsQuotes)
-            }
+                SwitchRow("Show Formulas (LaTeX)", isOn: display.maths)
+                SwitchRow("Highlight Quoted Text", isOn: display.highlightsQuotes)
+            } footer: { Text("Text in quotation marks is blue, so that dialogue stands out.") }
             Section("Chat Font") {
                 HStack(spacing: 10) {
                     font("Default", .system)
@@ -208,16 +205,15 @@ struct InterfacePage: View {
                             }
                         }
                     }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
+                    .iconInRow()
                 }
                 SliderRow(title: "Chat Font Size", value: display.fontScale, range: 0.5...2, step: 0.05)
                 MarkdownView(text: "The quick brown fox jumps over the lazy dog. **Bold**, *italic* and `code` look like this in a chat.")
             }
             Section("Code Display") {
-                SwitchRow("Code Block Auto Wrap", "Automatically wrap long lines in code blocks", isOn: display.codeWraps)
-                SwitchRow("Code Block Auto Collapse", "Automatically collapse code blocks by default", isOn: display.codeCollapses)
-                SwitchRow("Show Line Numbers", "Display line numbers in code blocks", isOn: display.codeLineNumbers)
+                SwitchRow("Wrap Long Lines", isOn: display.codeWraps)
+                SwitchRow("Collapse Code Blocks", isOn: display.codeCollapses)
+                SwitchRow("Show Line Numbers", isOn: display.codeLineNumbers)
                 CodeBlock(code: "func greet(_ name: String) -> String {\n    // A comment\n    \"Hello, \\(name)! This is a long line that shows what happens at the edge.\"\n}", language: "swift")
             }
         }
@@ -240,7 +236,7 @@ struct InterfacePage: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 68)
-            .glassEffect(isSelected ? .regular.tint(theme.accent.opacity(0.3)).interactive() : theme.glass.interactive(), in: .rect(cornerRadius: 18))
+            .background(isSelected ? AnyShapeStyle(theme.accent.opacity(0.15)) : AnyShapeStyle(theme.onGlass), in: .rect(cornerRadius: 18))
             .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(isSelected ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.quaternary), lineWidth: isSelected ? 2 : 1) }
             .contentShape(.rect)
         }

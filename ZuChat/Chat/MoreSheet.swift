@@ -84,15 +84,14 @@ struct MoreSheet: View {
 }
 
 private struct CompressPage: View {
-    @Environment(\.theme) private var theme
     let onConfirm: (String, Int) -> Void
     @State private var extra = ""
     @State private var keep = 0
 
     var body: some View {
         VStack(spacing: 14) {
-            Text("Compress Conversation History").font(.headline)
-            Text("Compress the conversation into a summary to save tokens").font(.footnote).foregroundStyle(.secondary)
+            Text("Compress History").font(.headline)
+            Text("Turns the chat into a summary, which saves tokens").font(.footnote).foregroundStyle(.secondary)
             TextField("Additional instructions: what to preserve or focus on (optional)", text: $extra, axis: .vertical)
                 .lineLimit(2...5)
                 .padding(14)
@@ -100,8 +99,9 @@ private struct CompressPage: View {
             Stepper("Keep recent messages: \(keep)", value: $keep, in: 0...100)
             Text("These messages are not compressed and stay after the summary. 0 compresses everything and reuses the prompt cache best; if the conversation is too long to compress, keep more messages.")
                 .font(.footnote).foregroundStyle(.secondary)
-            Button { onConfirm(extra, keep) } label: { Text("Confirm").foregroundStyle(theme.onAccent).frame(maxWidth: .infinity) }
-                .buttonStyle(.glassProminent)
+            Button { onConfirm(extra, keep) } label: { Text("Compress").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
                 .controlSize(.large)
         }
         .padding(.horizontal, 20)

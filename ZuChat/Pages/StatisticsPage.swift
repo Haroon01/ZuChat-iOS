@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 import ZuChatCore
 
@@ -145,11 +146,13 @@ private struct Heatmap: View {
     }
 }
 
-/// Columns over time. A tap shows the numbers of one day.
+/// Columns over time. A finger on them shows the numbers of one day.
 private struct Trend: View {
     @Environment(\.theme) private var theme
     let usage: UsageStatistics
-    @State private var selected: UsageStatistics.Point?
+    @State private var date: Date?
+
+    private var selected: UsageStatistics.Point? { date.flatMap { date in usage.points.last { $0.date <= date } } }
 
     var body: some View {
         let isMonthly = usage.range == .all
@@ -166,44 +169,28 @@ private struct Trend: View {
                 key("Cached", shown.cached, theme.chart.opacity(0.4))
                 key("Output", shown.completion, .orange)
             }
-            GeometryReader { space in
-                let highest = Double(max(usage.points.map(\.usage.total).max() ?? 1, 1)), height = space.size.height
-                let gap = usage.points.count > 40 ? 1.0 : 3.0
-                HStack(alignment: .bottom, spacing: gap) {
-                    ForEach(usage.points) { point in
-                        let scale = height / highest
-                        VStack(spacing: 0) {
-                            Spacer(minLength: 0)
-                            VStack(spacing: 0) {
-                                Color.orange.frame(height: Double(point.usage.completion) * scale)
-                                theme.chart.opacity(0.4).frame(height: Double(point.usage.cached) * scale)
-                                theme.chart.frame(height: Double(max(0, point.usage.prompt - point.usage.cached)) * scale)
-                            }
-                            .frame(maxWidth: 34)
-                            .frame(minHeight: point.usage.total > 0 ? 3 : 0)
-                            .clipShape(.rect(cornerRadius: gap == 1 ? 1 : 4))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .opacity(selected == nil || selected == point ? 1 : 0.35)
-                        .contentShape(.rect)
-                        .onTapGesture { withAnimation(.snappy) { selected = selected == point ? nil : point } }
-                        .accessibilityElement()
-                        .accessibilityLabel("\(point.date.dayTitle): \(point.usage.total.formatted()) tokens")
-                        .accessibilityHidden(point.usage.total == 0)
-                    }
-                }
-            }
-            .frame(height: 150)
-            HStack {
-                ForEach([usage.points.first, usage.points.count > 2 ? usage.points[usage.points.count / 2] : nil, usage.points.count > 1 ? usage.points.last : nil].compactMap(\.self)) { point in
-                    if point != usage.points.first { Spacer() }
-                    Text(point.date.formatted(isMonthly ? .dateTime.month(.abbreviated).year() : .dateTime.day().month(.abbreviated)))
-                }
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+            columns(isMonthly)
         }
         .sensoryFeedback(.selection, trigger: selected)
+    }
+
+    private func columns(_ isMonthly: Bool) -> some View {
+        let unit: Calendar.Component = isMonthly ? .month : .day
+        let format: Date.FormatStyle = isMonthly ? .dateTime.month(.abbreviated).year() : .dateTime.day().month(.abbreviated)
+        let selected = selected
+        return Chart(usage.points) { point in
+            let strength = selected == nil || selected == point ? 1 : 0.35
+            BarMark(x: .value("Date", point.date, unit: unit), y: .value("Tokens", max(0, point.usage.prompt - point.usage.cached)))
+                .foregroundStyle(theme.chart).opacity(strength)
+            BarMark(x: .value("Date", point.date, unit: unit), y: .value("Tokens", point.usage.cached))
+                .foregroundStyle(theme.chart.opacity(0.4)).opacity(strength)
+            BarMark(x: .value("Date", point.date, unit: unit), y: .value("Tokens", point.usage.completion))
+                .foregroundStyle(Color.orange).opacity(strength)
+        }
+        .chartXSelection(value: $date)
+        .chartYAxis(.hidden)
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: format) } }
+        .frame(height: 170)
     }
 
     private func key(_ name: String, _ tokens: Int, _ color: Color) -> some View {
@@ -232,11 +219,7 @@ private struct Ranking: View {
                         Spacer()
                         Text("\(row.1.short) · \(Int((Double(row.1) / Double(total) * 100).rounded()))%").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                     }
-                    GeometryReader { space in
-                        Capsule().fill(.quaternary)
-                        Capsule().fill(theme.chart).frame(width: max(6, space.size.width * Double(row.1) / Double(max(rows.first?.1 ?? 1, rest, 1))))
-                    }
-                    .frame(height: 6)
+                    ProgressView(value: Double(row.1), total: Double(max(rows.first?.1 ?? 1, rest, 1))).tint(theme.chart)
                 }
                 .accessibilityElement(children: .combine)
             }

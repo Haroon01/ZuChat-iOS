@@ -55,8 +55,7 @@ struct StepsView: View {
         .padding(.vertical, isCard ? 1 : 0)
         // What closes is cut off at the edge of the card while the card shrinks
         .clipShape(.rect(cornerRadius: !isCard ? 0 : isInside ? 14 : Corner.block))
-        .background(isCard && isInside ? AnyShapeStyle(Color.primary.opacity(0.06)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 14))
-        .glassEffect(isCard && !isInside ? theme.glass : .identity, in: .rect(cornerRadius: Corner.block))
+        .background(isCard ? AnyShapeStyle(Color.primary.opacity(0.06)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: isInside ? 14 : Corner.block))
     }
 
     private func toggle(_ change: @escaping () -> Void) {
@@ -223,7 +222,7 @@ private struct ToolStep: View {
                 }
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.glass)
+            .buttonStyle(.bordered)
             .buttonBorderShape(.circle)
             if case .denied(let reason) = tool.approval {
                 Text("Denied" + (reason.nonBlank.map { ": \($0)" } ?? "")).font(.footnote).foregroundStyle(.red).padding(.leading, 28)
@@ -234,7 +233,7 @@ private struct ToolStep: View {
             }
         }
         .glassPanel(isPresented: $showsResult) { ToolSheet(tool: tool) }
-        .alert("Deny Tool Execution", isPresented: $asksReason) {
+        .alert("Deny This Tool?", isPresented: $asksReason) {
             TextField("Reason (optional)", text: $reason)
             Button("Cancel", role: .cancel) {}
             Button("Deny", role: .destructive) { onDecide(.denied(reason)) }
@@ -359,8 +358,9 @@ private struct QuestionStep: View {
                     }
                 }
                 if tool.isPending, !questions.isEmpty {
-                    Button { submit(questions) } label: { Label("Submit", systemImage: "checkmark").foregroundStyle(theme.onAccent) }
-                        .buttonStyle(.glassProminent)
+                    Button { submit(questions) } label: { Label("Send Answers", systemImage: "checkmark") }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
                         .disabled(!questions.allSatisfy { !value($0).isEmpty })
                         .padding(.bottom, 6)
                 }

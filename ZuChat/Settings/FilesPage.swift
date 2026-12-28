@@ -32,18 +32,14 @@ struct FilesPage: View {
                         Text("\(file.bytes.formatted(.byteCount(style: .file))) · \(file.date.formatted(date: .abbreviated, time: .shortened))").font(.footnote).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Delete", systemImage: "trash") {
-                        deleted = file
-                        asksDelete = true
-                    }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
-                    .foregroundStyle(.secondary)
                 }
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .listRowBackground(theme.card)
+            .contextMenu { delete(file, role: .destructive) }
+            // Without the role, which takes the row away before the question is answered
+            .swipeActions { delete(file).tint(.red) }
             }
             }
         }
@@ -52,7 +48,7 @@ struct FilesPage: View {
         .background(theme.page.ignoresSafeArea())
         .navigationTitle("File Management")
         .navigationBarTitleDisplayMode(.large)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Clean files", systemImage: "trash.slash") { cleans = true }.disabled(files?.isEmpty != false) } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Clean Up Files", systemImage: "trash.slash") { cleans = true }.disabled(files?.isEmpty != false) } }
         .task { await load() }
         .sheet(item: $opened) { QuickLook(url: $0.url, name: $0.url.lastPathComponent).ignoresSafeArea() }
         .sheet(isPresented: $cleans) {
@@ -62,10 +58,17 @@ struct FilesPage: View {
                 Task { await load() }
             }
         }
-        .confirmation("Delete file", isPresented: $asksDelete, message: "Messages that use this file can no longer show it. This cannot be undone.") {
+        .confirmation("Delete This File?", isPresented: $asksDelete, message: "Messages that use it can no longer show it. This cannot be undone.") {
             guard let deleted else { return }
             engine.store.files.delete(deleted.name)
             withAnimation { files?.removeAll { $0 == deleted } }
+        }
+    }
+
+    private func delete(_ file: Files.Entry, role: ButtonRole? = nil) -> some View {
+        Button("Delete", systemImage: "trash", role: role) {
+            deleted = file
+            asksDelete = true
         }
     }
 
@@ -90,10 +93,10 @@ struct FilesPage: View {
             }
             .buttonStyle(.plain)
             .disabled(isRebuilding)
-            Button("Delete All Conversations", role: .destructive) { asksDeleteAll = true }.disabled(ownChats.isEmpty)
+            Button("Delete All Chats", role: .destructive) { asksDeleteAll = true }.disabled(ownChats.isEmpty)
                 .confirmation(
-                    "Delete All Conversations", isPresented: $asksDeleteAll,
-                    message: "Are you sure you want to delete all conversations of \(engine.settings.assistant.title)? This action cannot be undone."
+                    "Delete All Chats?", isPresented: $asksDeleteAll,
+                    message: "All chats with \(engine.settings.assistant.title) are deleted. For a few seconds you can bring them back from the sidebar."
                 ) { app.remove(ownChats) }
         }
         .listRowBackground(theme.card)
@@ -133,7 +136,7 @@ private struct CleanSheet: View {
                     .disabled(chosen.isEmpty)
                 }
             }
-            .navigationTitle("Clean files")
+            .navigationTitle("Clean Up Files")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
         }

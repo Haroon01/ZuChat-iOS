@@ -31,6 +31,11 @@ extension View {
     func glassButton(_ glass: Glass, _ shape: ButtonBorderShape = .capsule) -> some View { buttonStyle(.glass(glass)).buttonBorderShape(shape) }
 }
 
+extension View {
+    /// An icon at the end of a row, as iOS has them in its own lists: without glass, which is for what floats above the content
+    func iconInRow() -> some View { labelStyle(.iconOnly).buttonStyle(.borderless) }
+}
+
 /// For plain icons in a chat, which is no place for glass: they swell under the finger as glass does
 struct Springy: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -179,7 +184,8 @@ struct Chip: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .foregroundStyle(isSelected ? theme.onAccent : .primary)
-        .glassEffect(isSelected ? .regular.tint(theme.accent).interactive() : theme.glass.interactive(), in: .capsule)
+        .background(isSelected ? AnyShapeStyle(theme.accent) : AnyShapeStyle(theme.onGlass), in: .capsule)
+        .contentShape(.capsule)
     }
 }
 
@@ -255,18 +261,23 @@ private struct FailureCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(failure.title).font(.subheadline.weight(.semibold))
-                Text(failure.message).font(.footnote).foregroundStyle(.secondary).lineLimit(isOpen ? 12 : 3)
+            Button { withAnimation(.snappy) { isOpen.toggle() } } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(failure.title).font(.subheadline.weight(.semibold))
+                    Text(failure.message).font(.footnote).foregroundStyle(.secondary).lineLimit(isOpen ? 12 : 3)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
-            .onTapGesture { withAnimation(.snappy) { isOpen.toggle() } }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the whole message")
             Button("Copy error message", systemImage: "doc.on.doc") { UIPasteboard.general.string = "\(failure.title)\n\(failure.message)" }
             Button("Dismiss error", systemImage: "xmark") { withAnimation { engine.dismiss(failure) } }
         }
+        // Plain icons, as the card is glass already
         .labelStyle(.iconOnly)
-        .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.small)
+        .buttonStyle(.borderless)
         .padding(14)
         .glassEffect(.regular.tint(.red.opacity(0.12)), in: .rect(cornerRadius: Corner.block))
     }

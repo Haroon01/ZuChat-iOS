@@ -18,7 +18,27 @@ env:
   TAG: build-${{ github.ref_name }}
 
 jobs:
+  # Only says whether the code compiles, for a commit with "[try]" in its message. No app comes out of it.
+  try:
+    if: ${{ contains(github.event.head_commit.message, '[try]') }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the app and its tests
+        run: |
+          mkdir -p out
+          xcodebuild build-for-testing -project ZuChat.xcodeproj -scheme ZuChat -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 > out/build.log 2>&1 || true
+          grep -E 'error:|warning:|BUILD' out/build.log | sort -u || true
+          grep -q 'BUILD SUCCEEDED' out/build.log
+      - name: Publish the results
+        if: always()
+        run: .github/publish.sh "${TAG//\//-}-try"
+
   ipa:
+    # With "[tests]" only the tests run
+    if: ${{ !contains(github.event.head_commit.message, '[try]') && !contains(github.event.head_commit.message, '[tests]') }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -53,6 +73,7 @@ jobs:
   check:
     # After the app: GitHub drops a job that finds no free Mac for 15 minutes, and the whole run can then start again at once
     needs: ipa
+    if: ${{ !cancelled() && (needs.ipa.result == 'success' || contains(github.event.head_commit.message, '[tests]')) }}
     runs-on: xcode-27
     timeout-minutes: 60
     steps:

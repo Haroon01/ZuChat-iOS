@@ -1,10 +1,55 @@
 import SwiftUI
 
-/// Glides the scroll view it lies in to its end for as long as it is active, so that growing text moves up smoothly instead of line by line
+/// Ties the chat to the message box: takes the height of the box at every frame, also in the middle of an animation
+struct Rider: View, Animatable {
+    var lift: Double
+    var keyboard: Double
+    let motion: BoxMotion
+    let isActive: Bool
+    let jumps: Int
+    let isPinned: Bool
+    let tail: Place
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(lift, keyboard) }
+        set { (lift, keyboard) = (newValue.first, newValue.second) }
+    }
+
+    var body: some View {
+        Follower(isActive: isActive, jumps: jumps, box: Follower.Box(
+            raised: BoxMotion.gap(max(0, lift, keyboard)), goal: BoxMotion.gap(max(0, motion.lift, motion.keyboard)),
+            reserved: BoxMotion.gap(max(0, motion.reserved)), full: BoxMotion.gap(motion.full), isPinned: isPinned, tail: tail
+        ))
+    }
+}
+
+/// Reads the box here, so that the list is not done again while it moves
+struct RidesBox: View {
+    let motion: BoxMotion
+    let isActive: Bool
+    let jumps: Int
+    let isPinned: Bool
+    let tail: Place
+
+    var body: some View { Rider(lift: motion.lift, keyboard: motion.keyboard, motion: motion, isActive: isActive, jumps: jumps, isPinned: isPinned, tail: tail) }
+}
+
+/// Glides the scroll view it lies in to its end for as long as it is active, so that growing text moves up smoothly instead of line by line.
+/// In the chat it also moves it with the message box.
 struct Follower: UIViewRepresentable {
     let isActive: Bool
     /// Goes up when the end was asked for, which stops a scroll view that is still rolling
-    let jumps: Int
+    var jumps = 0
+    var box: Box?
+
+    struct Box {
+        /// How far the message box is above its place now, where it is going, what the page keeps free for that, and the most there is
+        let raised, goal, reserved, full: Double
+        /// A sent message stays at the top while its reply is written
+        let isPinned: Bool
+        /// Lies where the last message ends: there can be free space below it
+        let tail: Place
+    }
 
     func makeUIView(context: Context) -> Glider {
         let view = Glider()
@@ -18,8 +63,12 @@ struct Follower: UIViewRepresentable {
             view.stopRolling()
         }
         view.isActive = isActive
+        if let box { view.follow(box) }
     }
-    static func dismantleUIView(_ view: Glider, coordinator: ()) { view.isActive = false }
+    static func dismantleUIView(_ view: Glider, coordinator: ()) {
+        view.isActive = false
+        view.letGo()
+    }
 
     final class Glider: UIView {
         private let clock = FrameClock()
@@ -64,10 +113,124 @@ struct Follower: UIViewRepresentable {
             return nil
         }
 
+        // MARK: With the message box
+
+        private var box: Box?
+        /// The box is on its way, and the chat with it
+        private var isRiding = false
+        /// What covers the end of the chat while the box is in its place
+        private var cover = 0.0
+        /// How far the end of the last message is behind the top of the box, which stays so. Below 0 there is free space between them.
+        private var distance = 0.0
+        /// The way of the box over which that distance goes to nothing
+        private var fold: (from: Double, to: Double)?
+        /// The finger moves the chat itself
+        private var isFree = false
+        private var wasDragged = false
+        private var beganAtEnd = false
+        private var turn = 0
+        private var watch: NSKeyValueObservation?
+        #if DEBUG
+        private var links: [String] = []
+        #endif
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, watch == nil, box != nil, let scroll else { return }
+            // Nothing else may move the chat while it is tied to the box, such as iOS making room for the keyboard
+            watch = scroll.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.place() } }
+            scroll.panGestureRecognizer.addTarget(self, action: #selector(dragged))
+        }
+
+        func letGo() {
+            watch = nil
+            scroll?.panGestureRecognizer.removeTarget(self, action: #selector(dragged))
+        }
+
+        @objc private func dragged(_ pan: UIPanGestureRecognizer) {
+            guard pan.state == .began, let scroll, let box else { return }
+            if !isRiding { cover = scroll.adjustedContentInset.bottom - box.raised }
+            beganAtEnd = end(of: scroll, box.raised) - scroll.contentOffset.y < 40
+        }
+
+        /// Where the scroll view is when the last message lies on the box
+        private func end(of scroll: UIScrollView, _ raised: Double) -> Double {
+            var last = Double(scroll.contentSize.height)
+            if let view = box?.tail.view, view.window != nil { last = min(last, Double(view.convert(view.bounds, to: scroll).maxY) + 24) }
+            return last + cover + raised - scroll.bounds.height
+        }
+
+        func follow(_ new: Box) {
+            let old = box
+            box = new
+            guard let old, let scroll, old.raised != new.raised else { return }
+            if !isRiding {
+                cover = scroll.adjustedContentInset.bottom - old.raised
+                isRiding = true
+                wasDragged = false
+                fold = nil
+                distance = end(of: scroll, old.raised) - scroll.contentOffset.y
+                // Free space closes on the way up
+                if distance < -1, new.goal > old.raised { fold = (old.raised, new.full) }
+                // The keyboard goes after sending, and the sent message is on its way to the top
+                isFree = new.isPinned && new.goal < old.raised
+            }
+            if scroll.isTracking {
+                wasDragged = true
+            } else if wasDragged {
+                // The finger let go of the chat and the keyboard, which now goes up or down
+                wasDragged = false
+                distance = end(of: scroll, old.raised) - scroll.contentOffset.y
+                if beganAtEnd, distance < 160 {
+                    fold = (old.raised, new.goal)
+                    scroll.setContentOffset(scroll.contentOffset, animated: false)
+                } else { isFree = true }
+            }
+            place()
+            turn += 1
+            if abs(new.raised - new.reserved) < 0.5 { arrive(turn) }
+        }
+
+        private var wanted: Double? {
+            guard isRiding, !isFree, !wasDragged, let box, let scroll, !scroll.isTracking else { return nil }
+            var rest = distance
+            if let fold, abs(fold.to - fold.from) > 1 { rest *= 1 - min(max((box.raised - fold.from) / (fold.to - fold.from), 0), 1) }
+            return max(-scroll.adjustedContentInset.top, end(of: scroll, box.raised) - rest)
+        }
+
+        private func place() {
+            guard let scroll, let wanted, abs(scroll.contentOffset.y - wanted) > 0.2 else { return }
+            scroll.contentOffset.y = wanted
+            y = wanted
+            #if DEBUG
+            links.append("\(Int(box?.raised ?? 0)) \(Int(end(of: scroll, box?.raised ?? 0) - scroll.contentOffset.y))")
+            #endif
+        }
+
+        /// The page needs a moment to make room for the keyboard, and the box may move on
+        private func arrive(_ own: Int) {
+            Task {
+                try? await Task.sleep(for: .milliseconds(150))
+                guard own == turn, isRiding else { return }
+                place()
+                isRiding = false
+                #if DEBUG
+                if let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] {
+                    try? links.joined(separator: "\n").write(toFile: folder + "/link.txt", atomically: true, encoding: .utf8)
+                }
+                links = []
+                #endif
+            }
+        }
+
+        // MARK: To the end
+
         private func step(_ seconds: Double) {
-            guard let scroll, !scroll.isTracking, !scroll.isDecelerating else { return }
+            guard !isRiding, let scroll, !scroll.isTracking, !scroll.isDecelerating else { return }
             let inset = scroll.adjustedContentInset
-            let end = max(-inset.top, scroll.contentSize.height + inset.bottom - scroll.bounds.height)
+            if let box { cover = inset.bottom - box.raised }
+            let last = box.map { end(of: scroll, $0.raised) } ?? scroll.contentSize.height + inset.bottom - scroll.bounds.height
+            let end = max(-inset.top, last)
             if abs(scroll.contentOffset.y - y) > 1.5 { y = scroll.contentOffset.y }
             let gap = end - y
             y = abs(gap) < 0.4 ? end : y + gap * (1 - exp(-seconds * 9))

@@ -173,6 +173,26 @@ final class UseTests: Walk {
         }
     }
 
+    /// The end of the chat stays on the box while that is lifted and pulled down
+    @MainActor func testTheChatMovesWithTheBox() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        let box = app.textViews["message"]
+        for (name, way) in [("up", -200.0), ("down", 330)] {
+            forget("link.txt")
+            let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 400, thenHoldForDuration: 0.1)
+            Thread.sleep(forTimeInterval: 2)
+            let rows = (written("link.txt") ?? "").split(separator: "\n").map { $0.split(separator: " ").compactMap { Int($0) } }.filter { $0.count == 2 }
+            print("LINK \(name): \(rows)")
+            XCTAssertGreaterThan(rows.count, 5, "\(name): the chat did not move")
+            XCTAssertLessThanOrEqual(rows.map { abs($0[1]) }.max() ?? 999, 3, "\(name): the chat left the box")
+            picture("use 27 chat with the box \(name)")
+        }
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+    }
+
     @MainActor func testStretchingTheMessageBox() {
         start("--dark")
         openDrawer()

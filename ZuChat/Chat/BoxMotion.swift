@@ -23,7 +23,7 @@ import SwiftUI
     @ObservationIgnored private var isOpening = false
     @ObservationIgnored private var turn = 0
     /// How high the keyboard was the last time, which is where a lifted box ends
-    @ObservationIgnored private var full = UserDefaults.standard.object(forKey: "keyboardHeight") as? Double ?? 302
+    @ObservationIgnored private(set) var full = UserDefaults.standard.object(forKey: "keyboardHeight") as? Double ?? 302
     /// How iOS moves the keyboard
     private static let likeKeyboard = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
 

@@ -79,12 +79,12 @@ private struct PanelOpener: ViewModifier {
 }
 
 /// Where a view is in the window, asked for only when it is needed
-@MainActor private final class Place {
+@MainActor final class Place {
     weak var view: UIView?
     var frame: CGRect { view.map { $0.convert($0.bounds, to: nil) } ?? .zero }
 }
 
-private struct PlaceReader: UIViewRepresentable {
+struct PlaceReader: UIViewRepresentable {
     let place: Place
 
     func makeUIView(context: Context) -> UIView {

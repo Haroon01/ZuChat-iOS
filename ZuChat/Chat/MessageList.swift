@@ -19,6 +19,10 @@ struct MessageList: View {
     @State private var questionHeight = 0.0
     /// Whether that message stays at the top while its reply grows below it
     @State private var isPinned = false
+    /// Keeps free space below a short reply, so that its question can stay at the top
+    @State private var fills = false
+    /// Where the last message ends
+    @State private var tail = Place()
     @State private var asksPrompt = false
     /// Keeps gliding to the end a little longer than the reply is written, as its text comes in later
     @State private var isSettling = false
@@ -101,14 +105,15 @@ struct MessageList: View {
                         ForEach(nodes[start...]) { row($0, nodes) }
                         ending(isRunning)
                     }
-                    .frame(minHeight: max(0, height - 40 + max(0, questionHeight - Self.peek)), alignment: .top)
+                    .background(alignment: .bottom) { PlaceReader(place: tail).frame(height: 1) }
+                    .frame(minHeight: !fills ? 0 : max(0, height - 40 + max(0, questionHeight - Self.peek)), alignment: .top)
                 } else { ending(isRunning) }
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 24)
             .animation(.smooth(duration: 0.42), value: stage)
-            .background { Follower(isActive: glides, jumps: jumps) }
+            .background { RidesBox(motion: motion, isActive: glides, jumps: jumps, isPinned: isPinned, tail: tail) }
         }
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
@@ -135,6 +140,8 @@ struct MessageList: View {
                 let end = space.geometry.contentSize.height + space.geometry.contentInsets.bottom
                 isAtBottom = space.geometry.contentOffset.y + space.geometry.containerSize.height >= end - 40
             }
+            // Whoever moves the chat no longer wants the free space
+            if phase == .idle, fills, !isPinned { withAnimation(.smooth(duration: 0.35)) { fills = false } }
         }
         .onChange(of: nodes.count) { old, new in
             guard new > old, isRunning, let sent = nodes.last(where: { $0.message.role == .user && !$0.message.isCheckpoint }) else { return }
@@ -142,6 +149,7 @@ struct MessageList: View {
                 questionHeight = 0
                 turn = sent.id
                 isPinned = true
+                fills = true
                 Task {
                     // The new item has to be laid out before it can be scrolled to
                     try? await Task.sleep(for: .milliseconds(60))
@@ -154,6 +162,16 @@ struct MessageList: View {
             }
         }
         .onChange(of: isRunning) { settle() }
+        .onChange(of: motion.reserved) {
+            guard motion.reserved > 0, fills else { return }
+            // The box has pushed the free space away, which can go once everything is in its place
+            isPinned = false
+            isAtBottom = true
+            Task {
+                try? await Task.sleep(for: .milliseconds(700))
+                if !isPinned { fills = false }
+            }
+        }
         .task(id: settles) {
             guard isSettling else { return }
             try? await Task.sleep(for: .seconds(1.6))

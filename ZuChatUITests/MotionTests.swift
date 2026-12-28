@@ -26,6 +26,16 @@ final class MotionTests: Walk {
             app.buttons["Cook"].firstMatch.tap()
             Thread.sleep(forTimeInterval: 1.2)
             XCTAssertTrue(app.buttons["Statistics"].isHittable, "The list should stay open")
+            for (name, chat) in [("another chat", "Pancakes for four"), ("the open chat", "")] {
+                let row = chat.isEmpty ? app.buttons.matching(NSPredicate(format: "isSelected == true AND label != 'Chat'")).firstMatch : app.buttons[chat]
+                guard row.waitForExistence(timeout: 2) else { continue }
+                part("\(mode) menu of \(name)")
+                row.press(forDuration: 0.9)
+                Thread.sleep(forTimeInterval: 0.8)
+                part("\(mode) close the menu of \(name)")
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+                Thread.sleep(forTimeInterval: 1.2)
+            }
             part("\(mode) press a glass button")
             app.buttons["Statistics"].press(forDuration: 0.6)
             Thread.sleep(forTimeInterval: 1.2)
@@ -52,6 +62,21 @@ final class MotionTests: Walk {
             box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
                 .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.93)), withVelocity: 500, thenHoldForDuration: 0)
             Thread.sleep(forTimeInterval: 1)
+            part("\(mode) pull the chat down over the message box")
+            app.buttons["Conversation list"].tap()
+            Thread.sleep(forTimeInterval: 1)
+            if !app.buttons["Default Assistant"].firstMatch.exists { app.buttons["Cook"].firstMatch.tap() }
+            Thread.sleep(forTimeInterval: 0.6)
+            if app.staticTexts["Assistants"].exists { app.buttons["Default Assistant"].firstMatch.tap() }
+            Thread.sleep(forTimeInterval: 1)
+            app.buttons["Everything Markdown can do"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1)
+            box.tap()
+            Thread.sleep(forTimeInterval: 1)
+            part("\(mode) the pull itself")
+            drag(CGVector(dx: 0.5, dy: 0.25), CGVector(dx: 0.5, dy: 0.92), speed: 350, hold: 0.3)
+            app.buttons["New conversation"].tap()
+            Thread.sleep(forTimeInterval: 0.8)
             part("\(mode) flick up for the keyboard")
             drag(CGVector(dx: 0.5, dy: 0.6), CGVector(dx: 0.5, dy: 0.5), speed: 1500)
             part("\(mode) type and send")

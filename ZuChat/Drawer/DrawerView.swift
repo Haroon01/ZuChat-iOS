@@ -349,10 +349,12 @@ struct DrawerView: View {
             .frame(minHeight: 44)
             // Never see-through: iOS lifts the row out of the list for its menu and puts it back as it looks here
             .background(isMarked ? theme.bubble : theme.drawer, in: .rect(cornerRadius: Corner.block))
-            .contentShape([.interaction, .contextMenuPreview], .rect(cornerRadius: Corner.block))
+            .contentShape(.rect(cornerRadius: Corner.block))
         }
         .buttonStyle(RowStyle())
         .accessibilityAddTraits(isMarked ? .isSelected : [])
+        // On the view that has the menu: inside the button iOS does not see it, and lifts out a square
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: Corner.block))
         .contextMenu {
             Button(chat.isPinned ? "Unpin the Chat" : "Pin the Chat", systemImage: chat.isPinned ? "pin.slash" : "pin") { withAnimation { engine.pin(chat.id, !chat.isPinned) } }
             Button("Regenerate title", systemImage: "arrow.clockwise") { Task { await engine.makeTitle(chat.id) } }

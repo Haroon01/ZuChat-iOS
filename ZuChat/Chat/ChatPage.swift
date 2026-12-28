@@ -15,7 +15,12 @@ struct ChatPage: View {
     var body: some View {
         let assistant = engine.settings.assistant(session.chat.assistantID)
         MessageList(session: session, assistant: assistant, motion: motion)
-            .background { Color.clear.onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { top = $0 } }
+            .background {
+                Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    if top != frame.minY { top = frame.minY }
+                    if frame.height > 0 { app.peek.visible = frame.minY...frame.maxY }
+                }
+            }
             .background { ChatBackground(assistant: assistant).ignoresSafeArea() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 8) {

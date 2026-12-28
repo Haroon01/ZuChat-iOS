@@ -242,6 +242,12 @@ final class UseTests: Walk {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.35))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -110, dy: 0)), withVelocity: 200, thenHoldForDuration: 0.2)
         picture("use 25 after the times")
+        // Also in the middle of a message that is longer than the screen
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeDown()
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -200, dy: 0)), withVelocity: 200, thenHoldForDuration: 0.2)
         XCTAssertTrue(app.buttons["Conversation list"].isHittable)
     }
 

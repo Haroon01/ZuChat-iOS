@@ -3,6 +3,8 @@ import SwiftUI
 /// Pulling the chat to the left shows when each message was written, as in Messages
 @MainActor @Observable final class TimePeek {
     private(set) var way = 0.0
+    /// The part of the screen between the header and the message box
+    @ObservationIgnored var visible: ClosedRange<Double> = 0...800
     static let width = 72.0
     private static let limit = 130.0
 
@@ -21,19 +23,34 @@ struct Peeking: ViewModifier {
     let peek: TimePeek
     let date: Date
 
-    func body(content: Content) -> some View { content.modifier(Pulled(way: peek.way, date: date)) }
+    func body(content: Content) -> some View { content.modifier(Pulled(way: peek.way, date: date, visible: peek.visible)) }
 
     /// Knows where the message is during the way back too, so that the time leaves with it
     private struct Pulled: ViewModifier, Animatable {
         var way: Double
         let date: Date
+        let visible: ClosedRange<Double>
         var animatableData: Double { get { way } set { way = newValue } }
 
         func body(content: Content) -> some View {
             content
                 .offset(x: -way)
                 .overlay(alignment: .trailing) {
-                    if way > 0.3 { label.offset(x: TimePeek.width - way).opacity(min(1, way / 45)).transition(.identity) }
+                    if way > 0.3 {
+                        let visible = visible
+                        label
+                            .frame(maxHeight: .infinity)
+                            // In the middle of what can be seen of the message, which may be longer than the screen
+                            .visualEffect { label, space in
+                                let frame = space.frame(in: .global)
+                                let top = max(frame.minY, visible.lowerBound), bottom = min(frame.maxY, visible.upperBound)
+                                let limit = max(0, frame.height / 2 - 16)
+                                return label.offset(y: bottom > top ? min(max((top + bottom) / 2 - frame.midY, -limit), limit) : 0)
+                            }
+                            .offset(x: TimePeek.width - way)
+                            .opacity(min(1, way / 45))
+                            .transition(.identity)
+                    }
                 }
         }
 

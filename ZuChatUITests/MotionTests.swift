@@ -73,6 +73,11 @@ final class MotionTests: Walk {
             Thread.sleep(forTimeInterval: 1)
             box.tap()
             Thread.sleep(forTimeInterval: 1)
+            app.swipeDown(velocity: .slow)
+            Thread.sleep(forTimeInterval: 1)
+            part("\(mode) times beside a long message")
+            drag(CGVector(dx: 0.85, dy: 0.35), CGVector(dx: 0.3, dy: 0.35), speed: 300, hold: 0.6)
+            if !app.keyboards.firstMatch.exists { box.tap(); Thread.sleep(forTimeInterval: 1) }
             part("\(mode) the pull itself")
             drag(CGVector(dx: 0.5, dy: 0.25), CGVector(dx: 0.5, dy: 0.92), speed: 350, hold: 0.3)
             app.buttons["New conversation"].tap()

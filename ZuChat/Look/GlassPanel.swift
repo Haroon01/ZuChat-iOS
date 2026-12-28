@@ -83,7 +83,7 @@ struct PanelLayer: View {
 private struct Panel<Content: View>: View {
     @Environment(\.theme) private var theme
     let corner: Double
-    let onClose: () -> Void
+    let onClose: @MainActor () -> Void
     @ViewBuilder let content: Content
     @State private var pull = 0.0
 
@@ -105,7 +105,7 @@ private struct Panel<Content: View>: View {
         .padding(.top, 50)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape, onClose)
+        .accessibilityAction(.escape) { onClose() }
     }
 }
 

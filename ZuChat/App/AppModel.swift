@@ -2,7 +2,7 @@ import SwiftUI
 import ZuChatCore
 
 enum Route: Hashable {
-    case history, search, statistics, settings
+    case statistics, settings
     case preferences, theme, notifications, general, interface
     case assistants, assistant(ID), basics(ID), prompts(ID), memory(ID), tools(ID)
     case memoryFile(bank: ID, path: String?)

@@ -259,6 +259,13 @@ public final class Store: Sendable {
         }
     }
 
+    /// The best message of every chat that has all the words
+    public func searchChats(_ query: String, assistants: [ID]? = nil) throws -> [ID: SearchResult] {
+        var found: [ID: SearchResult] = [:]
+        for result in try search(query, assistants: assistants, limit: 5000) where found[result.chatID] == nil { found[result.chatID] = result }
+        return found
+    }
+
     // MARK: Folders
 
     public func folders(of assistantID: ID) throws -> [Folder] {

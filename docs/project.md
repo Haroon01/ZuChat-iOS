@@ -15,6 +15,12 @@ what is not needed: no extensions, web server, MCP, web search services, skills,
   - `Look/` colours, avatars and shared controls. `Theme` makes every colour from the accent and the user's changes.
 - `ZuChatUITests/` walks through every page. `--demo` starts a debug build with made-up data and a pretend provider.
 
+## Moving between screens
+
+The chat list lies still under the chat, and only the chat moves (`SideBySide`). Pages open in a navigation stack around both, so
+neither changes while a page comes or goes. `BoxMotion` and `BoxGestures` hold what a finger does with the message box.
+The search field filters the list in place by titles and by the index of all messages.
+
 ## Rules
 
 - The bundle id stays `com.hrn.zuchat`: a new version then installs over the old one and keeps its data.

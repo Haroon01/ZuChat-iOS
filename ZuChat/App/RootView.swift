@@ -13,12 +13,14 @@ struct RootView: View {
         ThemeReader {
             GeometryReader { space in
                 let width = min(space.size.width * 0.84, 360)
-                SideBySide(width: width, corner: screenCorner) {
-                    NavigationStack(path: $app.path) {
-                        ChatPage(session: app.session)
-                            .id(app.session.id)
-                            .navigationDestination(for: Route.self) { Destination(route: $0) }
+                // Pages lie above both the chat and the list, which stay as they are until the page is gone
+                NavigationStack(path: $app.path) {
+                    SideBySide(width: width, corner: screenCorner) {
+                        // For the bar at the top of the chat, which moves with it
+                        NavigationStack { ChatPage(session: app.session).id(app.session.id) }
                     }
+                    .toolbarVisibility(.hidden, for: .navigationBar)
+                    .navigationDestination(for: Route.self) { Destination(route: $0) }
                 }
             }
             .background { ScreenCornerReader(radius: $screenCorner) }
@@ -46,8 +48,6 @@ private struct Destination: View {
 
     @ViewBuilder private var page: some View {
         switch route {
-        case .history: HistoryPage()
-        case .search: SearchPage()
         case .statistics: StatisticsPage()
         case .settings: SettingsPage()
         case .preferences: PreferencesPage()
@@ -72,7 +72,7 @@ private struct Destination: View {
     }
 }
 
-/// The chat list lies under the main screen, which moves right to show it, by button or by swiping right anywhere on the chat
+/// The chat list lies still under the main screen, which moves right to uncover it, by button or by swiping right anywhere on the chat
 private struct SideBySide<Main: View>: View {
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
@@ -83,19 +83,18 @@ private struct SideBySide<Main: View>: View {
     @State private var slide = Slide()
 
     var body: some View {
-        // Closed while a page is open, and back when it closes, as on Android
-        let isShown = app.isDrawerOpen && app.path.isEmpty
+        let isShown = app.isDrawerOpen
         // Nothing here may read the progress: it changes with every frame, and only the modifiers below should be done again
         ZStack(alignment: .leading) {
             theme.drawer.ignoresSafeArea()
             DrawerView()
                 .frame(width: width)
                 .ignoresSafeArea(edges: .bottom)
-                .modifier(Shift(slide: slide, from: -width * 0.25, to: 0))
                 .accessibilityHidden(!isShown)
                 .accessibilityAction(.escape) { settle(false) }
             ZStack {
-                main.accessibilityHidden(isShown)
+                // The keyboard of the search field is not for the chat
+                main.ignoresSafeArea(isShown ? .keyboard : [], edges: .bottom).accessibilityHidden(isShown)
                 Color.black
                     .opacity(theme.isDark ? 0.18 : 0.04)
                     .modifier(Shows(slide: slide))
@@ -105,11 +104,11 @@ private struct SideBySide<Main: View>: View {
                     .accessibilityHidden(true)
                 edge
             }
-            .modifier(Shift(slide: slide, from: 0, to: width))
+            .modifier(Shift(slide: slide, width: width))
         }
         .background { SwipeReader(isActive: app.path.isEmpty, isOpen: isShown, onStart: started, onChange: { slide.move($0 / width) }, onEnd: ended) }
         .onChange(of: isShown, initial: true) {
-            if isShown { closeKeyboard() }
+            closeKeyboard()
             slide.settle(isShown)
         }
     }
@@ -194,27 +193,23 @@ private struct SideBySide<Main: View>: View {
 
 private struct Shift: ViewModifier {
     let slide: Slide
-    let from: Double
-    let to: Double
+    let width: Double
 
-    func body(content: Content) -> some View { content.modifier(Moved(slide: slide, progress: slide.progress, from: from, to: to)) }
+    func body(content: Content) -> some View { content.modifier(Moved(slide: slide, progress: slide.progress, width: width)) }
 
     private struct Moved: ViewModifier, Animatable {
         let slide: Slide
         var progress: Double
-        let from: Double
-        let to: Double
+        let width: Double
         var animatableData: Double { get { progress } set { progress = newValue } }
 
         func body(content: Content) -> some View {
-            if from == 0 {
-                slide.visible = progress
-                #if DEBUG
-                slide.samples.append("\(Int(CACurrentMediaTime() * 1000)):\(Int(progress * to))")
-                #endif
-            }
+            slide.visible = progress
+            #if DEBUG
+            slide.samples.append("\(Int(CACurrentMediaTime() * 1000)):\(Int(progress * width))")
+            #endif
             // Never past the left edge, where the list would show on the other side
-            return content.offset(x: from + (to - from) * max(0, progress))
+            return content.offset(x: width * max(0, progress))
         }
     }
 }

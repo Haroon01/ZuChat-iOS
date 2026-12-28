@@ -5,8 +5,6 @@ struct ThemePage: View {
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
 
-    private static let accents = [0x424242, 0x0A84FF, 0x5856D6, 0xAF52DE, 0xD6336C, 0xE5484D, 0xE8590C, 0xB08900, 0x2F9E44, 0x0C8599]
-
     var body: some View {
         @Bindable var engine = engine
         let palette = $engine.settings.palette
@@ -16,10 +14,10 @@ struct ThemePage: View {
             }
             Section("Accent colour") {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 14) {
-                    ForEach(Self.accents, id: \.self) { color in
+                    ForEach(Theme.accents, id: \.self) { color in
                         let isSelected = engine.settings.accent & 0xFFFFFF == color
                         Button { withAnimation { engine.settings.accent = 0xFF00_0000 | color } } label: {
-                            Circle().fill(RGB(color).color).frame(width: 44, height: 44)
+                            Circle().fill(RGB(color).vivid).frame(width: 44, height: 44)
                                 .overlay { if isSelected { Image(systemName: "checkmark").font(.headline).foregroundStyle(.white) } }
                                 .overlay { Circle().strokeBorder(.quaternary) }
                         }
@@ -40,6 +38,7 @@ struct ThemePage: View {
             Section {
                 SwitchRow("Pure black dark mode", "A black background saves power on this screen", isOn: palette.pureBlack)
                 SwitchRow("Tint the glass", "Give the message box and buttons a touch of the accent colour", isOn: palette.tintsGlass)
+                SliderRow(title: "Glass opacity", detail: "From clear to solid. 25% is the normal glass of iOS.", value: palette.glassOpacity, range: 0...1, step: 0.05)
             }
             Section {
                 Button("Reset colours", role: .destructive) {

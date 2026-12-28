@@ -84,6 +84,8 @@ struct StoreTests {
         #expect(try store.chat("c1")?.folderID == "f1")
         #expect(try store.folders(of: Assistant.defaultID).map(\.name) == ["Holiday"])
         #expect(try store.search("porto").count == 1)
+        #expect(try store.searchChats("port").keys.sorted() == ["c1"])
+        #expect(try store.searchChats("port", assistants: ["other"]).isEmpty && store.searchChats("").isEmpty)
         #expect(try store.usage(.all, settings: Settings()).total.total == 11)
         // What came from Android can be backed up and restored again here
         let again = try Store(temporaryFolder())

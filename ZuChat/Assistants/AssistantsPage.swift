@@ -25,6 +25,7 @@ struct AssistantsPage: View {
                 NavigationLink(value: Route.assistant(assistant.id)) { row(assistant) }
                     .listRowBackground(theme.card)
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 60 }
+                    .contentShape(.contextMenuPreview, .rect(cornerRadius: Corner.block))
                     .contextMenu { actions(assistant) }
                     .swipeActions { actions(assistant) }
             }

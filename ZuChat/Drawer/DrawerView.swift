@@ -16,17 +16,37 @@ struct DrawerView: View {
     @State private var asksNickname = false
     @State private var asksDelete = false
     @State private var text = ""
+    @State private var query = ""
+    @State private var searchesAll = false
+    /// The chats that match the search, with the message that does unless it is the title. nil without a search.
+    @State private var found: [ID: SearchResult?]?
+    @State private var isSelecting = false
+    @State private var selected: Set<ID> = []
+    @State private var asksDeleteSelected = false
+    @FocusState private var isSearching: Bool
+    /// How far the panel with the assistants is pulled down
+    @State private var pull = 0.0
+    @Namespace private var glass
 
     var body: some View {
         VStack(spacing: 10) {
+            VStack(spacing: 10) {
             BackupCard().padding(.horizontal, 12)
             profile
-            history
-            folders
+            search
+            Group { if isSelecting { selection } else if query.isBlank { folders } else { scope } }.transition(.opacity)
             list
+            }
+            .overlay { if picksAssistant { Color.clear.contentShape(.rect).onTapGesture { pick(false) }.accessibilityLabel("Close").accessibilityAddTraits(.isButton) } }
             bottom
         }
         .padding(.top, 8)
+        .animation(.snappy, value: query.isBlank)
+        .onChange(of: app.isDrawerOpen) { 
+            guard !app.isDrawerOpen else { return }
+            if isSelecting { endSelection() }
+            if picksAssistant { pick(false) }
+        }
         .textPrompt("Edit Nickname", isPresented: $asksNickname, text: $text, placeholder: "Please enter nickname") { engine.settings.display.nickname = $0.trimmed }
         .textPrompt(renamed == nil ? "New Folder" : "Rename Folder", isPresented: $asksName, text: $text, placeholder: "Folder name") { name in
             guard let name = name.trimmed.nonBlank else { return }
@@ -42,14 +62,11 @@ struct DrawerView: View {
         }
         .sheet(isPresented: $movesToFolder) { FolderSheet(chat: moving) }
         .sheet(isPresented: $movesToAssistant) {
-            AssistantSheet(title: "Move to Assistant", selected: moving?.assistantID, edits: false) { id in
+            AssistantSheet(title: "Move to Assistant", selected: moving?.assistantID) { id in
                 guard let moving else { return }
                 engine.move(moving.id, toAssistant: id)
                 if moving.id == app.session.id { engine.settings.assistantID = id }
             }
-        }
-        .sheet(isPresented: $picksAssistant) {
-            AssistantSheet(title: "Assistant Settings", selected: engine.settings.assistantID, edits: true) { app.select(assistant: $0) }
         }
     }
 
@@ -89,24 +106,94 @@ struct DrawerView: View {
         }
     }
 
-    private var history: some View {
-        HStack(spacing: 0) {
-            Button { app.path.append(.history) } label: {
-                Label("Chat History", systemImage: "clock.arrow.circlepath")
-                    .font(.body.weight(.medium))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 18)
-                    .frame(height: 50)
+    private var search: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search", text: $query)
+                .focused($isSearching)
+                .submitLabel(.search)
+                .accessibilityIdentifier("search")
+            if !query.isEmpty {
+                Button("Clear", systemImage: "xmark.circle.fill") { query = "" }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 30, height: 44)
                     .contentShape(.rect)
             }
-            Button("Search Chats", systemImage: "magnifyingglass") { app.path.append(.search) }
-                .labelStyle(.iconOnly)
-                .frame(width: 54, height: 50)
-                .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .padding(.leading, 16)
+        .padding(.trailing, 10)
+        .frame(height: 46)
         .background(theme.card, in: .capsule)
+        .contentShape(.capsule)
+        .onTapGesture { isSearching = true }
         .padding(.horizontal, 12)
+        .task(id: Search(query: query, assistant: searchesAll ? nil : engine.settings.assistantID, chats: engine.chats.count)) { await find() }
+    }
+
+    private struct Search: Hashable {
+        var query: String
+        var assistant: ID?
+        var chats: Int
+    }
+
+    /// Filters the list by titles and by the text of all messages
+    private func find() async {
+        guard !query.isBlank else {
+            if found != nil { withAnimation(.snappy) { found = nil } }
+            return
+        }
+        // The next letter often follows at once
+        try? await Task.sleep(for: .milliseconds(90))
+        guard !Task.isCancelled else { return }
+        let store = engine.store, query = query, assistants = searchesAll ? nil : [engine.settings.assistantID]
+        let messages = await Task.detached { try? store.searchChats(query, assistants: assistants) }.value ?? [:]
+        guard !Task.isCancelled else { return }
+        let words = query.split(whereSeparator: \.isWhitespace)
+        var new: [ID: SearchResult?] = messages.mapValues { $0 }
+        for chat in engine.chats where new[chat.id] == nil && words.allSatisfy({ chat.title.localizedStandardContains($0) }) {
+            new.updateValue(nil, forKey: chat.id)
+        }
+        withAnimation(.snappy) { found = new }
+    }
+
+    /// Takes the place of the folders during a search, which looks in all of them
+    private var scope: some View {
+        Picker("Assistants", selection: $searchesAll) {
+            Text("Current Assistant").tag(false)
+            Text("All Assistants").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 12)
+    }
+
+    private var selection: some View {
+        HStack(spacing: 4) {
+            Button("Exit selection", systemImage: "xmark") { endSelection() }.frame(width: 44, height: 36)
+            Text("\(selected.count) selected").font(.subheadline.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
+            Spacer()
+            Button("Select All", systemImage: "checklist") {
+                let all = Set(days.flatMap(\.chats).map(\.id))
+                withAnimation(.snappy) { selected = selected == all ? [] : all }
+            }
+            .frame(width: 44, height: 36)
+            Button("Delete selected", systemImage: "trash") { asksDeleteSelected = true }.foregroundStyle(.red).frame(width: 44, height: 36).disabled(selected.isEmpty)
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .confirmation("Confirm Delete", isPresented: $asksDeleteSelected, message: "The \(selected.count) selected conversations will be deleted. This can't be undone.") {
+            selected.forEach(app.remove)
+            endSelection()
+        }
+    }
+
+    private func endSelection() {
+        withAnimation(.snappy) {
+            isSelecting = false
+            selected = []
+        }
     }
 
     private var folders: some View {
@@ -159,7 +246,7 @@ struct DrawerView: View {
             .padding(.horizontal, 13)
             .padding(.vertical, 8)
             .background(isSelected ? theme.bubble : theme.card, in: .capsule)
-            .contentShape(.capsule)
+            .contentShape([.interaction, .contextMenuPreview], .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -177,7 +264,9 @@ struct DrawerView: View {
     private var days: [Day] {
         let sort = engine.settings.display.sort
         let date = { (chat: ChatSummary) in sort == .updated ? chat.updatedAt : chat.createdAt }
-        let chats = engine.chats.filter { $0.assistantID == engine.settings.assistantID && $0.folderID == app.folder }.sorted { date($0) > date($1) }
+        let chats = engine.chats.filter { chat in
+            if let found { found[chat.id] != nil } else { chat.assistantID == engine.settings.assistantID && chat.folderID == app.folder }
+        }.sorted { date($0) > date($1) }
         var days: [Day] = []
         let pinned = chats.filter(\.isPinned)
         if !pinned.isEmpty { days.append(Day(id: "Pinned Chats", chats: pinned)) }
@@ -194,7 +283,7 @@ struct DrawerView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if days.isEmpty {
-                        Text("No conversations").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 40)
+                        Text(found == nil ? "No conversations" : "No results").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 40)
                     }
                     ForEach(days) { day in
                         HStack(spacing: 6) {
@@ -214,24 +303,41 @@ struct DrawerView: View {
                 .padding(.bottom, 12)
             }
             .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollDismissesKeyboard(.immediately)
             .onAppear { reader.scrollTo(app.session.id) }
         }
     }
 
     private func row(_ chat: ChatSummary) -> some View {
-        Button { Task { await app.open(chat.id) } } label: {
+        let match = found?[chat.id] ?? nil
+        let isMarked = isSelecting ? selected.contains(chat.id) : chat.id == app.session.id
+        return Button {
+            if isSelecting {
+                withAnimation(.snappy) { if selected.remove(chat.id) == nil { selected.insert(chat.id) } }
+            } else { Task { await app.open(chat.id, at: match?.messageID) } }
+        } label: {
             HStack(spacing: 8) {
-                Text(chat.title.nonBlank ?? "New message").lineLimit(1)
+                if isSelecting {
+                    Image(systemName: isMarked ? "checkmark.circle.fill" : "circle").foregroundStyle(isMarked ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.secondary))
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(chat.title.nonBlank ?? "New message").lineLimit(1)
+                    if let match { Text(highlighted(match.snippet)).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading) }
+                    if found != nil, searchesAll { Text(engine.settings.assistant(chat.assistantID).title).font(.caption2).foregroundStyle(.tertiary) }
+                }
                 Spacer(minLength: 0)
                 if chat.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary).accessibilityLabel("Pinned") }
                 if engine.sessions[chat.id]?.isRunning == true { ProgressView().controlSize(.mini).accessibilityLabel("Generating") }
             }
             .padding(.horizontal, 14)
-            .frame(height: 44)
-            .background(chat.id == app.session.id ? AnyShapeStyle(theme.bubble) : AnyShapeStyle(.clear), in: .rect(cornerRadius: Corner.block))
-            .contentShape(.rect(cornerRadius: Corner.block))
+            .padding(.vertical, found == nil ? 0 : 9)
+            .frame(minHeight: 44)
+            // Never see-through: iOS lifts the row out of the list for its menu and puts it back as it looks here
+            .background(isMarked ? theme.bubble : theme.drawer, in: .rect(cornerRadius: Corner.block))
+            .contentShape([.interaction, .contextMenuPreview], .rect(cornerRadius: Corner.block))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowStyle())
+        .accessibilityAddTraits(isMarked ? .isSelected : [])
         .contextMenu {
             Button(chat.isPinned ? "Unpin the Chat" : "Pin the Chat", systemImage: chat.isPinned ? "pin.slash" : "pin") { withAnimation { engine.pin(chat.id, !chat.isPinned) } }
             Button("Regenerate title", systemImage: "arrow.clockwise") { Task { await engine.makeTitle(chat.id) } }
@@ -243,8 +349,28 @@ struct DrawerView: View {
                 moving = chat
                 movesToFolder = true
             }
+            Button("Select", systemImage: "checkmark.circle") {
+                withAnimation(.snappy) {
+                    isSelecting = true
+                    selected = [chat.id]
+                }
+            }
             Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { app.remove(chat.id) } }
         }
+    }
+
+    /// The index puts [ ] around what was found
+    private func highlighted(_ snippet: String) -> AttributedString {
+        var result = AttributedString(), rest = Substring(snippet.replacing("\n", with: " "))
+        while let start = rest.firstIndex(of: "["), let end = rest[start...].firstIndex(of: "]") {
+            result += AttributedString(rest[..<start])
+            var match = AttributedString(rest[rest.index(after: start)..<end])
+            match.font = .footnote.bold()
+            match.foregroundColor = theme.accent
+            result += match
+            rest = rest[rest.index(after: end)...]
+        }
+        return result + AttributedString(rest)
     }
 
     // MARK: Bottom
@@ -261,23 +387,12 @@ struct DrawerView: View {
                 }
                 .buttonStyle(.plain)
             }
-            HStack(spacing: 0) {
-                Button { picksAssistant = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "face.smiling")
-                        Text(assistant.title).font(.body.weight(.medium)).lineLimit(1)
-                        Spacer()
-                    }
-                    .padding(.leading, 18)
-                    .frame(height: 54)
-                    .contentShape(.rect)
-                }
-                .accessibilityHint("Changes the assistant")
-                Button { app.path.append(.assistant(assistant.id)) } label: { AvatarView(name: assistant.title, avatar: assistant.avatar, size: 34).padding(10) }
-                    .accessibilityLabel("Settings of \(assistant.title)")
+            // One piece of glass: the button grows into the panel and back. The panel reaches up over the list.
+            GlassEffectContainer {
+                if picksAssistant { panel(assistant) } else { assistantButton(assistant) }
             }
-            .buttonStyle(.plain)
-            .background(theme.card, in: .capsule)
+            .frame(height: 54, alignment: .bottom)
+            .zIndex(1)
             HStack(spacing: 8) {
                 action("Assistant Settings", "person.crop.circle", .assistants)
                 action("Statistics", "chart.bar", .statistics)
@@ -288,13 +403,63 @@ struct DrawerView: View {
         .padding(.bottom, 24)
     }
 
+    private func pick(_ open: Bool) {
+        isSearching = false
+        withAnimation(.spring(duration: 0.4, bounce: open ? 0.18 : 0)) {
+            picksAssistant = open
+            pull = 0
+        }
+    }
+
+    private func assistantButton(_ assistant: Assistant) -> some View {
+        HStack(spacing: 0) {
+            Button { pick(true) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "face.smiling")
+                    Text(assistant.title).font(.body.weight(.medium)).lineLimit(1)
+                    Spacer()
+                }
+                .padding(.leading, 18)
+                .frame(height: 54)
+                .contentShape(.rect)
+            }
+            .accessibilityHint("Changes the assistant")
+            Button { app.path.append(.assistant(assistant.id)) } label: { AvatarView(name: assistant.title, avatar: assistant.avatar, size: 34).padding(10) }
+                .accessibilityLabel("Settings of \(assistant.title)")
+        }
+        .buttonStyle(.plain)
+        .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: 27))
+        .glassEffectID("assistant", in: glass)
+    }
+
+    private func panel(_ assistant: Assistant) -> some View {
+        AssistantPanel(selected: assistant.id) { id in
+            pick(false)
+            if id != assistant.id { app.select(assistant: id) }
+        } onEdit: { id in
+            pick(false)
+            app.path.append(.assistant(id))
+        }
+        .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: Corner.box))
+        .glassEffectID("assistant", in: glass)
+        .offset(y: pull)
+        .gesture(PullDown { pull = $0 } onEnd: { way, speed in
+            if way > 90 || speed > 400 { pick(false) } else { withAnimation(.spring(duration: 0.3, bounce: 0)) { pull = 0 } }
+        })
+    }
+
     private func action(_ title: String, _ symbol: String, _ route: Route) -> some View {
         Button { app.path.append(route) } label: {
-            Image(systemName: symbol).font(.body.weight(.medium)).frame(maxWidth: .infinity).frame(height: 46).background(theme.bubble, in: .capsule).contentShape(.capsule)
+            Image(systemName: symbol).font(.body.weight(.medium)).frame(maxWidth: .infinity).frame(height: 46).contentShape(.capsule).glassEffect(theme.glass.interactive(), in: .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
     }
+}
+
+/// Does not fade while it is pressed, which would show when its menu closes
+private struct RowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 extension Date {
@@ -350,7 +515,6 @@ struct AssistantSheet: View {
     @Environment(\.theme) private var theme
     let title: String
     let selected: ID?
-    let edits: Bool
     let onSelect: (ID) -> Void
     @State private var tags: Set<ID> = []
 
@@ -375,14 +539,6 @@ struct AssistantSheet: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        if edits {
-                            Button("Edit", systemImage: "square.and.pencil") {
-                                dismiss()
-                                app.path.append(.assistant(assistant.id))
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                        }
                     }
                     .listRowBackground(assistant.id == selected ? theme.bubble : theme.card)
                 }

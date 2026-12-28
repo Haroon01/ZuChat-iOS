@@ -310,6 +310,9 @@ public struct Palette: JSONBacked {
     public var bubbleText: Int? { get { raw["bubbleText", as: Int.self] } set { raw["bubbleText", as: Int.self] = newValue } }
     public var background: Int? { get { raw["background", as: Int.self] } set { raw["background", as: Int.self] = newValue } }
     public var pureBlack: Bool { get { raw["pureBlack", default: false] } set { raw["pureBlack", default: false] = newValue } }
+    /// From clear to solid. At `usualGlass` it is the normal glass of iOS.
+    public var glassOpacity: Double { get { raw["glassOpacity", default: Self.usualGlass] } set { raw["glassOpacity", default: Self.usualGlass] = newValue } }
+    public static let usualGlass = 0.25
     public var tintsGlass: Bool { get { raw["tintsGlass", default: false] } set { raw["tintsGlass", default: false] = newValue } }
 }
 

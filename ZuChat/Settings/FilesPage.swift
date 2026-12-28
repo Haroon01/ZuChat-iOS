@@ -11,9 +11,15 @@ struct FilesPage: View {
     @State private var deleted: Files.Entry?
     @State private var asksDelete = false
     @State private var cleans = false
+    @State private var asksDeleteAll = false
+    @State private var isRebuilding = false
 
     var body: some View {
-        List(files ?? []) { file in
+        List {
+            chats
+            Section("Files") {
+            if files?.isEmpty == true { Text("No Files").foregroundStyle(.secondary).listRowBackground(theme.card) }
+            ForEach(files ?? []) { file in
             Button { opened = file } label: {
                 HStack(spacing: 14) {
                     if Files.mime(file.url.pathExtension).hasPrefix("image/") {
@@ -38,8 +44,10 @@ struct FilesPage: View {
             }
             .buttonStyle(.plain)
             .listRowBackground(theme.card)
+            }
+            }
         }
-        .overlay { if let files { if files.isEmpty { ContentUnavailableView("No Files", systemImage: "folder") } } else { ProgressView() } }
+        .overlay { if files == nil { ProgressView() } }
         .scrollContentBackground(.hidden)
         .background(theme.page.ignoresSafeArea())
         .navigationTitle("File Management")
@@ -60,6 +68,38 @@ struct FilesPage: View {
             withAnimation { files?.removeAll { $0 == deleted } }
         }
     }
+
+    private var chats: some View {
+        Section("Chats") {
+            Button {
+                isRebuilding = true
+                Task {
+                    let store = engine.store
+                    do {
+                        try await Task.detached { try store.rebuildSearch() }.value
+                        app.say("The search index is new")
+                    } catch { app.say(error.localizedDescription) }
+                    isRebuilding = false
+                }
+            } label: {
+                HStack {
+                    RowLabel("Rebuild Search Index", "Reads all messages again, if the search misses something")
+                    if isRebuilding { Spacer(); ProgressView() }
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(isRebuilding)
+            Button("Delete All Conversations", role: .destructive) { asksDeleteAll = true }.disabled(ownChats.isEmpty)
+                .confirmation(
+                    "Delete All Conversations", isPresented: $asksDeleteAll,
+                    message: "Are you sure you want to delete all conversations of \(engine.settings.assistant.title)? This action cannot be undone."
+                ) { ownChats.forEach(app.remove) }
+        }
+        .listRowBackground(theme.card)
+    }
+
+    private var ownChats: [ID] { engine.chats.filter { $0.assistantID == engine.settings.assistantID }.map(\.id) }
 
     private func load() async {
         let store = engine.store.files

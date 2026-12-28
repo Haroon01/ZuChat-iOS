@@ -238,6 +238,7 @@ private struct HugsText: ViewModifier {
 }
 
 struct FileChip: View {
+    @Environment(\.theme) private var theme
     @Environment(Engine.self) private var engine
     let part: Part
     @State private var file: OpenFile?
@@ -253,7 +254,7 @@ struct FileChip: View {
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .glassEffect(theme.glass.interactive(), in: .capsule)
         }
         .buttonStyle(.plain)
         .sheet(item: $file) { QuickLook(url: $0.url, name: Self.name(part)).ignoresSafeArea() }
@@ -281,6 +282,7 @@ struct FileChip: View {
 }
 
 private struct Citations: View {
+    @Environment(\.theme) private var theme
     let citations: [Citation]
     @State private var isOpen = false
 
@@ -288,7 +290,7 @@ private struct Citations: View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(.snappy) { isOpen.toggle() } } label: {
                 Label("\(citations.count) Citations", systemImage: "globe").font(.footnote.weight(.medium)).padding(.horizontal, 12).padding(.vertical, 7)
-                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .glassEffect(theme.glass.interactive(), in: .capsule)
             }
             .buttonStyle(.plain)
             if isOpen {

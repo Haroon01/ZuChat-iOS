@@ -8,11 +8,13 @@ struct Composer: View {
     @Environment(\.theme) private var theme
     @Bindable var session: Session
     @State private var isFocused = false
-    @State private var isFullScreen = false
     @State private var editsReasoning = false
     @State private var picksModel = false
     @State private var picksReasoning = false
     @State private var showsMore = false
+    @State private var motion = BoxMotion()
+    /// Where the bar at the top ends
+    let top: Double
     @State private var attaching: AttachmentSource?
 
     var body: some View {
@@ -25,11 +27,17 @@ struct Composer: View {
                     Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(.tertiary).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
                 }
                 InputBox(text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.usesPrivateKeyboard(for: engine.settings.assistant(session.chat.assistantID).id), onPaste: paste) { send(reply: true) }
-                    .padding(.trailing, isFocused ? 34 : 0)
+                    .padding(.trailing, isFocused || motion.isExpanded ? 34 : 0)
+                    .modifier(Stretched(motion: motion))
             }
             .overlay(alignment: .topTrailing) {
-                if isFocused {
-                    icon("Full screen", "arrow.up.left.and.arrow.down.right") { isFullScreen = true }.font(.footnote).padding(.top, 7).padding(.trailing, 2)
+                if isFocused || motion.isExpanded {
+                    icon(motion.isExpanded ? "Shrink the message box" : "Expand the message box", motion.isExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
+                        motion.expand(!motion.isExpanded)
+                    }
+                    .contentTransition(.symbolEffect(.replace))
+                    .font(.footnote).padding(.top, 7).padding(.trailing, 2)
+                    .transition(.opacity)
                 }
             }
             HStack(alignment: .bottom, spacing: 0) {
@@ -60,13 +68,19 @@ struct Composer: View {
             .buttonStyle(.plain)
             .padding([.horizontal, .bottom], Corner.boxGap)
         }
-        .glassEffect(theme.glass.interactive(), in: .rect(cornerRadius: Corner.box))
-        .background { KeyboardPull { isFocused = true } }
+        .background { BoxGestures(motion: motion, isActive: !app.isDrawerOpen && app.path.isEmpty) { isFocused = true } }
         // The gaps between the buttons belong to the box, not to the chat behind it
         .contentShape(.rect(cornerRadius: Corner.box))
         .onTapGesture { isFocused = true }
+        .modifier(ReachesUp(motion: motion))
+        .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { minY in
+            let room = max(0, minY - top - 8)
+            if motion.room != room { motion.room = room }
+        }
         .padding(.horizontal, 10)
         .padding(.bottom, isFocused ? 8 : 2)
+        .animation(.smooth(duration: 0.3), value: isFocused)
+        .modifier(Lifted(motion: motion))
         .sheet(isPresented: $picksModel) {
             ModelPicker(selected: model?.id) { engine.setModel($0.id, in: session) }
         }
@@ -83,7 +97,6 @@ struct Composer: View {
                 }
             }
         }
-        .fullScreenCover(isPresented: $isFullScreen) { FullScreenEditor(text: $session.draft, prompt: "Chat with AI") }
         .fullScreenCover(isPresented: $editsReasoning) {
             FullScreenEditor(text: Binding { app.editedReasoning ?? "" } set: { app.editedReasoning = $0 }, prompt: "Reasoning content")
         }
@@ -171,6 +184,7 @@ struct Composer: View {
     private func send(reply: Bool) {
         guard !isEmpty, !session.isRunning || app.editing != nil else { return }
         isFocused = false
+        if motion.isExpanded { motion.expand(false) }
         app.send(reply: reply)
     }
 
@@ -269,6 +283,8 @@ private struct InputBox: UIViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, uiView view: Box, context: Context) -> CGSize? {
         let width = proposal.width ?? 300
         guard width.isFinite, width > 0 else { return nil }
+        // Only a stretched box is told its height
+        if let height = proposal.height, height.isFinite, height > 0 { return CGSize(width: width, height: height) }
         let line = view.font?.lineHeight ?? 20, edges = view.textContainerInset.top + view.textContainerInset.bottom
         let wanted = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         return CGSize(width: width, height: min(max(wanted, line + edges), line * 5 + edges).rounded(.up))

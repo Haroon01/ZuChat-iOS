@@ -30,6 +30,7 @@ struct ProvidersPage: View {
                     .opacity(provider.enabled ? 1 : 0.6)
                 }
                 .listRowBackground(theme.card)
+                .contentShape(.contextMenuPreview, .rect(cornerRadius: Corner.block))
                 .contextMenu { delete(provider) }
                 .swipeActions { delete(provider) }
             }

@@ -16,82 +16,85 @@ struct ModelPicker: View {
     var body: some View {
         let providers = engine.settings.providers.filter { $0.enabled && $0.models.contains { $0.type == .chat } }
         ScrollViewReader { reader in
-            VStack(spacing: 0) {
-                PanelTitle("Select Model")
-                    .frame(maxWidth: .infinity)
-                    // It has no heading of its own when there is just one
-                    .overlay(alignment: .trailing) { if providers.count == 1 { QuotaText(provider: providers[0]).padding(.trailing, 20) } }
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search", text: $query)
-                    if !query.isEmpty { Button("Clear", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary) }
+            List {
+                if providers.isEmpty { Text("No providers yet. Add one in Settings.").foregroundStyle(.secondary) }
+                let favourites = engine.settings.favourites.compactMap(engine.settings.model)
+                if !favourites.isEmpty, query.isBlank {
+                    Section {
+                        if opened.contains("favourites") {
+                            ForEach(favourites) { model in
+                                // Its own id, as the model is also listed under its company
+                                row(.init(model: model, title: ModelName(model)?.title ?? model.title)).id("favourite \(model.id)")
+                            }
+                            .onMove { engine.settings.favourites.move(fromOffsets: $0, toOffset: $1) }
+                        }
+                    } header: {
+                        folderHeader("Favourites", id: "favourites", items: favourites.map { .init(model: $0, title: ModelName($0)?.title ?? $0.title) }) {
+                            Image(systemName: "star.fill").font(.system(size: 20)).foregroundStyle(.yellow)
+                        }
+                    }
                 }
-                .padding(.horizontal, 16)
-                .frame(height: 44)
-                .background(.quaternary, in: .capsule)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 6)
-                List {
-                    if providers.isEmpty { Text("No providers yet. Add one in Settings.").foregroundStyle(.secondary) }
-                    let favourites = engine.settings.favourites.compactMap(engine.settings.model)
-                    if !favourites.isEmpty, query.isBlank {
+                ForEach(providers) { provider in
+                    let (folders, others) = sorted(provider)
+                    if providers.count == 1 {
+                        ForEach(folders) { folder in
+                            Section { if isOpen(folder, provider) { ForEach(folder.items) { row($0) } } } header: { header(folder, provider) }
+                        }
+                        if !others.isEmpty { Section { ForEach(others) { row($0) } } }
+                    } else if !folders.isEmpty || !others.isEmpty {
                         Section {
-                            if opened.contains("favourites") {
-                                ForEach(favourites) { model in
-                                    // Its own id, as the model is also listed under its company
-                                    row(.init(model: model, title: ModelName(model)?.title ?? model.title)).id("favourite \(model.id)")
+                            if !isCollapsed(provider) {
+                                ForEach(folders) { folder in
+                                    header(folder, provider).listRowSeparator(.hidden)
+                                    if isOpen(folder, provider) { ForEach(folder.items) { row($0) } }
                                 }
-                                .onMove { engine.settings.favourites.move(fromOffsets: $0, toOffset: $1) }
+                                ForEach(others) { row($0) }
                             }
-                        } header: {
-                            folderHeader("Favourites", id: "favourites", items: favourites.map { .init(model: $0, title: ModelName($0)?.title ?? $0.title) }) {
-                                Image(systemName: "star.fill").font(.system(size: 20)).foregroundStyle(.yellow)
-                            }
-                        }
-                    }
-                    ForEach(providers) { provider in
-                        let (folders, others) = sorted(provider)
-                        if providers.count == 1 {
-                            ForEach(folders) { folder in
-                                Section { if isOpen(folder, provider) { ForEach(folder.items) { row($0) } } } header: { header(folder, provider) }
-                            }
-                            if !others.isEmpty { Section { ForEach(others) { row($0) } } }
-                        } else if !folders.isEmpty || !others.isEmpty {
-                            Section {
-                                if !isCollapsed(provider) {
-                                    ForEach(folders) { folder in
-                                        header(folder, provider).listRowSeparator(.hidden)
-                                        if isOpen(folder, provider) { ForEach(folder.items) { row($0) } }
-                                    }
-                                    ForEach(others) { row($0) }
-                                }
-                            } header: { header(provider) }
-                                .id(provider.id)
-                        }
+                        } header: { header(provider) }
+                            .id(provider.id)
                     }
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .scrollDismissesKeyboard(.immediately)
-                .frame(maxHeight: 520)
-                .autocorrectionDisabled()
-                .safeAreaInset(edge: .bottom) {
-                    if providers.count > 1 {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(providers) { provider in
-                                    Button { withAnimation { reader.scrollTo(provider.id, anchor: .top) } } label: {
-                                        HStack(spacing: 6) { ModelIcon(name: provider.name, size: 16); Text(provider.name) }
-                                            .font(.subheadline.weight(.medium))
-                                    }
-                                    .buttonStyle(.bordered)
-                                    .buttonBorderShape(.capsule)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                        }
-                        .padding(.vertical, 8)
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.immediately)
+            .autocorrectionDisabled()
+            // The list goes on under it
+            .safeAreaBar(edge: .top) {
+                VStack(spacing: 0) {
+                    PanelTitle("Select Model")
+                        .frame(maxWidth: .infinity)
+                        // It has no heading of its own when there is just one
+                        .overlay(alignment: .trailing) { if providers.count == 1 { QuotaText(provider: providers[0]).padding(.trailing, 20) } }
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("Search", text: $query)
+                        if !query.isEmpty { Button("Clear", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary) }
                     }
+                    .padding(.horizontal, 16)
+                    .frame(height: 44)
+                    .background(.quaternary, in: .capsule)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 6)
+                }
+                .padding(.top, 26)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if providers.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(providers) { provider in
+                                Button { withAnimation { reader.scrollTo(provider.id, anchor: .top) } } label: {
+                                    HStack(spacing: 6) { ModelIcon(name: provider.name, size: 16); Text(provider.name) }
+                                        .font(.subheadline.weight(.medium))
+                                }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                    .padding(.vertical, 8)
                 }
             }
         }

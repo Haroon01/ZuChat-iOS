@@ -255,7 +255,13 @@ final class UseTests: Walk {
         Thread.sleep(forTimeInterval: 1)
         picture("use 64 open folders")
         XCTAssertEqual(app.staticTexts.matching(identifier: "Gemini (Pro)").count, 2)
-        let search = app.textFields["Search"].firstMatch
+        // Pulled up, the sheet fills the screen
+        let search = app.textFields["Search"].firstMatch, low = search.frame.minY
+        let title = app.staticTexts["Select Model"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        title.press(forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: -300)), withVelocity: 700, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 64b models on the whole screen")
+        XCTAssertLessThan(search.frame.minY, low - 100, "The sheet did not grow")
         search.tap()
         search.typeText("openai")
         XCTAssertTrue(app.staticTexts["GPT 5"].waitForExistence(timeout: 3), "The search does not open folders")

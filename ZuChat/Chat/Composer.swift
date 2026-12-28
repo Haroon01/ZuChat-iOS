@@ -38,7 +38,7 @@ struct Composer: View {
                     .contentShape(.circle)
                 }
                 .accessibilityLabel(model.map { "Chat Model: \($0.title)" } ?? "Select Model")
-                .glassPanel(isPresented: $picksModel) { ModelPicker(selected: model?.id) { engine.setModel($0.id, in: session) } }
+                .listPanel(isPresented: $picksModel) { ModelPicker(selected: model?.id) { engine.setModel($0.id, in: session) } }
                 if model?.can(.reasoning) == true {
                     let level = engine.settings.assistant(of: session.chat).reasoning
                     Button { picksReasoning = true } label: {

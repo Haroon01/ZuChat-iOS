@@ -15,6 +15,18 @@ extension View {
 }
 
 extension View {
+    /// A sheet of iOS for a long list. It floats as glass, and pulled up it fills the screen, as sheets do.
+    func listPanel(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> some View) -> some View {
+        sheet(isPresented: isPresented) {
+            content()
+                .environment(\.closePanel) { isPresented.wrappedValue = false }
+                .presentationDetents([.fraction(0.7), .large])
+                .presentationDragIndicator(.visible)
+        }
+    }
+}
+
+extension View {
     /// A sheet of iOS that grows out of this view and goes back into it
     func growingPanel(isPresented: Binding<Bool>, onClosed: @escaping () -> Void, @ViewBuilder content: @escaping () -> some View) -> some View {
         background { GrowingPanel(isPresented: isPresented, onClosed: onClosed, content: content).accessibilityHidden(true) }

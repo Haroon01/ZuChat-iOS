@@ -67,7 +67,7 @@ struct ModelField: View {
                 Button("Clear", systemImage: "xmark.circle.fill") { id = nil }.iconInRow().foregroundStyle(.secondary)
             }
         }
-        .glassPanel(isPresented: $picks) { ModelPicker(selected: id) { id = $0.id } }
+        .listPanel(isPresented: $picks) { ModelPicker(selected: id) { id = $0.id } }
     }
 }
 

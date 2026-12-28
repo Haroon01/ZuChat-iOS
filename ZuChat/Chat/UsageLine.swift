@@ -128,11 +128,11 @@ struct ContextLabel: View {
         let tokens = session.chat.estimatedContext(draft: session.draft)
         let ratio = limit > 0 ? Double(tokens) / Double(limit) : 0
         if tokens > 0 {
-            VStack(spacing: 1) {
+            HStack(spacing: 4) {
                 Text(limit > 0 ? "\(tokens.short) / \(limit.short)" : "\(tokens.short) tokens").foregroundStyle(ratio > 0.8 ? AnyShapeStyle(.orange) : AnyShapeStyle(.tertiary))
-                if let cost = engine.cost(of: session.chat) { Text(cost.total.dollars).foregroundStyle(.tertiary) }
+                if let cost = engine.cost(of: session.chat) { Text("· " + cost.total.dollars).foregroundStyle(.tertiary) }
             }
-            .font(.caption2.weight(.medium))
+            .font(.caption2)
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.8)

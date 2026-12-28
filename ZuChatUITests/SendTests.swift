@@ -13,7 +13,7 @@ final class SendTests: Walk {
         waitForReply()
         Thread.sleep(forTimeInterval: 2)
         picture("send 3 done")
-        XCTAssertTrue(app.descendants(matching: .any)["context"].exists, "The size of the context is not shown")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Context '")).firstMatch.exists, "The size of the context is not shown")
         app.staticTexts["Hello there"].firstMatch.press(forDuration: 1)
         picture("send 4 message menu")
         tap("Create a fork")

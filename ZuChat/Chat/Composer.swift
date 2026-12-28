@@ -66,11 +66,7 @@ struct Composer: View {
                     .accessibilityLabel("Reasoning: \(level.title)")
                     .glassPanel(isPresented: $picksReasoning) { ReasoningPicker(level: level) { engine.setReasoning($0, in: session) } }
                 }
-                Spacer(minLength: 4)
-                if engine.settings.display.showsTokens {
-                    ContextLabel(session: session, limit: model?.contextLength ?? 0).frame(height: 44).allowsHitTesting(false)
-                }
-                Spacer(minLength: 4)
+                Spacer()
                 icon("More options", "plus") { showsMore = true }.font(.title3)
                     .glassPanel(isPresented: $showsMore) {
                         MoreSheet(session: session) { source in

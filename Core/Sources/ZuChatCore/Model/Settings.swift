@@ -220,6 +220,10 @@ public struct Display: JSONBacked {
     public var showsTokens: Bool {
         get { raw["showTokenUsage", default: true] } set { raw["showTokenUsage", default: true] = newValue }
     }
+    /// The size and cost of the chat under its title
+    public var showsContext: Bool {
+        get { raw["showContextInHeader", default: true] } set { raw["showContextInHeader", default: true] = newValue }
+    }
     public var showsThinking: Bool {
         get { raw["showThinkingContent", default: true] } set { raw["showThinkingContent", default: true] = newValue }
     }

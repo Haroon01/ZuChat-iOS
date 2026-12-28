@@ -174,7 +174,8 @@ struct InterfacePage: View {
             Section {
                 SwitchRow("Chat List Model Icon", "Whether to display model icons in chat list messages", isOn: display.showsModelIcon)
                 SwitchRow("Show Model Name", "Whether to display model names in chat messages", isOn: display.showsModelName)
-                SwitchRow("Show Token & Context Stats", "Tokens, speed and cost under each reply, and the size and cost of the chat in the message box", isOn: display.showsTokens)
+                SwitchRow("Show Token & Context Stats", "Cost and speed under each reply", isOn: display.showsTokens)
+                SwitchRow("Show Context & Cost in Header", "The size and cost of the chat under its title", isOn: display.showsContext)
             }
             Section {
                 SwitchRow("Show Thinking Content", "Whether to expand and show the thinking process by default during generation", isOn: display.showsThinking)

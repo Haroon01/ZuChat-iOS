@@ -57,6 +57,7 @@ struct ChatPage: View {
                 Text(session.chat.title.nonBlank ?? "New Chat").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                 if let model = engine.settings.model(of: session.chat), let provider = engine.settings.provider(of: model) {
                     Text("\(assistant.title) / \(model.title) (\(provider.name))").font(.caption2).foregroundStyle(.secondary)
+                    if engine.settings.display.showsContext { ContextLabel(session: session, limit: model.contextLength) }
                 }
             }
             .lineLimit(1)

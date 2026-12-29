@@ -266,7 +266,7 @@ private struct DemoTransport: Transport {
                 try await Task.sleep(for: .milliseconds(40))
             }
             if request.body?.text.contains("long reply") == true {
-                for part in 1...8 {
+                for part in 1...16 {
                     for word in Self.long.replacing("#PART", with: "Part \(part)").split(separator: " ", omittingEmptySubsequences: false) {
                         let json = (try? JSONEncoder().encode(String(word) + " ")).map { String(decoding: $0, as: UTF8.self) } ?? "\"\""
                         delta("{\"content\":\(json)}")

@@ -30,8 +30,13 @@ struct DrawerView: View {
     @Namespace private var glass
 
     var body: some View {
-        // The chats run on under the glass at the top and the bottom, which would have nothing to bend on a plain background
         list
+            // The chats fade away below the buttons, so that their titles are not read through the glass
+            .overlay(alignment: .bottom) {
+                LinearGradient(stops: [.init(color: theme.drawer.opacity(0), location: 0), .init(color: theme.drawer.opacity(0.88), location: 0.5), .init(color: theme.drawer, location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 124)
+                    .allowsHitTesting(false)
+            }
             .overlay(alignment: .bottom) { DrawerBottom(bars: bars, picks: $picksAssistant) { isSearching = false } onAdd: { adds = true } }
         .animation(.snappy, value: query.isBlank)
         // What is there to do now must be in view
@@ -87,6 +92,8 @@ struct DrawerView: View {
         }
         .padding(.top, 6)
         .padding(.bottom, 6)
+        // Chats and titles that scroll on under it are only a faint blur
+        .background { Rectangle().fill(.ultraThinMaterial).overlay { theme.drawer.opacity(0.88) }.ignoresSafeArea(edges: .top) }
     }
 
     private var profile: some View {
@@ -156,7 +163,7 @@ struct DrawerView: View {
     /// Filters the list by titles and by the text of all messages
     private func find() async {
         guard !query.isBlank else {
-            if found != nil { withAnimation(.snappy) { found = nil } }
+            found = nil
             return
         }
         // The next letter often follows at once
@@ -172,10 +179,9 @@ struct DrawerView: View {
         for chat in chats where new[chat.id] == nil && words.allSatisfy({ chat.title.localizedStandardContains($0) }) {
             new.updateValue(nil, forKey: chat.id)
         }
-        withAnimation(.snappy) {
-            searched = chats
-            found = new
-        }
+        // At once: chats that are on their way out would lie across those that come in
+        searched = chats
+        found = new
     }
 
     /// Takes the place of the folders during a search, which looks in all of them
@@ -245,6 +251,8 @@ struct DrawerView: View {
                 .padding(.leading, 12)
                 }
             }
+            // It would take all the height there is
+            .fixedSize(horizontal: false, vertical: true)
             Menu("Sort chats", systemImage: "arrow.up.arrow.down") {
                 @Bindable var engine = engine
                 Picker("Sort chats", selection: $engine.settings.display.sort) {
@@ -333,9 +341,10 @@ struct DrawerView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListHeaderHeight, 0)
-            .safeAreaBar(edge: .top, spacing: 0) { top }
+            .safeAreaInset(edge: .top, spacing: 0) { top }
             .contentMargins(.bottom, DrawerBottom.height + 12, for: .scrollContent)
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            // The blur of iOS leaves out the titles of the days, which would run across the profile and the search
+            .scrollEdgeEffectHidden(true, for: .all)
             .scrollDismissesKeyboard(.immediately)
             .onScrollGeometryChange(for: Place.self) { Place($0) } action: { _, new in
                 bars.scrolls(to: new.now, end: new.end)
@@ -372,7 +381,11 @@ struct DrawerView: View {
         .foregroundStyle(.primary)
         .textCase(nil)
         .padding(.horizontal, Self.side)
-        .padding(.vertical, 6)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The chats disappear under it
+        .background { LinearGradient(stops: [.init(color: theme.drawer, location: 0.75), .init(color: theme.drawer.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom) }
         .listRowInsets(EdgeInsets())
         .accessibilityAddTraits(.isHeader)
     }
@@ -420,7 +433,13 @@ struct DrawerView: View {
         .tint(.primary)
         .accessibilityAddTraits(isMarked ? .isSelected : [])
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if !isSelecting { Button(chat.isPinned ? "Unpin" : "Pin", systemImage: chat.isPinned ? "pin.slash.fill" : "pin.fill") { pin(chat) }.tint(.orange) }
+            if !isSelecting { Button(chat.isPinned ? "Unpin" : "Pin", systemImage: chat.isPinned ? "pin.slash.fill" : "pin.fill") {
+                // The row closes first, or it would be seen twice on its way
+                Task {
+                    try? await Task.sleep(for: .milliseconds(320))
+                    pin(chat)
+                }
+            }.tint(.orange) }
         }
         .contextMenu {
             Button(chat.isPinned ? "Unpin the Chat" : "Pin the Chat", systemImage: chat.isPinned ? "pin.slash" : "pin") { pin(chat) }

@@ -212,6 +212,13 @@ private struct SwipeReader: UIViewRepresentable {
             }
         }
 
+        /// The buttons beside a chat that was swiped aside. iOS keeps them in a view of their own.
+        private static func showsActions(_ view: UIView, _ depth: Int) -> Bool {
+            view.subviews.contains { part in
+                !part.isHidden && (String(describing: type(of: part)).contains("SwipeAction") && part.bounds.width > 8 || depth < 3 && showsActions(part, depth + 1))
+            }
+        }
+
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard isActive(), let window = pan.view as? UIWindow, window.rootViewController?.presentedViewController == nil else { return false }
             let speed = pan.velocity(in: window), isOpen = isOpen()
@@ -222,6 +229,7 @@ private struct SwipeReader: UIViewRepresentable {
             while let current = view {
                 // A chat that was swiped aside goes back first
                 if isOpen, let row = current as? UICollectionViewCell, max(row.frame.minX, row.contentView.frame.minX) > 8 { return false }
+                if isOpen, let list = current as? UICollectionView, Self.showsActions(list, 0) { return false }
                 if let scroll = current as? UIScrollView, scroll.contentSize.width > scroll.bounds.width + 1,
                    isOpen || peeks || scroll.contentOffset.x > -scroll.adjustedContentInset.left + 1 { return false }
                 if current is UISlider || (current is UITextView && current.isFirstResponder) { return false }

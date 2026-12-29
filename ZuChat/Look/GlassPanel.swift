@@ -29,8 +29,8 @@ extension View {
 
 extension View {
     /// A sheet of iOS that grows out of this view and goes back into it
-    func growingPanel(isPresented: Binding<Bool>, onClosed: @escaping () -> Void, @ViewBuilder content: @escaping () -> some View) -> some View {
-        background { GrowingPanel(isPresented: isPresented, onClosed: onClosed, content: content).accessibilityHidden(true) }
+    func growingPanel(isPresented: Binding<Bool>, onReturn: @escaping () -> Void, onClosed: @escaping () -> Void, @ViewBuilder content: @escaping () -> some View) -> some View {
+        background { GrowingPanel(isPresented: isPresented, onReturn: onReturn, onClosed: onClosed, content: content).accessibilityHidden(true) }
     }
 }
 
@@ -40,6 +40,8 @@ private struct GrowingPanel<Content: View>: UIViewControllerRepresentable {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     @Binding var isPresented: Bool
+    /// It has nearly gone back into the view
+    let onReturn: () -> Void
     let onClosed: () -> Void
     @ViewBuilder let content: () -> Content
 
@@ -50,16 +52,22 @@ private struct GrowingPanel<Content: View>: UIViewControllerRepresentable {
             isPresented = false
             onClosed()
         }
-        if isPresented, !source.isOpen {
+        source.onReturn = onReturn
+        if isPresented, !source.isOpen || source.isClosing {
             source.open(AnyView(Hosted { content() }.environment(app).environment(engine).environment(\.closePanel) { isPresented = false }))
         } else if !isPresented { source.close() }
     }
 }
 
 final class PanelSource: UIViewController, UISheetPresentationControllerDelegate {
+    var onReturn: () -> Void = {}
     var onClosed: () -> Void = {}
     private(set) var isOpen = false
-    private var isClosing = false
+    private(set) var isClosing = false
+    /// It has arrived. Until then no pull may take it away.
+    private var isSettled = false
+    /// Was asked for again while it still closed
+    private var next: AnyView?
     private var height = 340.0
 
     override func viewDidLoad() {
@@ -69,7 +77,9 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
     }
 
     func open(_ content: AnyView) {
+        guard !isClosing else { return next = content }
         isOpen = true
+        isSettled = false
         let content = content.padding(.top, 26)
         let width = view.window?.bounds.width ?? 402
         height = UIHostingController(rootView: content).sizeThatFits(in: CGSize(width: width, height: 2000)).height
@@ -79,9 +89,9 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top))
         // The glass of the sheet
         sheet.view.backgroundColor = .clear
-        // Only the pull of the sheet itself closes it. The one that comes with this way of opening would take it away in the middle of that.
+        // Under a finger it shrinks towards the button, and comes back when that was not far enough
         let options = UIViewController.Transition.ZoomOptions()
-        options.interactiveDismissShouldBegin = { _ in false }
+        options.interactiveDismissShouldBegin = { [weak self] context in self?.isSettled == true && context.willBegin }
         sheet.preferredTransition = .zoom(options: options) { [weak self] _ in self?.view }
         sheet.modalPresentationStyle = .pageSheet
         if let shape = sheet.sheetPresentationController {
@@ -90,7 +100,7 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
             shape.delegate = self
         }
         // Not in the middle of an update of the views
-        Task { present(sheet, animated: true) }
+        Task { present(sheet, animated: true) { self.isSettled = true } }
     }
 
     private func sized(_ new: Double) {
@@ -101,19 +111,41 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
     }
 
     func close() {
+        next = nil
         guard isOpen, !isClosing else { return }
         isClosing = true
         Task {
+            goes()
             // It may be gone by a pull already
             if presentedViewController != nil { dismiss(animated: true) { self.closed() } } else { closed() }
         }
+    }
+
+    /// Only its glass goes back into the button. The words in it fade, and the buttons do not wait for the very end.
+    private func goes() {
+        guard let sheet = presentedViewController else { return }
+        UIView.animate(withDuration: 0.16) { sheet.view.alpha = 0 }
+        Task {
+            try? await Task.sleep(for: .milliseconds(260))
+            if next == nil { onReturn() }
+        }
+    }
+
+    func presentationControllerWillDismiss(_ controller: UIPresentationController) {
+        guard !isClosing else { return }
+        guard let coordinator = controller.presentedViewController.transitionCoordinator, coordinator.isInteractive else { return goes() }
+        coordinator.notifyWhenInteractionChanges { [weak self] context in if !context.isCancelled { self?.goes() } }
     }
 
     func presentationControllerDidDismiss(_ controller: UIPresentationController) { closed() }
 
     private func closed() {
         guard isOpen else { return }
-        (isOpen, isClosing) = (false, false)
+        (isOpen, isClosing, isSettled) = (false, false, false)
+        if let next {
+            self.next = nil
+            return open(next)
+        }
         onClosed()
     }
 }

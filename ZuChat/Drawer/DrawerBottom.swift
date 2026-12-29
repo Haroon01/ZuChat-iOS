@@ -56,11 +56,11 @@ struct DrawerBottom: View {
             bars.gather(true)
             picks = true
         } label: {
-            HStack(spacing: isSmall ? 7 : 12) {
+            HStack(spacing: isSmall ? 7 : 10) {
                 AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
                     .scaleEffect(isSmall ? 0.62 : 1)
                     .frame(width: isSmall ? 22 : 36, height: isSmall ? 22 : 36)
-                Text(assistant.title).font(isSmall ? .footnote.weight(.medium) : .body.weight(.medium)).lineLimit(1)
+                Text(assistant.title).font(isSmall ? .footnote.weight(.medium) : .body.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
                 if !isSmall { Spacer(minLength: 0) }
             }
             .padding(.leading, 9)
@@ -76,7 +76,9 @@ struct DrawerBottom: View {
         .accessibilityHint(isSmall ? "Shows all buttons" : "Changes the assistant")
         .accessibilityIdentifier("assistant")
         .growingPanel(isPresented: $picks) {
-            // The buttons part again once the sheet is back in the bar
+            // The buttons part again as the sheet goes back into the bar
+            bars.gather(false)
+        } onClosed: {
             bars.gather(false)
             if adds {
                 adds = false

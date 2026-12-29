@@ -4,6 +4,8 @@ import ZuChatCore
 extension EnvironmentValues {
     /// Closes the panel that a view is in
     @Entry var closePanel: @MainActor () -> Void = {}
+    /// Tells the sheet how tall its content wants to be. Its list fills whatever it is pulled to.
+    @Entry var panelHeight: @MainActor (Double) -> Void = { _ in }
 }
 
 extension View {
@@ -60,6 +62,7 @@ private struct GrowingPanel<Content: View>: UIViewControllerRepresentable {
 }
 
 final class PanelSource: UIViewController, UISheetPresentationControllerDelegate {
+    nonisolated static let space = "panel"
     var onReturn: () -> Void = {}
     var onClosed: () -> Void = {}
     private(set) var isOpen = false
@@ -67,7 +70,7 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
     /// It has arrived. Until then no pull may take it away.
     private var isSettled = false
     /// Was asked for again while it still closed
-    private var next: AnyView?
+    private var waiting: AnyView?
     private var height = 340.0
 
     override func viewDidLoad() {
@@ -77,16 +80,16 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
     }
 
     func open(_ content: AnyView) {
-        guard !isClosing else { return next = content }
+        guard !isClosing else { return waiting = content }
         isOpen = true
         isSettled = false
         let content = content.padding(.top, 26)
         let width = view.window?.bounds.width ?? 402
-        height = UIHostingController(rootView: content).sizeThatFits(in: CGSize(width: width, height: 2000)).height
+        height = UIHostingController(rootView: content.fixedSize(horizontal: false, vertical: true)).sizeThatFits(in: CGSize(width: width, height: 2000)).height
         let sheet = UIHostingController(rootView: content
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: Double.self) { $0.size.height } action: { [weak self] in self?.sized($0) }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .coordinateSpace(.named(Self.space))
+            .environment(\.panelHeight) { [weak self] in self?.sized($0) })
         // The glass of the sheet
         sheet.view.backgroundColor = .clear
         // Under a finger it shrinks towards the button, and comes back when that was not far enough
@@ -111,7 +114,7 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
     }
 
     func close() {
-        next = nil
+        waiting = nil
         guard isOpen, !isClosing else { return }
         isClosing = true
         Task {
@@ -127,7 +130,7 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
         UIView.animate(withDuration: 0.16) { sheet.view.alpha = 0 }
         Task {
             try? await Task.sleep(for: .milliseconds(260))
-            if next == nil { onReturn() }
+            if waiting == nil { onReturn() }
         }
     }
 
@@ -142,9 +145,9 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
     private func closed() {
         guard isOpen else { return }
         (isOpen, isClosing, isSettled) = (false, false, false)
-        if let next {
-            self.next = nil
-            return open(next)
+        if let content = waiting {
+            waiting = nil
+            return open(content)
         }
         onClosed()
     }

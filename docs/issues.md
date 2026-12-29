@@ -24,5 +24,6 @@ From two screen recordings of an iPhone and from the screen tests. "Fixed" means
 | 18 | The keyboard covered the buttons of the text field for a moment when a message is edited | The box started a frame or two later | Changed, only an iPhone shows it |
 | 19 | "Thought for 0.0 seconds" | Some models send their thinking in one piece | Fixed |
 | 20 | The names of the folders in the models menu were grey, and rows ran through them | Section titles of iOS | Fixed, `testModelFolders` |
+| 21 | Pulled up, the assistants sheet had an empty strip at the bottom | Its list kept its height | Fixed, video |
 
 Not a fault: the text field rises before the keyboard on a swipe up, as decided.

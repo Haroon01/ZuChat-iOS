@@ -5,6 +5,7 @@ import ZuChatCore
 struct AssistantPanel: View {
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
+    @Environment(\.panelHeight) private var tell
     let selected: ID
     let onSelect: (ID) -> Void
     let onEdit: (ID) -> Void
@@ -26,13 +27,15 @@ struct AssistantPanel: View {
                 }
             if !engine.settings.tags.isEmpty { TagFilter(tags: $tags).padding(.horizontal, 12) }
             let shown = engine.settings.assistants.filter { tags.isEmpty || !tags.isDisjoint(with: $0.tags) }
+            // Known before it is drawn, so that the sheet opens at its height
+            let height = min(Double(shown.count) * 56 + 20, 480)
             ScrollView {
                 VStack(spacing: 2) { ForEach(shown) { row($0) } }
                 .padding(.horizontal, Corner.boxGap)
                 .padding(.bottom, 22)
             }
-            // Known before it is drawn, so that the sheet opens at its height
-            .frame(height: min(Double(shown.count) * 56 + 20, 480))
+            .frame(minHeight: 0, idealHeight: height, maxHeight: .infinity)
+            .onGeometryChange(for: Double.self) { $0.frame(in: .named(PanelSource.space)).minY + height } action: { tell($0) }
         }
         .frame(maxWidth: .infinity)
     }

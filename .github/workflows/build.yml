@@ -89,6 +89,13 @@ jobs:
           grep -rhE 'systemImage|systemName|symbol|action\(|chip\(|tile\(|icon\(|link\(|case ' ZuChat --include='*.swift' | grep -oE '"[a-z0-9]+(\.[a-z0-9]+)*"' | tr -d '"' | sort -u > names.txt
           printf 'import AppKit\nfor n in try! String(contentsOfFile: "names.txt", encoding: .utf8).split(separator: "\\n") where n.contains(".") && NSImage(systemSymbolName: String(n), accessibilityDescription: nil) == nil { print("NO SYMBOL", n) }\n' > symbols.swift
           swift symbols.swift || true
+      - name: Test the core
+        # Otherwise the job before did
+        if: ${{ contains(github.event.head_commit.message, '[tests]') }}
+        run: |
+          mkdir -p out
+          swift test --package-path Core > out/core.log 2>&1 || true
+          grep -E 'error|failed|JUMPS|Test run' out/core.log || true
       - name: Try the sidebar, the message box and the settings
         timeout-minutes: 50
         env:

@@ -9,6 +9,9 @@ import SwiftUI
 
     /// Letters appeared
     @ObservationIgnored var onLetters: @MainActor () -> Void = {}
+    /// Its end is below the screen, where nobody sees the letters come in
+    @ObservationIgnored var isUnseen: @MainActor () -> Bool = { false }
+    @ObservationIgnored private var waited = 0.0
     @ObservationIgnored private var target = ""
     @ObservationIgnored private var isWriting = false
     @ObservationIgnored private var end = 0
@@ -50,7 +53,15 @@ import SwiftUI
 
     private func step(_ seconds: Double) {
         let left = target.utf8.count - end
-        if left > 0 {
+        if left > 0, isUnseen() {
+            // Now and then is enough: each time, the whole reply is laid out again
+            waited += seconds
+            guard waited > 0.3 else { return }
+            waited = 0
+            fading = 0
+            end = target.utf8.count
+            show()
+        } else if left > 0 {
             // Always about a third of a second behind, however fast the model writes
             speed += (max(45, Double(left) / 0.33) - speed) * min(1, seconds * 8)
             letters += speed * seconds

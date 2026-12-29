@@ -30,6 +30,17 @@ public indirect enum Block: Sendable, Hashable {
         public var blocks: [Block]
         /// Set for a task list
         public var done: Bool?
+        /// An empty line above it
+        public var isApart = false
+        /// An empty line below its first block
+        public var isLoose = false
+
+        public init(blocks: [Block], done: Bool? = nil, isApart: Bool = false, isLoose: Bool = false) {
+            self.blocks = blocks
+            self.done = done
+            self.isApart = isApart
+            self.isLoose = isLoose
+        }
     }
     public enum Alignment: Sendable { case leading, center, trailing }
     public struct Table: Sendable, Hashable {
@@ -45,7 +56,7 @@ public indirect enum Block: Sendable, Hashable {
     case image(url: String, title: String)
     case quote([Block])
     /// start is nil for bullets
-    case list(start: Int?, isTight: Bool, [Item])
+    case list(start: Int?, [Item])
     case table(Table)
     case details([Run], [Block])
     case rule
@@ -64,6 +75,7 @@ public struct Markdown: Sendable, Hashable {
     public static func closed(_ text: String) -> String {
         let fences = text.split(separator: "\n").count { $0.drop { $0 == " " }.hasPrefix("```") }
         guard fences.isMultiple(of: 2) else { return text }
+        let text = whole(text)
         let start = text.range(of: "\n\n", options: .backwards)?.upperBound ?? text.startIndex
         var end = text[start...]
         let formulas = end.ranges(of: "$$")
@@ -90,6 +102,21 @@ public struct Markdown: Sendable, Hashable {
         if !line.ranges(of: "~~").count.isMultiple(of: 2) { line += "~~" }
         return text[..<start] + line
     }
+
+    /// Without a last line that may still become something else. "1" or "-" would be read as text for a moment, and a table would change its
+    /// width with every letter of a new row.
+    private static func whole(_ text: String) -> String {
+        guard let end = text.lastIndex(of: "\n") else { return text.wholeMatch(of: half) == nil ? text : "" }
+        let line = text[text.index(after: end)...]
+        var kept = line.isEmpty || line.wholeMatch(of: half) == nil && !isRow(line) ? text[...] : text[...end]
+        // The first row waits for the line below it, which makes it a table
+        let rows = kept.split(separator: "\n", omittingEmptySubsequences: false)
+        if kept.last == "\n", rows.count > 1, isRow(rows[rows.count - 2]), rows.count == 2 || !isRow(rows[rows.count - 3]) { kept = kept.dropLast(rows[rows.count - 2].count + 1) }
+        return String(kept)
+    }
+
+    private static func isRow(_ line: Substring) -> Bool { line.drop { $0 == " " || $0 == ">" }.first == "|" }
+    private nonisolated(unsafe) static let half = /[ \t>]*(?:[-+*=_#|]+|\d{1,9}[.)]?|(?:[-+*]|\d{1,9}[.)])[ \t]+(?:\[[ xX]?\]?|\*+|`))?[ \t]*/
 
     /// The text of the top-level blocks, one bubble each
     public static func paragraphs(_ text: String) -> [String] {
@@ -331,14 +358,23 @@ private struct Reader {
 
     private func list(_ node: Pointer) -> Block {
         let isOrdered = cmark_node_get_list_type(node) == CMARK_ORDERED_LIST
+        // cmark only knows whether a whole list is loose, which moves all of it apart while it is still being written
+        var above: Pointer?
         let items = children(node).map { item in
             var done: Bool?
             if name(item) == "tasklist" { done = cmark_gfm_extensions_get_tasklist_item_checked(item) }
-            return Block.Item(blocks: blocks(item), done: done)
+            let parts = children(item), isApart = above.map { hasEmptyLine($0, item) } ?? false
+            above = item
+            return Block.Item(blocks: blocks(item), done: done, isApart: isApart, isLoose: parts.count > 1 && hasEmptyLine(parts[0], parts[1]))
         }
-        return .list(
-            start: isOrdered ? Int(cmark_node_get_list_start(node)) : nil, isTight: cmark_node_get_list_tight(node) != 0, items
-        )
+        return .list(start: isOrdered ? Int(cmark_node_get_list_start(node)) : nil, items)
+    }
+
+    /// Between these two. A list ends with the empty lines after it, so its last text counts.
+    private func hasEmptyLine(_ upper: Pointer, _ lower: Pointer) -> Bool {
+        var last = upper
+        while ["list", "item", "tasklist", "block_quote"].contains(name(last)), let child = cmark_node_last_child(last) { last = child }
+        return cmark_node_get_start_line(lower) > cmark_node_get_end_line(last) + 1
     }
 
     private func table(_ node: Pointer) -> Block {

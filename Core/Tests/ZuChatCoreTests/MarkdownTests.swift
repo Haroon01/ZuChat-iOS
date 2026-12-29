@@ -50,9 +50,9 @@ struct MarkdownTests {
     }
 
     @Test func listsAndTables() {
-        #expect(blocks("3. a\n4. b\n   - [x] c\n   - [ ] d") == [.list(start: 3, isTight: true, [
+        #expect(blocks("3. a\n4. b\n   - [x] c\n   - [ ] d") == [.list(start: 3, [
             .init(blocks: [.paragraph([Run("a")])]),
-            .init(blocks: [.paragraph([Run("b")]), .list(start: nil, isTight: true, [
+            .init(blocks: [.paragraph([Run("b")]), .list(start: nil, [
                 .init(blocks: [.paragraph([Run("c")])], done: true), .init(blocks: [.paragraph([Run("d")])], done: false),
             ])]),
         ])])
@@ -66,7 +66,7 @@ struct MarkdownTests {
 
     @Test func details() {
         #expect(blocks("<details>\n<summary>More <b>here</b></summary>\n\n- a\n\n</details>\n\nend") == [
-            .details([Run("More here")], [.list(start: nil, isTight: true, [.init(blocks: [.paragraph([Run("a")])])])]),
+            .details([Run("More here")], [.list(start: nil, [.init(blocks: [.paragraph([Run("a")])])])]),
             .paragraph([Run("end")]),
         ])
         #expect(blocks("a <thing> b") == [.paragraph([Run("a "), Run("<thing>"), Run(" b")])])
@@ -143,5 +143,21 @@ struct MarkdownTests {
         #expect(try Assistant(characterCard: picture + card).name == "Ada")
         #expect(throws: APIError.self) { try Assistant(characterCard: picture) }
         #expect(throws: APIError.self) { try Assistant(characterCard: (picture + card).prefix(60)) }
+    }
+
+    private func gaps(_ text: String) -> [Bool] {
+        guard case .list(_, let items) = Markdown(text).blocks.first else { return [] }
+        return items.map(\.isApart)
+    }
+
+    @Test func onlyEmptyLinesMoveItemsApart() {
+        #expect(gaps("- a\n- b\n\n- c\n- d") == [false, false, true, false])
+        #expect(gaps("1. a\n   - x\n   - y\n\n2. b\n3. c") == [false, true, false])
+        #expect(gaps("1. a\n\n   more\n2. b\n\n\n3. c") == [false, false, true])
+    }
+
+    @Test(arguments: ["1", "12.", "- ", "- [", "-", "> ", "| a | b", "| a | b |\n", "| a | b |\n|--"])
+    func halfALineIsNotShown(_ end: String) {
+        #expect(Markdown(Markdown.closed("Text\n" + end)).blocks == [.paragraph([Run("Text")])])
     }
 }

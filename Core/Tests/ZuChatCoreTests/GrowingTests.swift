@@ -52,7 +52,7 @@ import Testing
     private func lines(_ blocks: [Block], _ depth: String = "") -> [String] {
         blocks.flatMap { block -> [String] in
             switch block {
-            case .list(let start, let isTight, let items): items.enumerated().flatMap { index, item in lines(item.blocks, depth + "\(start.map { "\($0 + index)" } ?? "-")\(isTight ? "tight" : "loose") ") }
+            case .list(let start, let items): items.enumerated().flatMap { index, item in lines(item.blocks, depth + "\(start.map { "\($0 + index)" } ?? "-")\(item.isApart ? "apart" : "")\(item.isLoose && item.blocks.count > 1 ? "loose" : "") ") }
             case .quote(let blocks): lines(blocks, depth + "> ")
             default: [depth + "\(block)"]
             }
@@ -71,7 +71,7 @@ import Testing
             if new.count < old.count { jumps.append("after \(text.suffix(18).debugDescription): \(old.count) -> \(new.count), lost \(old.last!.prefix(90))") }
             old = new
         }
-        print("JUMPS \(jumps.count)\n" + jumps.joined(separator: "\n"))
+        if !jumps.isEmpty { print("JUMPS \(jumps.count)\n" + jumps.joined(separator: "\n")) }
         #expect(jumps.isEmpty)
     }
 }

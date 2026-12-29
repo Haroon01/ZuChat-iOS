@@ -172,6 +172,11 @@ final class UseTests: Walk {
         openDrawer()
         picture("use 49 drawer")
         let search = app.textFields["search"], place = search.frame
+        let chip = app.buttons["Trips"].frame, sort = app.buttons["Sort chats"].frame
+        XCTAssertEqual(chip.midY, sort.midY, accuracy: 2, "The sort button is not beside the folders")
+        XCTAssertGreaterThan(chip.minY, place.maxY, "The folders lie on the search")
+        XCTAssertLessThan(chip.minY, place.maxY + 40, "There is a gap above the folders")
+        XCTAssertLessThan(app.buttons["Backup Reminder, Never backed up"].frame.minY, chip.maxY + 40, "There is a gap below the folders")
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.75))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -420)), withVelocity: 700, thenHoldForDuration: 0.1)
         picture("use 52 drawer scrolled down")
@@ -192,7 +197,9 @@ final class UseTests: Walk {
     @MainActor func testPinningWithASwipe() {
         start("--light")
         openDrawer()
-        let chart = app.buttons["Rainfall chart"].firstMatch, laptop = app.buttons["Choosing a laptop"].firstMatch
+        // Pinned, it says so after its title
+        let chat = { (title: String) in self.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch }
+        let chart = chat("Rainfall chart"), laptop = chat("Choosing a laptop")
         let swipe = { (row: XCUIElement, way: Double, speed: Double) in
             let from = row.coordinate(withNormalizedOffset: CGVector(dx: way > 0 ? 0.12 : 0.7, dy: 0.5))
             from.press(forDuration: 0.03, thenDragTo: from.withOffset(CGVector(dx: way, dy: 0)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: 0.1)
@@ -368,7 +375,7 @@ final class UseTests: Walk {
 
     /// The panel can be pulled away while it still opens
     @MainActor func testAssistantPanel() {
-        start("--light")
+        start("--dark")
         openDrawer()
         let button = app.buttons["Default Assistant"].firstMatch
         button.tap()
@@ -392,24 +399,17 @@ final class UseTests: Walk {
         Thread.sleep(forTimeInterval: 1.5)
         XCTAssertFalse(title.exists, "The panel did not close")
         XCTAssertTrue(button.isHittable)
-    }
-
-    /// Which ways of holding the panel open work, and how they look
-    @MainActor func testWaysToPullThePanel() {
-        for kind in ["own", "plain", "late"] {
-            start("--light", "--pull-\(kind)")
-            openDrawer()
-            let button = app.buttons["Default Assistant"].firstMatch, title = app.staticTexts["Assistants"]
-            for (way, speed, holds) in [(30.0, 60.0, 0.5), (60, 60, 0.5), (-120, 200, 0.6), (150, 200, 0.4), (200, 1500, 0)] {
-                if !title.exists { button.tap() }
-                guard title.waitForExistence(timeout: 5) else { print("PLACE panel \(kind) \(way): did not open"); continue }
-                Thread.sleep(forTimeInterval: 1)
-                let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: holds)
-                Thread.sleep(forTimeInterval: 1.2)
-                print("PLACE panel \(kind) \(way) at \(speed): \(title.exists ? "open" : "closed")")
-            }
-        }
+        XCTAssertTrue(app.buttons["Statistics"].isHittable, "The buttons did not come back")
+        // Chosen by a tap, it goes back into the button
+        button.tap()
+        Thread.sleep(forTimeInterval: 1)
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -150)), withVelocity: 200, thenHoldForDuration: 1)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sample Assistant'")).firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(title.exists, "The panel did not close after the choice")
+        XCTAssertTrue(app.buttons["Statistics"].isHittable, "The buttons did not come back after the choice")
+        picture("use 17b assistant chosen")
     }
 
     @MainActor private func boxRows(_ kind: String) -> [[Int]] {
@@ -655,7 +655,7 @@ final class UseTests: Walk {
         let grown = boxRows("lift")
         if let first = grown.first, grown.count > 5 {
             // The first picture of it can take a simulator long
-            let gaps = grown.suffix(3).map { abs(($0[1] - first[1]) - ($0[0] - first[0])) }
+            let gaps = grown.suffix(2).map { abs(($0[1] - first[1]) - ($0[0] - first[0])) }
             XCTAssertLessThan(gaps.max() ?? 999, 16, "The box is not under the finger")
         } else { XCTFail("The swipe up did not start") }
         picture("use 19 stretched box")

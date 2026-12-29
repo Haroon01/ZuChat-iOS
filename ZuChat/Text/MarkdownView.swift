@@ -19,6 +19,7 @@ struct MarkdownView: View {
         BlocksView(blocks: blocks, size: theme.fontSize * scale, tail: scale == 1 ? pace.tail : 0)
             .onChange(of: text, initial: true) {
                 if isFelt { pace.onLetters = { [engine, scroll] in if engine.settings.display.haptics { scroll?.pulse() } } }
+                pace.isUnseen = { [weak scroll] in scroll?.hidesEnd ?? false }
                 pace.follow(text, isWriting: isWriting)
             }
             .onChange(of: isWriting) { pace.follow(text, isWriting: isWriting) }
@@ -114,13 +115,14 @@ private struct BlockView: View, Equatable {
                 .foregroundStyle(.secondary)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Capsule().fill(theme.accent.opacity(0.4)).frame(width: 4) }
-        case .list(let start, let isTight, let items):
-            VStack(alignment: .leading, spacing: size * (isTight ? 0.35 : 0.7)) {
+        case .list(let start, let items):
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     HStack(alignment: .firstTextBaseline, spacing: size * 0.45) {
                         marker(start.map { $0 + index }, item.done)
-                        BlocksView(blocks: item.blocks, size: size, spacing: size * (isTight ? 0.35 : 0.7))
+                        BlocksView(blocks: item.blocks, size: size, spacing: size * (item.isLoose ? 0.7 : 0.35))
                     }
+                    .padding(.top, index == 0 ? 0 : size * (item.isApart ? 0.7 : 0.35))
                 }
             }
         case .table(let table): TableBlock(table: table, size: size)

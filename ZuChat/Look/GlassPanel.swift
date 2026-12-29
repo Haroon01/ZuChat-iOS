@@ -55,69 +55,26 @@ private struct GrowingPanel<Content: View>: UIViewControllerRepresentable {
             onClosed()
         }
         source.onReturn = onReturn
-        source.onPull = { isPresented = false }
         if isPresented, !source.isOpen || source.isClosing {
             source.open(AnyView(Hosted { content() }.environment(app).environment(engine).environment(\.closePanel) { isPresented = false }))
         } else if !isPresented { source.close() }
     }
 }
 
-final class PanelSource: UIViewController, UISheetPresentationControllerDelegate, UIGestureRecognizerDelegate {
-    /// iOS closes a sheet that came out of a button on every pull down, however short. Which way of keeping it open works is up to the tests.
-    enum Pull: String { case own, plain, late }
-    #if DEBUG
-    static let way = CommandLine.arguments.lazy.compactMap { $0.hasPrefix("--pull-") ? Pull(rawValue: String($0.dropFirst(7))) : nil }.first ?? .own
-    #else
-    static let way = Pull.own
-    #endif
-    /// It was pulled far enough
-    var onPull: () -> Void = {}
-    /// The list in it is not at its start, and scrolls instead
-    private var scrolls = false
-
+final class PanelSource: UIViewController, UISheetPresentationControllerDelegate {
+    /// It grows out of the button and shrinks into it. In between it is a plain sheet, which follows the finger and closes by a long pull or a
+    /// flick: the pull that belongs to the zoom closes it after a few points.
     private func zoom(_ sheet: UIViewController) {
-        // Only a flick is left to iOS, which lets it shrink towards the button under the finger
         let options = UIViewController.Transition.ZoomOptions()
-        options.interactiveDismissShouldBegin = { [weak self] context in self?.isSettled == true && context.willBegin && context.velocity.dy > 700 }
+        options.interactiveDismissShouldBegin = { _ in false }
         sheet.preferredTransition = .zoom(options: options) { [weak self] _ in self?.view }
     }
-
-    private func settled(_ sheet: UIViewController) {
-        isSettled = true
-        if Self.way == .plain { sheet.preferredTransition = nil }
-    }
-
-    private func watch(_ sheet: UIViewController) {
-        guard Self.way != .plain else { return }
-        sheet.isModalInPresentation = true
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(pulled))
-        pan.delegate = self
-        pan.cancelsTouchesInView = false
-        sheet.view.addGestureRecognizer(pan)
-    }
-
-    @objc private func pulled(_ pan: UIPanGestureRecognizer) {
-        let way = pan.translation(in: view.window).y, speed = pan.velocity(in: view.window).y
-        switch pan.state {
-        case .began:
-            var part = pan.view?.hitTest(pan.location(in: pan.view), with: nil)
-            while let current = part, !(current is UIScrollView) { part = current.superview }
-            scrolls = (part as? UIScrollView).map { $0.contentOffset.y > 1 - $0.adjustedContentInset.top } ?? false
-        case .changed where Self.way == .late: presentedViewController?.isModalInPresentation = scrolls || way < 80
-        case .ended where !scrolls && Self.way == .own && (way > 80 && speed > -100 || way > 20 && speed > 700): onPull()
-        default: break
-        }
-    }
-
-    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
     nonisolated static let space = "panel"
     var onReturn: () -> Void = {}
     var onClosed: () -> Void = {}
     private(set) var isOpen = false
     private(set) var isClosing = false
-    /// It has arrived. Until then no pull may take it away.
-    private var isSettled = false
     /// Was asked for again while it still closed
     private var waiting: AnyView?
     private var height = 340.0
@@ -131,7 +88,6 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
     func open(_ content: AnyView) {
         guard !isClosing else { return waiting = content }
         isOpen = true
-        isSettled = false
         let content = content.padding(.top, 26)
         let width = view.window?.bounds.width ?? 402
         height = UIHostingController(rootView: content.fixedSize(horizontal: false, vertical: true)).sizeThatFits(in: CGSize(width: width, height: 2000)).height
@@ -142,7 +98,6 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
         // The glass of the sheet
         sheet.view.backgroundColor = .clear
         zoom(sheet)
-        watch(sheet)
         sheet.modalPresentationStyle = .pageSheet
         if let shape = sheet.sheetPresentationController {
             shape.detents = [.custom(identifier: .init("content")) { [weak self] _ in self.map { CGFloat($0.height) } }]
@@ -150,7 +105,7 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
             shape.delegate = self
         }
         // Not in the middle of an update of the views
-        Task { present(sheet, animated: true) { self.settled(sheet) } }
+        Task { present(sheet, animated: true) { if !self.isClosing { sheet.preferredTransition = nil } } }
     }
 
     private func sized(_ new: Double) {
@@ -184,15 +139,16 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
 
     func presentationControllerWillDismiss(_ controller: UIPresentationController) {
         guard !isClosing else { return }
-        guard let coordinator = controller.presentedViewController.transitionCoordinator, coordinator.isInteractive else { return goes() }
-        coordinator.notifyWhenInteractionChanges { [weak self] context in if !context.isCancelled { self?.goes() } }
+        guard let coordinator = controller.presentedViewController.transitionCoordinator, coordinator.isInteractive else { return onReturn() }
+        // It slides down over the buttons, which are back when it is gone
+        coordinator.notifyWhenInteractionChanges { [weak self] context in if !context.isCancelled { self?.onReturn() } }
     }
 
     func presentationControllerDidDismiss(_ controller: UIPresentationController) { closed() }
 
     private func closed() {
         guard isOpen else { return }
-        (isOpen, isClosing, isSettled) = (false, false, false)
+        (isOpen, isClosing) = (false, false)
         if let content = waiting {
             waiting = nil
             return open(content)

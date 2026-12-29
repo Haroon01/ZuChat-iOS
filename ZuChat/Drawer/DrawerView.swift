@@ -252,7 +252,6 @@ struct DrawerView: View {
                 .frame(height: 44)
                 }
             }
-            // Left to itself it adds the strip of the status bar to its height
             .frame(height: 44)
             Menu("Sort chats", systemImage: "arrow.up.arrow.down") {
                 @Bindable var engine = engine
@@ -344,8 +343,9 @@ struct DrawerView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListHeaderHeight, 0)
-            .safeAreaInset(edge: .top, spacing: 0) { top }
+            // Before the top is added: the row of folders in it scrolls too, and would get this margin as well
             .contentMargins(.bottom, DrawerBottom.height + 12, for: .scrollContent)
+            .safeAreaInset(edge: .top, spacing: 0) { top }
             // The blur of iOS leaves out the titles of the days, which would run across the profile and the search
             .scrollEdgeEffectHidden(true, for: .all)
             .scrollDismissesKeyboard(.immediately)

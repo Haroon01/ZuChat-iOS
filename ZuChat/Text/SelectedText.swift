@@ -112,7 +112,7 @@ struct TextMaker {
     static func isText(_ block: Block) -> Bool {
         switch block {
         case .paragraph, .heading: true
-        case .list(_, _, let items): items.allSatisfy { !$0.blocks.isEmpty && $0.blocks.allSatisfy(isText) }
+        case .list(_, let items): items.allSatisfy { !$0.blocks.isEmpty && $0.blocks.allSatisfy(isText) }
         default: false
         }
     }
@@ -150,16 +150,15 @@ struct TextMaker {
             case .heading(let level, let runs):
                 let large = size * Self.heading(level)
                 return [Line(text: line(runs, size: large, weight: .bold), gap: gap + (level < 3 ? 6 : 2), first: indent, indent: indent, size: large)]
-            case .list(let start, let isTight, let items):
-                let inner = size * (isTight ? 0.35 : 0.7)
+            case .list(let start, let items):
                 return items.enumerated().flatMap { index, item -> [Line] in
                     let mark = mark(start.map { $0 + index }, item.done)
                     let side = indent + mark.size().width.rounded(.up) + size * 0.45
-                    var own = lines(item.blocks, gap: inner, indent: side)
+                    var own = lines(item.blocks, gap: size * (item.isLoose ? 0.7 : 0.35), indent: side)
                     guard let head = own.first else { return [] }
                     mark.append(NSAttributedString(string: "\t"))
                     mark.append(head.text)
-                    own[0] = Line(text: mark, gap: index == 0 ? gap : inner, first: indent, indent: side, size: head.size)
+                    own[0] = Line(text: mark, gap: index == 0 ? gap : size * (item.isApart ? 0.7 : 0.35), first: indent, indent: side, size: head.size)
                     return own
                 }
             default: return []

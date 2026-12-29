@@ -330,19 +330,29 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         onScroll()
         guard isPlaced else { return }
         if isMoved {
-            isAtEnd = contentOffset.y >= end - 40
+            // A little way up is enough to read on in peace
+            let isNear = contentOffset.y >= end - 40
+            isAtEnd = contentOffset.y < grabbed.y - 6 ? isNear && !isWritten : isNear || grabbed.isAtEnd
             if let old = reach, pin == nil {
                 // The space below the last message is gone as soon as it is scrolled away
                 let new = min(old, contentOffset.y)
                 reach = new > end ? new : nil
                 if new != old { limit() }
             }
-        } else if contentOffset.y >= end - 40 { isAtEnd = true }
+        } else if contentOffset.y >= end - 40, !isWritten { isAtEnd = true }
         load()
         look()
     }
 
-    func scrollViewWillBeginDragging(_ view: UIScrollView) { letGo() }
+    func scrollViewWillBeginDragging(_ view: UIScrollView) {
+        letGo()
+        grabbed = (contentOffset.y, isAtEnd && contentOffset.y >= end - 40)
+    }
+
+    /// Where the chat was when a finger took it, and whether it followed its end
+    private var grabbed = (y: 0.0, isAtEnd: false)
+    /// What is written now comes in below the screen
+    var hidesEnd: Bool { isPlaced && !isAtEnd && contentOffset.y + bounds.height - cover - raised < high - RowStack.bottom - 60 }
 
     func scrollViewWillEndDragging(_ view: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) { isFlicked = abs(velocity.y) > 0.3 }
 
@@ -440,7 +450,8 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     /// This much of a long sent message stays in view
     private static let peek = 120.0
 
-    private var isActive: Bool { (isRunning || isSettling) && isAtEnd && pin == nil }
+    private var isWritten: Bool { isRunning || isSettling }
+    private var isActive: Bool { isWritten && isAtEnd && pin == nil }
 
     private var pinGoal: Double? {
         guard let pin, let row = rows.first(where: { $0.id == pin }) else { return nil }

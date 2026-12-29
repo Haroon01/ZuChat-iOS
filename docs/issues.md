@@ -4,7 +4,7 @@ From two screen recordings of an iPhone and from the screen tests. "Fixed" means
 
 | # | What was seen | Why | State |
 |---|---|---|---|
-| 1 | A large gap between the folders and the first chat, with the sort button on a line of its own | The row of folders took all the height it was given | Fixed, `testBarsOfTheDrawer` |
+| 1 | A large gap between the folders and the first chat, with the sort button on a line of its own | The row of folders got the room that the list leaves free at its bottom | Fixed, `testBarsOfTheDrawer` |
 | 2 | Titles of days ran across the status bar, the avatar, the name and the search | The blur of iOS leaves out section titles | Fixed, `testBarsOfTheDrawer` |
 | 3 | Chats could be read through the title that waits below the folders | The title had no background | Fixed, picture 52 |
 | 4 | Chats could be read through and between the buttons at the bottom | Nothing faded them | Fixed, picture 49 |
@@ -12,7 +12,7 @@ From two screen recordings of an iPhone and from the screen tests. "Fixed" means
 | 6 | "No results" and old chats lay across each other during a search | Lists were faded into each other | Fixed, `testSearchFiltersTheDrawer` |
 | 7 | A chat was seen twice while it was pinned or unpinned | It moved while its row was still swiped aside | Fixed, `testPinningWithASwipe` |
 | 8 | Swiping an open pin closed moved the whole chat instead | iOS 27 moves the row in another way than was looked for | Fixed, `testPinningWithASwipe` |
-| 9 | The assistants sheet closed at the smallest pull down | The pull that goes with its way of opening was turned off | Fixed, `testAssistantPanel` |
+| 9 | The assistants sheet closed at the smallest pull down | The pull that goes with its way of opening closed it. Open, it is now a plain sheet | Fixed, `testAssistantPanel` |
 | 10 | Its list was cut and pushed aside while it closed | iOS makes the sheet narrower, not what is in it | Fixed, video |
 | 11 | Statistics and Settings came back a second after the sheet was gone | They waited for the very end | Fixed, video |
 | 12 | In a new chat, text could be read behind the clock and the bar until the chat was once scrolled to its start | The blur of iOS begins only then | Fixed, `testBlurInANewChat` |
@@ -25,5 +25,6 @@ From two screen recordings of an iPhone and from the screen tests. "Fixed" means
 | 19 | "Thought for 0.0 seconds" | Some models send their thinking in one piece | Fixed |
 | 20 | The names of the folders in the models menu were grey, and rows ran through them | Section titles of iOS | Fixed, `testModelFolders` |
 | 21 | Pulled up, the assistants sheet had an empty strip at the bottom | Its list kept its height | Fixed, video |
+| 22 | Text jumped a little while it was read from the top and a long reply went on below | Lists moved apart as a whole, half a "1." or "-" was drawn as text, tables changed their width with every letter, and the whole reply was laid out again for each letter nobody saw. A small way up did not stop the chat from following | Fixed, `GrowingTests`, `testReadingWhileTheReplyGrows` |
 
 Not a fault: the text field rises before the keyboard on a swipe up, as decided.

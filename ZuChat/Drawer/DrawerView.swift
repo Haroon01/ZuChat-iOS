@@ -323,15 +323,8 @@ struct DrawerView: View {
                 // iOS keeps the title of a day below the folders for as long as its chats are there
                 ForEach(days) { day in
                     Section {
-                        ForEach(Array(day.chats.enumerated()), id: \.element.id) { index, chat in
-                            let isMarked = isMarked(chat), isLast = index == day.chats.count - 1
-                            row(chat, isMarked)
-                                .listRowInsets(EdgeInsets())
-                                .listRowBackground(isMarked ? theme.fill : theme.drawer)
-                                .listRowSeparator(.hidden, edges: .top)
-                                // None beside a marked chat, nor after the last one of a day
-                                .listRowSeparator(isMarked || isLast || self.isMarked(day.chats[index + 1]) ? .hidden : .visible, edges: .bottom)
-                                .alignmentGuide(.listRowSeparatorLeading) { _ in Self.side }
+                        ForEach(day.chats) { chat in
+                            cell(chat, hasLine: hasLine(chat, in: day))
                         }
                     } header: { title(day) }
                     .listSectionSeparator(.hidden)
@@ -344,12 +337,30 @@ struct DrawerView: View {
             .contentMargins(.bottom, DrawerBottom.height + 12, for: .scrollContent)
             .scrollEdgeEffectStyle(.soft, for: .all)
             .scrollDismissesKeyboard(.immediately)
-            .onScrollGeometryChange(for: Place.self) { Place(now: $0.contentOffset.y + $0.contentInsets.top, end: $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height) } action: { _, new in
+            .onScrollGeometryChange(for: Place.self) { Place($0) } action: { _, new in
                 bars.scrolls(to: new.now, end: new.end)
             }
             .onScrollPhaseChange { _, new in bars.changes(to: new) }
             .onAppear { reader.scrollTo(app.session.id) }
         }
+    }
+
+    /// No line beside a marked chat, nor after the last one of a day
+    private func hasLine(_ chat: ChatSummary, in day: Day) -> Bool {
+        guard !isMarked(chat), let index = day.chats.firstIndex(where: { $0.id == chat.id }), index + 1 < day.chats.count else { return false }
+        return !isMarked(day.chats[index + 1])
+    }
+
+    private func cell(_ chat: ChatSummary, hasLine: Bool) -> some View {
+        let marked = isMarked(chat)
+        let color: Color = marked ? theme.fill : theme.drawer
+        let line: Visibility = hasLine ? .visible : .hidden
+        return row(chat, marked)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(color)
+            .listRowSeparator(.hidden, edges: .top)
+            .listRowSeparator(line, edges: .bottom)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in Self.side }
     }
 
     private func title(_ day: Day) -> some View {
@@ -371,6 +382,10 @@ struct DrawerView: View {
 
     private struct Place: Equatable {
         let now, end: Double
+        nonisolated init(_ scroll: ScrollGeometry) {
+            now = scroll.contentOffset.y + scroll.contentInsets.top
+            end = scroll.contentSize.height + scroll.contentInsets.top + scroll.contentInsets.bottom - scroll.containerSize.height
+        }
     }
 
     private func isMarked(_ chat: ChatSummary) -> Bool { isSelecting ? selected.contains(chat.id) : chat.id == app.session.id }

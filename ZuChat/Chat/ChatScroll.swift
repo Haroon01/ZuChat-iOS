@@ -114,7 +114,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
         alpha = 0
         addGestureRecognizer(TouchReader { [weak self] finger in
             guard let self else { return }
-            finger(at: finger)
+            touched(at: finger)
             grip.touched(at: finger.y, from: contentOffset.y + head, to: contentOffset.y + bounds.height - cover - raised)
         })
     }
@@ -165,7 +165,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
     }
 
     /// Outside of the bubble it ends. The handles reach over its edge a little.
-    private func finger(at place: CGPoint) {
+    private func touched(at place: CGPoint) {
         finger = place
         guard let selection else { return }
         guard let row = rows.first(where: { $0.id == selection.row }), place.y > row.minY - 24, place.y < row.maxY + 24 else { return endSelection() }

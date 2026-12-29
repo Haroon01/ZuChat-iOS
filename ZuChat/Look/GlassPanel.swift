@@ -85,7 +85,7 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
         sheet.preferredTransition = .zoom(options: options) { [weak self] _ in self?.view }
         sheet.modalPresentationStyle = .pageSheet
         if let shape = sheet.sheetPresentationController {
-            shape.detents = [.custom(identifier: .init("content")) { [weak self] _ in self?.height }]
+            shape.detents = [.custom(identifier: .init("content")) { [weak self] _ in self.map { CGFloat($0.height) } }]
             shape.prefersGrabberVisible = true
             shape.delegate = self
         }

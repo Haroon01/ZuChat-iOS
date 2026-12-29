@@ -55,8 +55,8 @@ final class SelectView: UITextView, UITextViewDelegate {
         becomeFirstResponder()
         let place = CGPoint(x: min(max(point.x, 1), bounds.width - 1), y: min(max(point.y, 1), bounds.height - 1))
         let text = attributedText.string as NSString
-        guard text.length > 0, let position = closestPosition(to: place) else { return }
-        let index = min(offset(from: beginningOfDocument, to: position), text.length - 1)
+        guard text.length > 0, let nearest = closestPosition(to: place) else { return }
+        let index = min(offset(from: beginningOfDocument, to: nearest), text.length - 1)
         var range = text.paragraphRange(for: NSRange(location: index, length: 0))
         while range.length > 1, text.character(at: range.upperBound - 1) == 10 { range.length -= 1 }
         selectedRange = range

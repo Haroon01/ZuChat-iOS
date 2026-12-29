@@ -1,0 +1,51 @@
+name: Remove old test releases
+
+# Runs once and goes away with the next commit
+on:
+  push:
+    branches: [native-sidebar]
+    paths: ['.github/workflows/clean.yml']
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete the releases that only hold test results
+        run: |
+          while read -r tag; do
+            files=$(gh release view "$tag" --json assets -q '[.assets[].name]|join(" ")' < /dev/null) || { echo "gone already: $tag"; continue; }
+            case "$files" in *.ipa*) echo "KEPT, it holds an app: $tag"; continue ;; esac
+            gh release delete "$tag" --yes --cleanup-tag < /dev/null && echo "deleted: $tag ($files)"
+          done <<'TAGS'
+          build-smooth-motion-motion
+          build-real-controls-check
+          build-pull-from-anywhere-pages-xcode-27
+          build-keyboard-stays-pages
+          build-keyboard-stays-check
+          build-keyboard-cold-check-c
+          build-keyboard-cold-check-b
+          build-keyboard-cold-check-a
+          build-keyboard-cold-2-check-e
+          build-keyboard-cold-2-check-c
+          build-keyboard-cold-2-check-b
+          build-keyboard-cold-2-check-a
+          build-import-and-keyboard-pages-macos-26
+          build-import-and-keyboard-ipa
+          build-chat-rework-try
+          build-chat-rework-check
+          build-apple-panels-check
+          build-app-pages-macos-26
+          build-app-core
+          build-app-chats-macos-26
+          build-app-SettingsTests
+          build-native-sidebar-check
+          build-core-xcode-27
+          TAGS

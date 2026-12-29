@@ -207,6 +207,55 @@ private struct DemoTransport: Transport {
         return (Data(#"{"choices":[{"message":{"role":"assistant","content":"Demo title"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":3}}"#.utf8), HTTPResponse(status: 200))
     }
 
+    /// One part of a long reply, with a bit of everything
+    private static let long = """
+    # #PART: how bread rises
+
+    Bread rises because *yeast* makes gas. There are **three** things to know, each with its own rules:
+
+    1. **Yeast** eats sugar and makes gas.
+    2. **Gluten** holds that gas.
+    3. **Heat** sets the shape.
+
+    ## What to do
+
+    - Mix the flour and water
+      - Use warm water
+      - Not hot water
+    - Knead it for ten minutes
+
+    - Let it rest
+
+    1. First, warm the bowl.
+
+       It should feel like your hand.
+
+    2. Then add the flour.
+
+    | Flour | Water |
+    |:------|------:|
+    | 500 g | 325 g |
+    | 1 kg | 650 g |
+
+    > A quote with **bold** words
+    > over two lines
+
+    ```swift
+    let water = flour * 0.65
+    print(water)
+    ```
+
+    The share is $w = 0.65$ of the flour, see [this page](https://example.com/bread) for `more`.
+
+    ---
+
+    ### In short
+
+    Take your time - it is worth it.
+
+
+    """
+
     func lines(_ request: HTTPRequest) async throws -> (AsyncThrowingStream<String, Error>, HTTPResponse) {
         if request.body?.text.contains("fail please") == true { return (AsyncThrowingStream { $0.yield(#"{"error":{"message":"The demo was asked to fail"}}"#); $0.finish() }, HTTPResponse(status: 400)) }
         let (stream, output) = AsyncThrowingStream.makeStream(of: String.self)
@@ -216,12 +265,20 @@ private struct DemoTransport: Transport {
                 delta(#"{"reasoning":"\#(word) "}"#)
                 try await Task.sleep(for: .milliseconds(40))
             }
-            for line in 1...12 {
+            if request.body?.text.contains("long reply") == true {
+                for part in 1...8 {
+                    for word in Self.long.replacing("#PART", with: "Part \(part)").split(separator: " ", omittingEmptySubsequences: false) {
+                        let json = (try? JSONEncoder().encode(String(word) + " ")).map { String(decoding: $0, as: UTF8.self) } ?? "\"\""
+                        delta("{\"content\":\(json)}")
+                        try await Task.sleep(for: .milliseconds(35))
+                    }
+                }
+            } else { for line in 1...12 {
                 for word in "This is line \(line) of a made-up reply that arrives one word at a time.\\n\\n".split(separator: " ") {
                     delta(#"{"content":"\#(word) "}"#)
                     try await Task.sleep(for: .milliseconds(12))
                 }
-            }
+            } }
             output.yield(#"data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":640,"completion_tokens":180,"cost":0.0046}}"#)
             output.yield("")
             output.yield("data: [DONE]")

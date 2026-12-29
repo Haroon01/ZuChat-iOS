@@ -259,6 +259,27 @@ final class UseTests: Walk {
         picture("use 67 menu in a new chat")
     }
 
+    /// What is being read stays as it is while the reply goes on below
+    @MainActor func testReadingWhileTheReplyGrows() {
+        start("--light")
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("long reply please")
+        tap("Send")
+        Thread.sleep(forTimeInterval: 6)
+        // A little way up is enough to stop there
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 40)), withVelocity: 150, thenHoldForDuration: 0.3)
+        picture("use 68 a little way up")
+        Thread.sleep(forTimeInterval: 3)
+        picture("use 69 still there")
+        for _ in 0..<4 { app.swipeDown(velocity: .fast) }
+        picture("use 70 at the top")
+        Thread.sleep(forTimeInterval: 12)
+        picture("use 71 at the top later")
+        XCTAssertTrue(app.buttons["Stop"].exists, "The reply was over too soon")
+    }
+
     /// Folders by company, closed at first, with clean names
     @MainActor func testModelFolders() {
         start("--light")

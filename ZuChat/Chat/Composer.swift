@@ -317,6 +317,11 @@ private struct InputBox: UIViewRepresentable {
         func textViewDidBeginEditing(_ view: UITextView) { parent.isFocused = true }
         func textViewDidEndEditing(_ view: UITextView) { parent.isFocused = false }
 
+        func textView(_ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+            // Without anything in it, it does not come up
+            parent.motion.isSwiped ? UIMenu(children: []) : nil
+        }
+
         func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
             guard text == "\n", parent.sendsOnReturn else { return true }
             parent.onReturn()

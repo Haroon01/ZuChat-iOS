@@ -26,5 +26,6 @@ From two screen recordings of an iPhone and from the screen tests. "Fixed" means
 | 20 | The names of the folders in the models menu were grey, and rows ran through them | Section titles of iOS | Fixed, `testModelFolders` |
 | 21 | Pulled up, the assistants sheet had an empty strip at the bottom | Its list kept its height | Fixed, video |
 | 22 | Text jumped a little while it was read from the top and a long reply went on below | Lists moved apart as a whole, half a "1." or "-" was drawn as text, tables changed their width with every letter, and the whole reply was laid out again for each letter nobody saw. A small way up did not stop the chat from following | Fixed, `GrowingTests`, `testReadingWhileTheReplyGrows` |
+| 23 | A swipe up that begins at the cursor left the menu with Select and AutoFill open | iOS takes the swipe for a hold on the cursor | Fixed, `testStretchingTheMessageBox` |
 
 Not a fault: the text field rises before the keyboard on a swipe up, as decided.

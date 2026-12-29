@@ -138,9 +138,21 @@ import ZuChatCore
         stage?.place(height)
     }
 
+    /// Until a moment after a finger moved the box. iOS takes a swipe that begins at the cursor for a hold, and would show its menu.
+    @ObservationIgnored private(set) var isSwiped = false
+    @ObservationIgnored private var touches = 0
     @ObservationIgnored private let clock = FrameClock()
     /// iOS draws 120 times a second only for its own scrolling unless it is asked to
     func isTouched(_ on: Bool) {
+        touches += 1
+        isSwiped = true
+        if !on {
+            let own = touches
+            Task {
+                try? await Task.sleep(for: .seconds(0.8))
+                if own == touches { isSwiped = false }
+            }
+        }
         if on { clock.start { _ in } } else { clock.stop() }
         #if DEBUG
         if on { meter.start() } else {

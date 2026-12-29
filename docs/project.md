@@ -1,0 +1,80 @@
+# How the app is put together
+
+ZuChat for iPhone is a SwiftUI app for iOS 27. It keeps the layout, wording and data format of ZuChat for Android and leaves out
+what is not needed: no extensions, web server, MCP, web search services, skills, workspaces, prompt injections or cloud backups.
+
+- `Core/` is a Swift package without any interface: chats, providers, tools, memories, the database and backups. It also builds on Linux.
+  - `Model/` settings and messages. Fields the app does not know are kept, so backups survive a round trip.
+  - `Provider/` OpenAI-style, Claude and Gemini requests and streams.
+  - `Chat/Engine.swift` is what the interface talks to.
+  - `Store/` uses the same tables as the Android app, so its backups can be imported.
+- `ZuChat/` is the app.
+  - `App/` start, navigation, crash reports, background replies and what only an iPhone can do.
+  - `Chat/`, `Drawer/`, `Pages/`, `Settings/`, `Assistants/` one file per page or part.
+  - `Text/` Markdown, formulas, code, diagrams and charts.
+  - `Look/` colours, avatars and shared controls. `Theme` holds the colours of iOS; the app has no themes of its own and follows the light or dark mode of iOS. Icons are SF Symbols: white on coloured tiles in settings, plain everywhere else.
+- `ZuChatUITests/` walks through every page. `--demo` starts a debug build with made-up data and a pretend provider.
+
+## Moving between screens
+
+The chat list lies still under the chat, and only the chat moves (`SideBySide`). Pages open above both (`Pages`), so
+neither changes while a page comes or goes. The chat and each page opened from it have a navigation stack of their own with the bar of iOS;
+a page and its bar move as one, and no bar is ever hidden or shown during a swipe. `BoxMotion` and `BoxGestures` hold what a finger does with the message box.
+
+The chat is a scroll view of UIKit (`ChatScroll`) with the messages in it as one SwiftUI view (`MessageList`), and the message box is a second
+one above it. `StageController` moves both, as layers: the way up to the keyboard is an animation that iOS runs by itself, so it goes on while the
+app is busy, and no message is laid out again. Only `ChatScroll` changes the scroll position. SwiftUI's own scroll view did that too, on
+every change of its size, and the two ended in the wrong place. It keeps the point where the chat was when the box left its place and works out every other
+position from that, so the chat comes back to the same point. `RowStack` writes down where each message is; when something above the screen
+grows, the scroll position grows with it. Long chats start with their last messages (`Shelf`), and earlier ones are added on the way up.
+A sent message flies from the text field into the chat in `StageController.launch` and `land`; its real bubble stays unseen until then.
+
+One swipe up does both: `BoxMotion.lift` moves the box to its place on the keyboard and makes it taller from there on.
+Only stretching the box over the chat is up to SwiftUI. After every such change that no finger makes, `BoxMotion` raises `changes` a moment later:
+iOS sometimes draws a view with the old value in the middle of a change and then leaves it there.
+Only the box opens the keyboard; the chat just scrolls and bounces.
+The chats are a plain `List` of iOS, whose titles stop below the search and the folders, a `safeAreaBar`. `DrawerBars` makes the bar at the bottom
+small and large again while the list is scrolled.
+Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS.
+The assistants grow out of their button (`growingPanel`): iOS hides what a sheet comes from, so that is an empty view behind the button, and once
+it is open it is a plain sheet, as the swipe iOS adds for this closed it too early.
+`ModelName` in the core takes a model's name apart for the models menu, and `ModelFolder` sorts by company. Neither knows any models; they go by OpenRouter's
+own names and by the ids. Names that make no sense to them stay as they are.
+The search field filters the list in place by titles and by the index of all messages.
+
+Deleted chats wait a few seconds in `Engine.removed` and can come back. Unsent text is kept in `drafts.json`. Notifications and the
+progress card of iOS never show anything from a chat, not even its title.
+
+Dark mode is black, or neutral grey if that is chosen; every page takes its colours from `Theme`.
+
+What went wrong is an alert (`AppModel.say`) and what worked is a tap in the hand (`AppModel.confirm`). The app only asks before
+something is lost that cannot be brought back.
+
+Glass is for controls, panels and the message box, always the one of iOS (`touchGlass`), in one `GlassEffectContainer` for controls side by side, whose
+spacing is that of the controls. While a finger moves the chat over its list (`AppModel.isSliding`) the glass does not react: iOS left it out of shape. Text to read, settings cards and the small icons in a chat stay without it.
+
+Messages have no buttons: everything is in their context menu. Pulling the chat to the left shows the times (`TimePeek`).
+
+Costs (`Costs.swift`): OpenRouter reports the real cost of a request in `usage.cost`, which is stored with the reply. Its public price list,
+read once a day, splits that into input and output, and gives an estimate for replies without a reported cost.
+
+## Rules
+
+- The bundle id stays `com.hrn.zuchat`: a new version then installs over the old one and keeps its data.
+- The IPA must not contain extensions. The build fails if it does.
+- Work on a branch, commit small steps, merge into `master` with `--no-ff` and push every commit.
+- This repository is public: no keys and no real chats, also not in tests.
+- New files in `ZuChat/` belong to the app by themselves; the project file does not list them.
+
+## Building
+
+A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. GitHub builds every other push with Xcode 27. When that
+works, `release.sh` makes a pre-release called ZuChat with nothing but `ZuChat.ipa` and the newest file of `changelog/`. Logs and test pictures stay with
+the run on GitHub's Actions page for three days. Each
+release gets its own `release-YYYY-MM-DD-HHMM.md` (UTC) with everything that changed since the one before. `swift test --package-path Core` tests the core on a Mac or on Linux.
+
+## Backups from Android
+
+The Android database holds a search index whose tokenizer does not exist on iOS. Opening that index, even through
+`PRAGMA integrity_check`, fails with "SQL logic error", so only the tables that are imported are checked.
+`Core/Tests/ZuChatCoreTests/Fixtures/android.db` is a made-up database of that kind.

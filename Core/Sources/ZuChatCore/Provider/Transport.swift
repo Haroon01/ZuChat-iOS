@@ -127,7 +127,11 @@ public struct URLSessionTransport: Transport {
         let lines = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
         return (AsyncThrowingStream { c in lines.forEach { c.yield(String($0)) }; c.finish() }, response)
         #else
-        let (bytes, response) = try await session.bytes(for: request.urlRequest)
+        var urlRequest = try request.urlRequest
+        // Compressed replies can be held back until there is enough to unpack
+        urlRequest.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        urlRequest.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        let (bytes, response) = try await session.bytes(for: urlRequest)
         let stream = AsyncThrowingStream<String, Error> { continuation in
             let task = Task {
                 do {

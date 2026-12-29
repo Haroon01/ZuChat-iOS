@@ -261,7 +261,7 @@ struct ResponsesDecoder {
         guard usage.object != nil else { return }
         reply.update(Usage(
             prompt: usage["input_tokens"].int ?? 0, completion: usage["output_tokens"].int ?? 0,
-            cached: usage["input_tokens_details"]["cached_tokens"].int ?? 0
+            cached: usage["input_tokens_details"]["cached_tokens"].int ?? 0, cost: usage["cost"].double
         ))
     }
 

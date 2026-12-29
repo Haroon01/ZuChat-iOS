@@ -5,6 +5,76 @@
 	};
 	objectVersion = 77;
 	objects = {
+		0000000000000000000000B3 /* SwiftMath in Frameworks */ = {isa = PBXBuildFile; productRef = 0000000000000000000000B5 /* SwiftMath */; };
+		0000000000000000000000B4 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/mgriebling/SwiftMath"; requirement = {kind = exactVersion; version = 1.7.3; }; };
+		0000000000000000000000B5 /* SwiftMath */ = {isa = XCSwiftPackageProductDependency; package = 0000000000000000000000B4; productName = SwiftMath; };
+
+		0000000000000000000000B0 /* ZuChatCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0000000000000000000000B2 /* ZuChatCore */; };
+		0000000000000000000000B1 = {isa = XCLocalSwiftPackageReference; relativePath = Core; };
+		0000000000000000000000B2 /* ZuChatCore */ = {isa = XCSwiftPackageProductDependency; productName = ZuChatCore; };
+		0000000000000000000000C1 /* ZuChatUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZuChatUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0000000000000000000000C2 /* ZuChatUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ZuChatUITests; sourceTree = "<group>"; };
+		0000000000000000000000C3 /* ZuChatUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0000000000000000000000C4;
+			buildPhases = (
+				0000000000000000000000C5 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0000000000000000000000C6,
+			);
+			fileSystemSynchronizedGroups = (
+				0000000000000000000000C2 /* ZuChatUITests */,
+			);
+			name = ZuChatUITests;
+			productName = ZuChatUITests;
+			productReference = 0000000000000000000000C1 /* ZuChatUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		0000000000000000000000C5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0000000000000000000000C6 = {isa = PBXTargetDependency; target = 0000000000000000000000A6 /* ZuChat */; targetProxy = 0000000000000000000000C7; };
+		0000000000000000000000C7 = {isa = PBXContainerItemProxy; containerPortal = 0000000000000000000000A1 /* Project object */; proxyType = 1; remoteGlobalIDString = 0000000000000000000000A6; remoteInfo = ZuChat; };
+		0000000000000000000000C4 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0000000000000000000000C8 /* Debug */,
+				0000000000000000000000C9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0000000000000000000000C8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hrn.zuchat.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = ZuChat;
+			};
+			name = Debug;
+		};
+		0000000000000000000000C9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hrn.zuchat.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = ZuChat;
+			};
+			name = Release;
+		};
 
 		0000000000000000000000A4 /* ZuChat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ZuChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0000000000000000000000A5 /* ZuChat */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ZuChat; sourceTree = "<group>"; };
@@ -12,6 +82,7 @@
 			isa = PBXGroup;
 			children = (
 				0000000000000000000000A5 /* ZuChat */,
+				0000000000000000000000C2 /* ZuChatUITests */,
 				0000000000000000000000A3 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -20,6 +91,7 @@
 			isa = PBXGroup;
 			children = (
 				0000000000000000000000A4 /* ZuChat.app */,
+				0000000000000000000000C1 /* ZuChatUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -40,6 +112,10 @@
 				0000000000000000000000A5 /* ZuChat */,
 			);
 			name = ZuChat;
+			packageProductDependencies = (
+				0000000000000000000000B2 /* ZuChatCore */,
+				0000000000000000000000B5 /* SwiftMath */,
+			);
 			productName = ZuChat;
 			productReference = 0000000000000000000000A4 /* ZuChat.app */;
 			productType = "com.apple.product-type.application";
@@ -58,11 +134,16 @@
 				Base,
 			);
 			mainGroup = 0000000000000000000000A2;
+			packageReferences = (
+				0000000000000000000000B1,
+				0000000000000000000000B4,
+			);
 			productRefGroup = 0000000000000000000000A3 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				0000000000000000000000A6 /* ZuChat */,
+				0000000000000000000000C3 /* ZuChatUITests */,
 			);
 		};
 		0000000000000000000000A7 /* Sources */ = {
@@ -76,6 +157,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0000000000000000000000B0 /* ZuChatCore in Frameworks */,
+				0000000000000000000000B3 /* SwiftMath in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -124,10 +207,14 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = ZuChat;
+				INFOPLIST_FILE = Support/Info.plist;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Lets an assistant look up and add events, if you turn on its Calendar tool.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Takes photos to send in a chat.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Saves pictures from chats to your photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.hrn.zuchat;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -143,10 +230,14 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = ZuChat;
+				INFOPLIST_FILE = Support/Info.plist;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Lets an assistant look up and add events, if you turn on its Calendar tool.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Takes photos to send in a chat.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Saves pictures from chats to your photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.hrn.zuchat;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;

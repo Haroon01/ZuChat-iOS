@@ -67,13 +67,9 @@ struct Turn: Sendable {
 
     private func applyTemplate(_ message: inout Message) {
         // The time it was sent, not now: the text must stay the same in every request
-        let sent = DateText.local(message.createdAt)
         for i in message.parts.indices {
             guard let text = message.parts[i].text else { continue }
-            message.parts[i].kind = .text(Template.render(assistant.template, [
-                "message": text, "role": message.role.rawValue,
-                "date": String(sent.prefix(10)), "time": String(sent.dropFirst(11).prefix(8)),
-            ]))
+            message.parts[i].kind = .text(assistant.rendered(text, role: message.role, at: message.createdAt))
         }
     }
 

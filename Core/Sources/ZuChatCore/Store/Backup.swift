@@ -67,9 +67,17 @@ extension Store {
             }
             result.launches = raw[Self.launchCount].int
             raw.set(Self.launchCount, nil)
-            // Colours only this app has stay when the backup comes from Android
-            for key in ["iosPalette", "iosColorMode"] where raw[key].isNull && !current.raw[key].isNull { raw.set(key, current.raw[key]) }
-            result.settings = Settings(raw: raw).normalized()
+            // The look of the glass, which only this app has, stays when the backup comes from Android
+            if raw["iosPalette"].isNull, !current.raw["iosPalette"].isNull { raw.set("iosPalette", current.raw["iosPalette"]) }
+            var restored = Settings(raw: raw).normalized()
+            // So does the private keyboard, which would otherwise be off without a word
+            let key = "iosPrivateKeyboard"
+            if restored.display.raw[key].isNull, current.display.privateKeyboard { restored.display.privateKeyboard = true }
+            for i in restored.assistants.indices where restored.assistants[i].raw[key].isNull {
+                let id = restored.assistants[i].id
+                if current.assistants.contains(where: { $0.id == id && $0.privateKeyboard }) { restored.assistants[i].privateKeyboard = true }
+            }
+            result.settings = restored
         }
 
         var source: Database?
@@ -80,11 +88,14 @@ extension Store {
                 try zip.extract(log, to: work.appending(path: "import.db-wal"))
             }
             let opened = try Database(copy)
-            guard try opened.rows("PRAGMA integrity_check", [], { $0.string(0) }) == ["ok"] else {
-                throw APIError("The chats in this backup are damaged")
-            }
             try opened.script("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;")
             guard try !opened.columns(of: "ConversationEntity").isEmpty else { throw APIError("This backup holds no chats") }
+            // Table by table: a check of the whole file also opens Android's search index, whose tokenizer does not exist here
+            for table in Schema.tables + ["MemoryEntity"] where try !opened.columns(of: table).isEmpty {
+                guard try opened.rows("PRAGMA integrity_check(`\(table)`)", [], { $0.string(0) }) == ["ok"] else {
+                    throw APIError("The chats in this backup are damaged")
+                }
+            }
             source = opened
         }
 

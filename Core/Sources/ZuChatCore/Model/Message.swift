@@ -234,9 +234,12 @@ public struct Usage: Sendable, Hashable, JSONConvertible {
     public var prompt: Int
     public var completion: Int
     public var cached: Int
+    /// In US dollars, if the provider says so
+    public var cost: Double?
     public var total: Int { prompt + completion }
 
-    public init(prompt: Int = 0, completion: Int = 0, cached: Int = 0) {
+    public init(prompt: Int = 0, completion: Int = 0, cached: Int = 0, cost: Double? = nil) {
+        self.cost = cost
         self.prompt = prompt
         self.completion = completion
         self.cached = cached
@@ -246,15 +249,18 @@ public struct Usage: Sendable, Hashable, JSONConvertible {
         self.init(
             prompt: json["promptTokens"].int ?? 0,
             completion: json["completionTokens"].int ?? 0,
-            cached: json["cachedTokens"].int ?? 0
+            cached: json["cachedTokens"].int ?? 0,
+            cost: json["cost"].double
         )
     }
 
     public var json: JSON {
-        [
+        var json: JSON = [
             "promptTokens": .int(prompt), "completionTokens": .int(completion),
             "cachedTokens": .int(cached), "totalTokens": .int(total),
         ]
+        if let cost { json.set("cost", .double(cost)) }
+        return json
     }
 
     /// Snapshots within one request: the latest value above zero wins
@@ -262,12 +268,16 @@ public struct Usage: Sendable, Hashable, JSONConvertible {
         Usage(
             prompt: other.prompt > 0 ? other.prompt : prompt,
             completion: other.completion > 0 ? other.completion : completion,
-            cached: other.cached > 0 ? other.cached : cached
+            cached: other.cached > 0 ? other.cached : cached,
+            cost: other.cost ?? cost
         )
     }
 
     public static func + (a: Usage, b: Usage) -> Usage {
-        Usage(prompt: a.prompt + b.prompt, completion: a.completion + b.completion, cached: a.cached + b.cached)
+        Usage(
+            prompt: a.prompt + b.prompt, completion: a.completion + b.completion, cached: a.cached + b.cached,
+            cost: a.cost == nil && b.cost == nil ? nil : (a.cost ?? 0) + (b.cost ?? 0)
+        )
     }
 }
 
@@ -367,5 +377,46 @@ public struct Message: Sendable, Hashable, Identifiable, JSONConvertible {
                 parts[i].kind = .tool(tool)
             }
         }
+    }
+}
+
+// MARK: - Editing
+
+extension Message {
+    /// The text shown for editing: the last one, as parts before it may belong to earlier steps
+    public var editableText: String { parts.last { $0.text != nil }?.text ?? "" }
+
+    public var attachments: [Part] { parts.filter { $0.url != nil } }
+
+    /// Thinking can only be changed in simple messages and without a signature, which would no longer match
+    public var editableReasoning: String? {
+        guard parts.allSatisfy({ $0.text != nil || $0.reasoning != nil }) else { return nil }
+        let found = parts.filter { $0.reasoning != nil }
+        return found.count == 1 && found[0].metadata?.isEmpty != false ? found[0].reasoning?.text : nil
+    }
+
+    /// The parts after editing. What cannot be edited keeps its place, new attachments go last.
+    public func edited(text: String, attachments: [Part], reasoning: String? = nil) -> [Part] {
+        let last = parts.lastIndex { $0.text != nil }
+        var rest = attachments
+        var result: [Part] = []
+        for (index, part) in parts.enumerated() {
+            if index == last {
+                var part = part
+                part.kind = .text(text)
+                if !text.isBlank { result.append(part) }
+            } else if part.url != nil {
+                if let kept = rest.firstIndex(of: part) { result.append(rest.remove(at: kept)) }
+            } else if var thought = part.reasoning, editableReasoning != nil, let reasoning {
+                var part = part
+                thought.text = reasoning
+                part.kind = .reasoning(thought)
+                if !reasoning.isBlank { result.append(part) }
+            } else if part.text?.isBlank != true {
+                result.append(part)
+            }
+        }
+        if last == nil, !text.isBlank { result.insert(.text(text), at: 0) }
+        return result + rest
     }
 }

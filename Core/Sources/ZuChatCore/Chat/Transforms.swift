@@ -10,9 +10,9 @@ public struct Placeholders: Sendable {
     }
 
     public static let names: [(key: String, title: String)] = [
-        ("cur_date", "Current Date"), ("model_id", "Model ID"), ("model_name", "Model Name"),
+        ("cur_date", "Date"), ("model_id", "Model ID"), ("model_name", "Model Name"),
         ("locale", "Locale"), ("timezone", "Timezone"), ("system_version", "System Version"),
-        ("device_info", "Device Info"), ("nickname", "Nickname"), ("char", "Character Name"), ("user", "User Name"),
+        ("device_info", "Device Info"), ("nickname", "User Nickname"), ("char", "Assistant Name"), ("user", "User"),
     ]
 
     static var locale: String { Locale.current.localizedString(forIdentifier: Locale.current.identifier) ?? "English" }

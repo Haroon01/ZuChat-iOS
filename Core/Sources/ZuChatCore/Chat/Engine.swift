@@ -42,8 +42,11 @@ public struct Failure: Identifiable, Sendable, Hashable {
     public var settings: Settings { didSet { if settings != oldValue { settingsChanged(oldValue) } } }
     public private(set) var chats: [ChatSummary] = []
     public private(set) var folders: [Folder] = []
+    /// Deleted by the user but still there, so that they can come back
+    public private(set) var removed: Set<ID> = []
     public private(set) var failures: [Failure] = []
     public private(set) var sessions: [ID: Session] = [:]
+    private(set) var priceList = PriceList()
 
     public let store: Store
     public let memory: MemoryKeeper
@@ -68,6 +71,18 @@ public struct Failure: Identifiable, Sendable, Hashable {
     }
 
     @MainActor private final class Box { weak var engine: Engine? }
+
+    /// Reads what models cost, for those who use OpenRouter
+    public func loadPrices() async {
+        guard settings.providers.contains(where: { $0.enabled && $0.host == "openrouter.ai" }) else { return }
+        let file = store.files.root.deletingLastPathComponent().appending(path: "prices.json")
+        if priceList.prices.isEmpty, let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(PriceList.self, from: data) { priceList = saved }
+        guard priceList.date.timeIntervalSinceNow < -86400, let json = try? await transport.json(HTTPRequest(PriceList.url)) else { return }
+        let new = PriceList(json: json)
+        guard !new.prices.isEmpty else { return }
+        priceList = new
+        try? JSONEncoder().encode(new).write(to: file, options: .atomic)
+    }
 
     // MARK: Settings
 
@@ -95,7 +110,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     public func reload() {
         attempt("Failed to load chats") {
-            chats = try store.chats(of: settings.assistantID)
+            chats = try store.chats(of: settings.assistantID).filter { !removed.contains($0.id) }
             folders = try store.folders(of: settings.assistantID)
         }
     }
@@ -454,12 +469,34 @@ public struct Failure: Identifiable, Sendable, Hashable {
         reload()
     }
 
-    public func deleteChat(_ id: ID) {
-        sessions[id]?.task?.cancel()
-        sessions[id]?.saved = nil
-        sessions[id] = nil
-        attempt("Failed to delete the chat") { try store.deleteChat(id) }
+    /// Takes chats out of the list. They are deleted by `emptyBin`, and `restoreRemoved` brings them back until then.
+    public func remove(_ ids: [ID]) {
+        for id in ids {
+            guard let session = sessions[id] else { continue }
+            if session.isSaved { save(session) }
+            session.task?.cancel()
+            session.saved = nil
+            sessions[id] = nil
+        }
+        removed.formUnion(ids)
         reload()
+    }
+
+    public func restoreRemoved() {
+        removed = []
+        reload()
+    }
+
+    public func emptyBin() {
+        guard !removed.isEmpty else { return }
+        for id in removed { attempt("Failed to delete the chat") { try store.deleteChat(id) } }
+        removed = []
+        reload()
+    }
+
+    public func deleteChat(_ id: ID) {
+        remove([id])
+        emptyBin()
     }
 
     public func addFolder(_ name: String) {
@@ -508,20 +545,22 @@ public struct Failure: Identifiable, Sendable, Hashable {
         reload()
     }
 
-    /// A copy with the same settings and memories, without the chats
-    public func copyAssistant(_ id: ID) {
+    /// A copy with the same settings, without the chats
+    public func copyAssistant(_ id: ID, memories: Bool = true) {
         guard let index = settings.assistants.firstIndex(where: { $0.id == id }) else { return }
         let original = settings.assistants[index]
         var copy = original
         copy.id = newID()
         copy.name = original.title + " (Copy)"
-        attempt("Failed to copy the memories") { try store.copyMemories(from: original.id, to: copy.id) }
+        if memories { attempt("Failed to copy the memories") { try store.copyMemories(from: original.id, to: copy.id) } }
         settings.assistants.insert(copy, at: index + 1)
     }
 
     // MARK: Backups
 
     public func restore(_ archive: URL, _ contents: Store.BackupContents) async throws -> Store.Restored {
+        // Their ids can be in the backup too
+        emptyBin()
         for session in sessions.values { session.task?.cancel() }
         sessions = [:]
         saveTask?.cancel()

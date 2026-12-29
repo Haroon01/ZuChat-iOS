@@ -1,0 +1,272 @@
+import SwiftUI
+import ZuChatCore
+
+/// The chat list lies still under the main screen, a sheet with round corners that moves right to uncover it.
+///
+/// UIKit moves the sheet, as one layer: SwiftUI would do the whole chat again for every frame. The layer also cuts the corners off
+/// for real, so that the list shows through them.
+struct SideBySide<List: View, Main: View>: UIViewControllerRepresentable {
+    @Environment(AppModel.self) private var app
+    @Environment(Engine.self) private var engine
+    @Environment(\.theme) private var theme
+    let slide: Slide
+    let width: Double
+    /// The main screen keeps the corners of the iPhone's screen when it moves
+    let corner: Double
+    let onTap: () -> Void
+    @ViewBuilder let list: List
+    @ViewBuilder let main: Main
+
+    func makeUIViewController(context: Context) -> SheetController {
+        let controller = SheetController()
+        slide.sheet = controller
+        // Set once. Both follow the models by themselves, and get only what they need: the whole environment of another
+        // host would also hand them its focus and touches.
+        controller.list.rootView = AnyView(part(list))
+        controller.main.rootView = AnyView(part(main))
+        return controller
+    }
+
+    private func part(_ content: some View) -> some View {
+        Hosted { content }.environment(app).environment(engine)
+    }
+
+    func updateUIViewController(_ controller: SheetController, context: Context) {
+        controller.onTap = onTap
+        controller.look(width: width, corner: corner, theme: theme)
+    }
+}
+
+final class SheetController: UIViewController {
+    let list = UIHostingController(rootView: AnyView(EmptyView()))
+    let main = UIHostingController(rootView: AnyView(EmptyView()))
+    var onTap: () -> Void = {}
+    private(set) var width = 370.0
+    private var corner = 0.0
+    private var isDark = false
+    private(set) var progress = 0.0
+
+    /// Moves, and throws the shadow
+    let carrier = UIView()
+    /// Cuts the corners off
+    private let sheet = UIView()
+    private let shade = UIView()
+    /// The main screen gets out of focus as it leaves
+    private let blur = BlurView()
+    private let clock = FrameClock()
+    private let edge = UIView()
+    private let line = CAShapeLayer()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        for host in [list, main] {
+            // The keyboard is left to the views
+            host.safeAreaRegions = .container
+            host.view.backgroundColor = .clear
+            addChild(host)
+        }
+        view.addSubview(list.view)
+        view.addSubview(carrier)
+        carrier.addSubview(sheet)
+        sheet.addSubview(main.view)
+        sheet.addSubview(blur)
+        sheet.addSubview(shade)
+        carrier.addSubview(edge)
+        list.didMove(toParent: self)
+        main.didMove(toParent: self)
+
+        sheet.clipsToBounds = true
+        sheet.layer.cornerCurve = .continuous
+        shade.backgroundColor = .black
+        shade.isUserInteractionEnabled = false
+        shade.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+        edge.isUserInteractionEnabled = false
+        edge.layer.addSublayer(line)
+        line.fillColor = nil
+        line.lineWidth = 1
+        carrier.layer.shadowColor = UIColor.black.cgColor
+        carrier.layer.shadowOffset = CGSize(width: -5, height: 0)
+        carrier.layer.shadowRadius = 22
+        place(0)
+    }
+
+    func look(width: Double, corner: Double, theme: Theme) {
+        loadViewIfNeeded()
+        view.backgroundColor = UIColor(theme.drawer)
+        sheet.backgroundColor = UIColor(theme.background)
+        carrier.layer.shadowOpacity = theme.isDark ? 0.42 : 0.143
+        // The same all the way round, and hardly to be seen: the shadow makes the sheet
+        line.strokeColor = (theme.isDark ? UIColor.white.withAlphaComponent(0.1) : .black.withAlphaComponent(0.05)).cgColor
+        guard width != self.width || corner != self.corner || theme.isDark != isDark else { return }
+        (self.width, self.corner, isDark) = (width, corner, theme.isDark)
+        view.setNeedsLayout()
+        place(progress)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let bounds = view.bounds
+        list.view.frame = CGRect(x: 0, y: 0, width: width, height: bounds.height)
+        // The frame of a moved view must not be set
+        carrier.bounds = CGRect(origin: .zero, size: bounds.size)
+        carrier.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        for part in [sheet, main.view!, blur, shade, edge] where part.frame != carrier.bounds { part.frame = carrier.bounds }
+        round(at: visible)
+        carrier.layer.shadowPath = UIBezierPath(roundedRect: carrier.bounds, cornerRadius: corner).cgPath
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        line.frame = carrier.bounds
+        line.path = UIBezierPath(roundedRect: carrier.bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: corner - 0.5).cgPath
+        CATransaction.commit()
+    }
+
+    /// As it has to be where the sheet is on screen now
+    func round(at progress: Double) {
+        let new = Corner.moved(progress * width, of: corner)
+        guard sheet.layer.cornerRadius != new else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        sheet.layer.cornerRadius = new
+        CATransaction.commit()
+    }
+
+    func place(_ progress: Double) {
+        self.progress = progress
+        carrier.transform = CGAffineTransform(translationX: width * progress, y: 0)
+        shade.alpha = progress * (isDark ? 0.099 : 0.033)
+        edge.alpha = min(1, progress * 4)
+    }
+
+    /// Under a finger. iOS cannot move a blur by itself, so it follows the sheet from frame to frame while that is on its way.
+    /// Only once the sheet is nearly gone, so that nobody sees it as a whole out of focus: just the strip that stays beside the list.
+    func focus(_ progress: Double) {
+        let part = min(max((progress - 0.74) / 0.24, 0), 1)
+        blur.strength = part * part * (3 - 2 * part) * 0.12
+    }
+    func restFocus() { blur.rest() }
+
+    func followFocus(_ on: Bool) {
+        guard on else { return clock.stop() }
+        clock.start { [weak self] _ in
+            guard let self else { return }
+            let now = min(max(visible, 0), 1)
+            focus(now)
+            round(at: now)
+        }
+    }
+
+    /// Where the sheet is on screen now
+    var visible: Double { width > 0 ? ((carrier.layer.presentation() ?? carrier.layer).affineTransform().tx) / width : 0 }
+
+    /// Which part can be used, by touch and by VoiceOver
+    func use(list isOpen: Bool) {
+        shade.isUserInteractionEnabled = isOpen
+        list.view.accessibilityElementsHidden = !isOpen
+        main.view.accessibilityElementsHidden = isOpen
+    }
+
+    @objc private func tapped() { onTap() }
+}
+
+extension UISpringTimingParameters {
+    /// Goes on at the speed of the finger, in ways per second, and stops exactly at the end. A faster flick gets a stiffer spring:
+    /// one that is faster than its spring would shoot past the end and come back.
+    static func arriving(speed: Double) -> UISpringTimingParameters {
+        let speed = min(max(speed, 0), 45), pace = max(speed, 21)
+        return UISpringTimingParameters(mass: 1, stiffness: pace * pace, damping: 2 * pace, initialVelocity: CGVector(dx: speed, dy: 0))
+    }
+}
+
+/// Moves the main screen aside, from 0 to 1
+@MainActor final class Slide {
+    weak var sheet: SheetController?
+    var progress: Double { sheet?.progress ?? 0 }
+    private var origin = 0.0
+    private var animator: UIViewPropertyAnimator?
+    private let haptics = UIImpactFeedbackGenerator(style: .soft)
+
+    func start() {
+        haptics.prepare()
+        // A moving screen can be caught
+        let now = sheet?.visible ?? 0
+        stop()
+        origin = now
+        sheet?.round(at: now)
+        sheet?.place(now)
+        sheet?.focus(now)
+        #if DEBUG
+        record()
+        #endif
+    }
+
+    func move(_ distance: Double) {
+        let new = min(max(origin + distance, 0), 1)
+        sheet?.place(new)
+        sheet?.round(at: new)
+        sheet?.focus(new)
+    }
+
+    func tap() { haptics.impactOccurred() }
+
+    /// Goes on at the speed of the finger, in widths per second
+    func settle(_ open: Bool, speed: Double = 0) {
+        guard let sheet else { return }
+        sheet.use(list: open)
+        let end = open ? 1.0 : 0
+        guard end != sheet.progress else { return }
+        let now = sheet.visible, distance = end - now
+        stop()
+        sheet.place(now)
+        let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(distance) > 0.001 ? speed / distance : 0))
+        animator.isInterruptible = true
+        animator.addAnimations { sheet.place(end) }
+        animator.addCompletion { [weak self] _ in
+            guard let self, self.animator === animator else { return }
+            sheet.followFocus(false)
+            sheet.focus(end)
+            sheet.restFocus()
+            sheet.round(at: end)
+        }
+        animator.startAnimation()
+        self.animator = animator
+        sheet.followFocus(true)
+        #if DEBUG
+        record()
+        Task {
+            try? await Task.sleep(for: .seconds(0.9))
+            write()
+        }
+        #endif
+    }
+
+    private func stop() {
+        if let animator, animator.state == .active { animator.stopAnimation(true) }
+        animator = nil
+        sheet?.followFocus(false)
+    }
+
+    #if DEBUG
+    /// For the tests: where the sheet was in each frame
+    private var samples: [String] = []
+    private var link: CADisplayLink?
+
+    private func record() {
+        guard link == nil, ProcessInfo.processInfo.environment["ZUCHAT_OUT"] != nil else { return }
+        link = CADisplayLink(target: self, selector: #selector(sample))
+        link?.add(to: .main, forMode: .common)
+    }
+
+    @objc private func sample() {
+        guard let sheet else { return }
+        samples.append("\(Int(CACurrentMediaTime() * 1000)):\(Int(sheet.visible * sheet.width))")
+    }
+
+    private func write() {
+        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"], link != nil else { return }
+        link?.invalidate()
+        link = nil
+        try? samples.joined(separator: " ").write(toFile: folder + "/slide.txt", atomically: true, encoding: .utf8)
+        samples = []
+    }
+    #endif
+}

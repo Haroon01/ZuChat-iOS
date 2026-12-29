@@ -69,6 +69,43 @@ struct StoreTests {
         #expect(try other.chat(chat.id) != nil)
     }
 
+    /// The Android app's search index uses a tokenizer that iOS does not have
+    @Test func androidBackup() throws {
+        let database = try #require(Bundle.module.url(forResource: "android", withExtension: "db", subdirectory: "Fixtures"))
+        let url = temporaryFolder().appendingPathExtension("zip")
+        let zip = try ZipWriter(url)
+        try zip.add("settings.json", testSettings().raw.data)
+        try zip.add("rikka_hub.db", Data(contentsOf: database))
+        try zip.finish()
+        let store = try Store(temporaryFolder())
+        let result = try store.restore(url, .init(), keeping: Settings())
+        #expect(result.chats == 1 && result.messages == 2)
+        #expect(try store.chat("c1")?.messages.map(\.text) == ["Where to?", "Porto"])
+        #expect(try store.chat("c1")?.folderID == "f1")
+        #expect(try store.folders(of: Assistant.defaultID).map(\.name) == ["Holiday"])
+        #expect(try store.search("porto").count == 1)
+        #expect(try store.searchChats("port").keys.sorted() == ["c1"])
+        #expect(try store.searchChats("port", assistants: ["other"]).isEmpty && store.searchChats("").isEmpty)
+        #expect(try store.usage(.all, settings: Settings()).total.total == 11)
+        // What came from Android can be backed up and restored again here
+        let again = try Store(temporaryFolder())
+        #expect(try again.restore(store.createBackup(.init(), settings: testSettings(), launches: 1), .init(), keeping: Settings()).messages == 2)
+    }
+
+    @Test func privateKeyboardPerAssistant() throws {
+        var settings = testSettings()
+        settings.assistants = [Assistant(name: "Normal", id: "a"), Assistant(name: "Private", id: "b")]
+        let store = try Store(temporaryFolder())
+        let old = try store.createBackup(.init(), settings: settings, launches: 1)
+        settings.assistants[1].privateKeyboard = true
+        #expect(!settings.usesPrivateKeyboard(for: "a") && settings.usesPrivateKeyboard(for: "b") && !settings.usesPrivateKeyboard(for: nil))
+        // A backup that does not know the switch leaves it as it is
+        let restored = try #require(try store.restore(old, .init(), keeping: settings).settings)
+        #expect(!restored.usesPrivateKeyboard(for: "a") && restored.usesPrivateKeyboard(for: "b"))
+        settings.display.privateKeyboard = true
+        #expect(settings.usesPrivateKeyboard(for: "a") && settings.usesPrivateKeyboard(for: nil))
+    }
+
     @Test func damagedBackupsChangeNothing() throws {
         let store = try Store(temporaryFolder())
         let chat = try sample(store)

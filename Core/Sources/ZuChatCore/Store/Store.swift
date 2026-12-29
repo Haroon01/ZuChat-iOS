@@ -235,21 +235,35 @@ public final class Store: Sendable {
         }
     }
 
-    public func search(_ query: String, newestFirst: Bool = false, assistants: [ID]? = nil, limit: Int = 100) throws -> [SearchResult] {
+    public enum SearchOrder: Sendable, CaseIterable { case relevance, newest, oldest }
+
+    public func search(_ query: String, order: SearchOrder = .relevance, assistants: [ID]? = nil, limit: Int = 100) throws -> [SearchResult] {
         // Every word must appear, also as the start of a longer one. Quotes keep search syntax out.
         let words = query.split { !$0.isLetter && !$0.isNumber }.map { "\"\($0)\"*" }
         guard !words.isEmpty else { return [] }
         let filter = assistants.map { ids in "AND c.assistant_id IN (\(ids.map { _ in "?" }.joined(separator: ",")))" } ?? ""
+        let sort = switch order {
+        case .relevance: "rank"
+        case .newest: "c.update_at DESC"
+        case .oldest: "c.update_at"
+        }
         return try database.rows(
             """
             SELECT s.message_id, c.id, c.title, snippet(message, 0, '[', ']', '…', 24), c.update_at
             FROM search.message s JOIN ConversationEntity c ON c.id = s.chat_id
-            WHERE message MATCH ? \(filter) ORDER BY \(newestFirst ? "c.update_at DESC" : "rank") LIMIT ?
+            WHERE message MATCH ? \(filter) ORDER BY \(sort) LIMIT ?
             """, [.text(words.joined(separator: " "))] + (assistants ?? []).map(SQLValue.text) + [.int(limit)]
         ) {
             SearchResult(messageID: $0.string(0), chatID: $0.string(1), title: $0.string(2), snippet: $0.string(3),
                          date: Date(millis: $0.int(4)))
         }
+    }
+
+    /// The best message of every chat that has all the words
+    public func searchChats(_ query: String, assistants: [ID]? = nil) throws -> [ID: SearchResult] {
+        var found: [ID: SearchResult] = [:]
+        for result in try search(query, assistants: assistants, limit: 5000) where found[result.chatID] == nil { found[result.chatID] = result }
+        return found
     }
 
     // MARK: Folders

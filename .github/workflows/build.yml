@@ -9,40 +9,52 @@ concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  # One release per branch, replaced by each build. It holds nothing but the app and its changelog.
+  TAG: build-${{ github.ref_name }}
+
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: xcode-27
-            target: '27.0'
-            phone: iPhone 18 Pro
-          # Starts sooner when the Xcode 27 machines are busy. Its apps run on iOS 27 as well
-          - os: macos-26
-            target: '26.0'
-            phone: iPhone 17 Pro
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    permissions:
-      contents: write   # Needed to attach the results to a pre-release
-    env:
-      GH_TOKEN: ${{ github.token }}
-      PHONE: ${{ matrix.phone }}
+  # Only says whether the code compiles, for a commit with "[try]" in its message. No app comes out of it.
+  try:
+    if: ${{ contains(github.event.head_commit.message, '[try]') }}
+    runs-on: xcode-27
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Compile the app and its tests
+        run: |
+          mkdir -p out
+          xcodebuild build-for-testing -project ZuChat.xcodeproj -scheme ZuChat -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 > out/build.log 2>&1 || true
+          grep -E 'error:|warning:|BUILD' out/build.log | sort -u || true
+          grep -q 'BUILD SUCCEEDED' out/build.log
+      - name: Keep the results with this run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: try, path: out, retention-days: 3 }
 
-      # The IPA is unsigned: SideStore signs it on the phone
+  ipa:
+    # With "[tests]" only the tests run
+    if: ${{ !contains(github.event.head_commit.message, '[try]') && !contains(github.event.head_commit.message, '[tests]') }}
+    permissions:
+      contents: write   # For the release
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
       - name: Build the IPA
         run: |
-          set -o pipefail
           mkdir -p out
           xcodebuild -version | tee out/build.log
           xcodebuild -project ZuChat.xcodeproj -scheme ZuChat -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=${{ matrix.target }} build 2>&1 | tee -a out/build.log | grep -E 'error:|warning:|BUILD' || true
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build >> out/build.log 2>&1 || true
+          grep -E 'error:|warning:|BUILD' out/build.log || true
+          grep -q 'BUILD SUCCEEDED' out/build.log
           APP=build/Build/Products/Release-iphoneos/ZuChat.app
-          test -d "$APP"
           for dir in PlugIns Extensions; do
             if [ -e "$APP/$dir" ]; then echo "The app contains extensions: $dir"; exit 1; fi
           done
@@ -50,26 +62,92 @@ jobs:
           cp -R "$APP" Payload/
           zip -qry out/ZuChat.ipa Payload
           unzip -l out/ZuChat.ipa
-
-      - name: Take a screenshot in the simulator
+      - name: Test the core
+        if: ${{ !cancelled() }}
         run: |
-          set -o pipefail
-          xcodebuild -project ZuChat.xcodeproj -scheme ZuChat -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 IPHONEOS_DEPLOYMENT_TARGET=${{ matrix.target }} build 2>&1 | tee -a out/build.log | grep -E 'error:|BUILD' || true
-          xcrun simctl list devices available | tee -a out/build.log | grep "$PHONE ("
-          ID=$(xcrun simctl list devices available | grep "$PHONE (" | tail -1 | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/ZuChat.app
-          xcrun simctl launch "$ID" com.hrn.zuchat
-          sleep 8
-          xcrun simctl io "$ID" screenshot out/screenshot.png
-
-      # One pre-release per branch and machine, replaced by each build
-      - name: Publish the results
+          swift test --package-path Core > out/core.log 2>&1 || FAILED=1
+          grep -E 'error|failed|Test run' out/core.log || true
+          test -z "$FAILED"
+      - name: Release the app
+        run: .github/release.sh "${TAG//\//-}-ipa"
+      - name: Keep the logs with this run
         if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: ipa-logs, path: out/*.log, retention-days: 3 }
+
+  # The gestures and pages that must never break, in a few minutes
+  check:
+    # After the app: GitHub drops a job that finds no free Mac for 15 minutes, and the whole run can then start again at once
+    needs: ipa
+    if: ${{ !cancelled() && (needs.ipa.result == 'success' || contains(github.event.head_commit.message, '[tests]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look for symbols that iOS does not have
         run: |
-          TAG="build-${GITHUB_REF_NAME//\//-}-${{ matrix.os }}"
-          gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" out/* --prerelease --target "$GITHUB_SHA" --title "Build of $GITHUB_REF_NAME (${{ matrix.os }})" \
-            --notes "Unsigned IPA for SideStore, built from $GITHUB_SHA."
+          grep -rhE 'systemImage|systemName|symbol|action\(|chip\(|tile\(|icon\(|link\(|case ' ZuChat --include='*.swift' | grep -oE '"[a-z0-9]+(\.[a-z0-9]+)*"' | tr -d '"' | sort -u > names.txt
+          printf 'import AppKit\nfor n in try! String(contentsOfFile: "names.txt", encoding: .utf8).split(separator: "\\n") where n.contains(".") && NSImage(systemSymbolName: String(n), accessibilityDescription: nil) == nil { print("NO SYMBOL", n) }\n' > symbols.swift
+          swift symbols.swift || true
+      - name: Test the core
+        # Otherwise the job before did
+        if: ${{ contains(github.event.head_commit.message, '[tests]') }}
+        run: |
+          mkdir -p out
+          swift test --package-path Core > out/core.log 2>&1 || true
+          grep -E 'error|failed|JUMPS|Test run' out/core.log || true
+      - name: Try the sidebar, the message box and the settings
+        timeout-minutes: 50
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          mkdir -p out
+          (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
+          only=(); for t in testSwipesDoNotLockTheApp testPagesLeaveTheDrawerOpen testSwipingUpOpensTheKeyboard testTheChatMovesWithTheBox testBarsWhileSwipingBack testAssistantPanel testArrowAndTimes testTheBoxLeavesTheChatInPlace testTappingTheBoxKeepsThePlace testFlickingTheDrawer testOtherColours testThinkingOpensDownwards testScrollingClosesTheKeyboard testStretchingTheMessageBox testOneSweepOpensTheTallBox testGlassAfterManySwipes testBarsOfTheDrawer testPinningWithASwipe testScreenCorners testMenuOfALongMessage testSelectingInABubble testModelFolders testTheHeaderOpensTheAssistant testSearchFiltersTheDrawer; do only+=("-only-testing:ZuChatUITests/UseTests/$t"); done; only+=(-only-testing:ZuChatUITests/SendTests)
+          # "only: UseTests/testA SendTests/testB" at the end of a message runs just those
+          case "$MESSAGE" in *"only: "*) only=(); for t in $(echo "${MESSAGE##*only: }" | tr -cd 'A-Za-z/ '); do only+=("-only-testing:ZuChatUITests/$t"); done ;; esac
+          case "$MESSAGE" in *"[video]"*) (sleep 60; until xcrun simctl listapps booted 2>/dev/null | grep -q com.hrn.zuchat.uitests; do sleep 1; done; exec xcrun simctl io booted recordVideo --codec h264 -f out/video.mp4) > /dev/null 2>&1 & ;; esac
+          # What keeps the app busy, should a test take too long
+          (sleep 200; for i in 1 2 3 4 5 6; do sample ZuChat 2 -file "out/sample-$i.txt" > /dev/null 2>&1; ps -axo %cpu,comm | grep '/ZuChat$' >> out/cpu.txt; sleep 45; done) &
+          xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+            -parallel-testing-enabled NO "${only[@]}" \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 \
+            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/build.log | grep --line-buffered -E 'error:|TEST|Test Case|Executed|LINK|BOX|WORK|PLACE|SLIDE|DIARY|GLASS' || true
+          pkill -INT -f recordVideo && sleep 5 || true
+          xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true
+          (cd shots && zip -qr ../out/screenshots.zip .) || true
+          rm -rf out/tests.xcresult
+          grep -q 'TEST SUCCEEDED' out/build.log
+      - name: Keep the results with this run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: check, path: out, retention-days: 3 }
+
+  # Walks through every page with made-up chats and keeps a picture of each
+  walk:
+    # Takes most of an hour, so only when a commit asks for it
+    needs: check
+    if: ${{ !cancelled() && needs.check.result != 'skipped' && contains(github.event.head_commit.message, '[all tests]') }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the app in the simulator
+        run: |
+          mkdir -p out
+          (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
+          xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 360 \
+            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
+          grep -E 'error:|TEST|Test Case|Executed' out/build.log || true
+          # Also shown on the page of the run
+          grep -E ' error: ' out/build.log | cut -c1-300 | head -8 | sed 's/^/::error::/' || true
+          xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true
+          (cd shots && zip -qr ../out/screenshots.zip .) || true
+          rm -rf out/tests.xcresult
+          grep -q 'TEST SUCCEEDED' out/build.log
+      - name: Keep the results with this run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pages, path: out, retention-days: 3 }

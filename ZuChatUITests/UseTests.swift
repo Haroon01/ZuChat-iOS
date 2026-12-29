@@ -1,0 +1,847 @@
+import XCTest
+
+/// Does what is done with a chat every day
+final class UseTests: Walk {
+    @MainActor func testAnsweringAQuestion() {
+        start("--light")
+        openDrawer()
+        tap("Choosing a laptop")
+        tap("Under £500")
+        tap("Send Answers")
+        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5) || app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'made-up reply'")).firstMatch.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 5)
+        picture("use 1 answered")
+    }
+
+    @MainActor func testVersionsAndEditing() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        // The menu of the reply that has two versions
+        app.staticTexts.allElementsBoundByIndex.last { $0.isHittable && $0.frame.minY > 150 && $0.frame.maxY < 600 && $0.frame.height > 15 }?.press(forDuration: 1)
+        picture("use 2 menu of a reply")
+        tap("Previous version")
+        picture("use 2 first version")
+        tap("Show me everything you can format")
+        XCTAssertTrue(app.staticTexts["Editing"].waitForExistence(timeout: 5))
+        picture("use 3 editing")
+        tap("Cancel Edit")
+        XCTAssertFalse(app.staticTexts["Editing"].exists)
+    }
+
+    @MainActor func testFoldersAndAssistants() {
+        start("--light")
+        openDrawer()
+        tap("Trips")
+        XCTAssertTrue(app.staticTexts["Weekend in Bath"].waitForExistence(timeout: 5) || app.buttons["Weekend in Bath"].exists)
+        picture("use 4 folder")
+        app.buttons["Default Assistant"].firstMatch.tap()
+        picture("use 5 assistants")
+        tap("Cook")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.buttons["Statistics"].isHittable, "The list should stay open for another assistant")
+        picture("use 6 new chat with the cook")
+        openDrawer()
+        tap("Pancakes for four")
+        picture("use 7 chat with a gradient")
+    }
+
+    @MainActor func testRestartKeepsChats() {
+        start("--light")
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("Remember me")
+        tap("Send")
+        waitForReply()
+        Thread.sleep(forTimeInterval: 3)
+        app.terminate()
+        start("--light", "--keep")
+        openDrawer()
+        tap("Demo title")
+        XCTAssertTrue(app.staticTexts["Remember me"].waitForExistence(timeout: 5) || app.staticTexts["This is line 12 of a made-up reply that arrives one word at a time."].exists)
+        picture("use 8 after a restart")
+    }
+
+    /// The drawer uses the radius that iOS gives, which must be that of the screen
+    @MainActor func testScreenCorners() {
+        forget("corner.txt")
+        start("--light")
+        openDrawer()
+        picture("use 11 drawer corners")
+        // The main screen moves with the finger and gives way to the list
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)), withVelocity: 400, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.buttons["Conversation list"].isHittable)
+        // The chat reaches into the corners, where the screen is round by itself
+        let image = app.screenshot().image.cgImage!
+        for (x, y) in [(1, 1), (image.width - 2, 1), (1, image.height - 2), (image.width - 2, image.height - 2)] {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            context.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
+            print("PLACE corner \(x) \(y): \(pixel)")
+        }
+        picture("use 11 corners at rest")
+        let radii = (written("corner.txt") ?? "").split(separator: " ").compactMap { Double($0) }
+        print("CORNERS \(radii)")
+        XCTAssertEqual(radii.first ?? 0, radii.last ?? -1, accuracy: 0.5)
+        XCTAssertGreaterThan(radii.first ?? 0, 30)
+    }
+
+    /// Flicks the list closed and looks at every place the main screen was drawn at
+    @MainActor func testFlickingTheDrawer() {
+        start("--dark")
+        openDrawer()
+        Thread.sleep(forTimeInterval: 1.5)
+        forget("slide.txt")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
+            .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)), withVelocity: 1500, thenHoldForDuration: 0)
+        let rows = (written("slide.txt") ?? "").split(separator: " ").map { $0.split(separator: ":").compactMap { Int($0) } }.filter { $0.count == 2 }
+        print("SLIDE " + rows.map { "\($0[0] - rows[0][0]):\($0[1])" }.joined(separator: " "))
+        guard rows.count > 10 else { return XCTFail("The flick was not drawn") }
+        let steps = zip(rows, rows.dropFirst()).map { (time: $1[0] - $0[0], way: $1[1] - $0[1]) }
+        print("SLIDE longest wait \(steps.map(\.time).max() ?? 0) ms, largest step \(steps.map { abs($0.way) }.max() ?? 0) pt")
+        XCTAssertLessThanOrEqual(steps.map(\.way).max() ?? 0, 1, "The screen moved back during the flick")
+        XCTAssertEqual(rows.last?[1] ?? -1, 0, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(rows.map { $0[1] }.min() ?? -1, 0, "The screen went past its end")
+        XCTAssertTrue(app.buttons["Conversation list"].isHittable)
+    }
+
+    /// The list and the chat stay as they are under a page
+    @MainActor func testPagesLeaveTheDrawerOpen() {
+        start("--light")
+        openDrawer()
+        tap("Settings")
+        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5) || app.staticTexts["Preferences"].exists)
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        left.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)), withVelocity: 200, thenHoldForDuration: 0.4)
+        Thread.sleep(forTimeInterval: 1)
+        forget("slide.txt")
+        left.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)), withVelocity: 1200, thenHoldForDuration: 0)
+        picture("use 12 drawer after a page")
+        XCTAssertTrue(app.buttons["Statistics"].isHittable, "The list is not open after the page")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: Self.out.appending(path: "slide.txt").path), "The chat moved")
+    }
+
+    /// The colour in the middle of a button and just inside its left edge, where there is only glass
+    @MainActor private func glass(_ name: String) -> [Double] {
+        let image = app.buttons[name].firstMatch.screenshot().image.cgImage!
+        var pixels = [UInt8](repeating: 0, count: 40 * 40 * 4)
+        let context = CGContext(data: &pixels, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 160, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 40, height: 40))
+        var tones: [Double] = []
+        for (x, y) in [(20, 5), (20, 34), (8, 10)] {
+            let start = (y * 40 + x) * 4
+            let sum = Int(pixels[start]) + Int(pixels[start + 1]) + Int(pixels[start + 2])
+            tones.append(Double(sum) / 3)
+        }
+        return tones
+    }
+
+    /// The buttons below the list keep their glass, however fast and from wherever the list is opened and closed
+    @MainActor func testGlassAfterManySwipes() {
+        start("--dark")
+        openDrawer()
+        Thread.sleep(forTimeInterval: 1)
+        let names = ["Statistics", "Settings"], before = names.map { glass($0) }
+        print("GLASS before \(before)")
+        picture("use 50 glass before")
+        for round in 0..<14 {
+            // Also with a finger that comes down on the buttons, and turns around
+            let height = [0.5, 0.93, 0.8, 0.94][round % 4]
+            let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: height)), left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: height))
+            right.press(forDuration: 0.01, thenDragTo: left, withVelocity: 2200, thenHoldForDuration: 0)
+            if round % 3 == 0 { Thread.sleep(forTimeInterval: 0.3) }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+            start.press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: 2200, thenHoldForDuration: 0)
+        }
+        Thread.sleep(forTimeInterval: 1)
+        openDrawer()
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 51 glass after")
+        for (name, old) in zip(names, before) {
+            let new = glass(name)
+            print("GLASS \(name) \(new)")
+            XCTAssertLessThan(zip(old, new).map { abs($0 - $1) }.max() ?? 99, 12, "\(name) lost its glass")
+        }
+    }
+
+    /// The top stays, the title of a day waits below it, and scrolling down makes the bar at the bottom small
+    @MainActor func testBarsOfTheDrawer() {
+        start("--light")
+        openDrawer()
+        picture("use 49 drawer")
+        let search = app.textFields["search"], place = search.frame
+        let chip = app.buttons["Trips"].frame, sort = app.buttons["Sort chats"].frame
+        XCTAssertEqual(chip.midY, sort.midY, accuracy: 2, "The sort button is not beside the folders")
+        XCTAssertGreaterThan(chip.minY, place.maxY, "The folders lie on the search")
+        XCTAssertLessThan(chip.minY, place.maxY + 40, "There is a gap above the folders")
+        XCTAssertLessThan(app.buttons["Backup Reminder, Never backed up"].frame.minY, chip.maxY + 40, "There is a gap below the folders")
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.75))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -420)), withVelocity: 700, thenHoldForDuration: 0.1)
+        picture("use 52 drawer scrolled down")
+        XCTAssertEqual(search.frame.minY, place.minY, accuracy: 1, "The search moved")
+        XCTAssertFalse(app.buttons["Statistics"].exists, "The bar is still large")
+        let up = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4))
+        up.press(forDuration: 0.05, thenDragTo: up.withOffset(CGVector(dx: 0, dy: 150)), withVelocity: 500, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 53 drawer scrolled up a little")
+        XCTAssertTrue(app.buttons["Statistics"].exists, "The bar stayed small")
+        // By their places, as a finger does it
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The search cannot be tapped")
+        picture("use 54 searching")
+    }
+
+    /// A swipe to the right shows the pin, a long one pins at once, and one to the left only closes what is open
+    @MainActor func testPinningWithASwipe() {
+        start("--light")
+        openDrawer()
+        // Pinned, it says so after its title
+        let chat = { (title: String) in self.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch }
+        let chart = chat("Rainfall chart"), laptop = chat("Choosing a laptop")
+        let swipe = { (row: XCUIElement, way: Double, speed: Double) in
+            let from = row.coordinate(withNormalizedOffset: CGVector(dx: way > 0 ? 0.12 : 0.7, dy: 0.5))
+            from.press(forDuration: 0.03, thenDragTo: from.withOffset(CGVector(dx: way, dy: 0)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: 0.1)
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        swipe(chart, 80, 300)
+        picture("use 57 pin beside a chat")
+        XCTAssertTrue(app.buttons["Pin"].exists, "There is no pin")
+        swipe(chart, -90, 300)
+        XCTAssertFalse(app.buttons["Pin"].exists, "The pin is still there")
+        XCTAssertTrue(app.buttons["Statistics"].isHittable, "The swipe closed the list")
+        swipe(chart, 80, 300)
+        app.buttons["Pin"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        let today = app.staticTexts["Today"].firstMatch
+        XCTAssertLessThan(chart.frame.minY, today.frame.minY, "The chat was not pinned")
+        swipe(laptop, 270, 900)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertLessThan(laptop.frame.minY, today.frame.minY, "The long swipe did not pin the chat")
+        picture("use 58 pinned by swipes")
+        swipe(laptop, 270, 900)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertGreaterThan(laptop.frame.minY, today.frame.minY, "The long swipe did not unpin the chat")
+        // An ordinary swipe still closes the list
+        swipe(laptop, -250, 900)
+        XCTAssertTrue(app.buttons["Conversation list"].isHittable, "The list did not close")
+    }
+
+    /// Only a part of a long message is lifted for its menu, in its own size
+    @MainActor func testMenuOfALongMessage() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 2)
+        for (name, height) in [("end", 0.35), ("low", 0.7)] {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: height)).press(forDuration: 1)
+            Thread.sleep(forTimeInterval: 0.6)
+            picture("use 59 long message \(name)")
+            XCTAssertTrue(app.buttons["Regenerate"].isHittable, "There is no menu")
+            XCTAssertTrue(app.buttons["Delete"].isHittable, "The menu is cut off")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertFalse(app.buttons["Regenerate"].exists, "The menu stayed")
+            picture("use 59 after the menu \(name)")
+            app.swipeDown()
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
+    /// In a chat that has just begun, what scrolls away gets out of focus below the bar as well
+    @MainActor func testBlurInANewChat() {
+        start("--dark")
+        let box = app.textViews["message"]
+        for text in ["First", "Second"] {
+            box.tap()
+            box.typeText(text)
+            tap("Send")
+            waitForReply()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        picture("use 66 blur in a new chat")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.45)).press(forDuration: 1)
+        Thread.sleep(forTimeInterval: 0.6)
+        picture("use 67 menu in a new chat")
+    }
+
+    /// What is being read stays as it is while the reply goes on below
+    @MainActor func testReadingWhileTheReplyGrows() {
+        start("--light")
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("long reply please")
+        tap("Send")
+        Thread.sleep(forTimeInterval: 6)
+        // A little way up is enough to stop there
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 40)), withVelocity: 150, thenHoldForDuration: 0.3)
+        picture("use 68 a little way up")
+        Thread.sleep(forTimeInterval: 3)
+        picture("use 69 still there")
+        for _ in 0..<4 { app.swipeDown(velocity: .fast) }
+        picture("use 70 at the top")
+        Thread.sleep(forTimeInterval: 12)
+        picture("use 71 at the top later")
+        XCTAssertTrue(app.buttons["Stop"].exists, "The reply was over too soon")
+    }
+
+    /// Folders by company, closed at first, with clean names
+    @MainActor func testModelFolders() {
+        start("--light")
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch
+        button.tap()
+        let google = app.buttons["Google"].firstMatch
+        XCTAssertTrue(google.waitForExistence(timeout: 5), "There is no folder")
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 63 model folders")
+        XCTAssertFalse(app.staticTexts["OpenRouter"].exists, "The only provider still has a heading")
+        XCTAssertFalse(app.staticTexts["Gemini (Pro)"].exists, "A folder is open")
+        google.tap()
+        XCTAssertTrue(app.staticTexts["Gemini (Pro)"].waitForExistence(timeout: 3))
+        app.buttons["Favourites"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 64 open folders")
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Gemini (Pro)").count, 2)
+        // Pulled up, the sheet fills the screen
+        let search = app.textFields["Search"].firstMatch, low = search.frame.minY
+        let title = app.staticTexts["Select Model"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        title.press(forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: -300)), withVelocity: 700, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 64b models on the whole screen")
+        XCTAssertLessThan(search.frame.minY, low - 100, "The sheet did not grow")
+        search.tap()
+        search.typeText("openai")
+        XCTAssertTrue(app.staticTexts["GPT 5"].waitForExistence(timeout: 3), "The search does not open folders")
+        picture("use 65 searching models")
+        app.staticTexts["GPT 5"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Chat Model: GPT-5"].waitForExistence(timeout: 5), "The model was not chosen")
+    }
+
+    /// The text is selected inside its bubble, and a tap elsewhere ends that
+    @MainActor func testSelectingInABubble() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 2)
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        Thread.sleep(forTimeInterval: 2)
+        picture("use 60 before selecting")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45)).press(forDuration: 1)
+        app.buttons["Select and Copy"].tap()
+        picture("use 61 selecting in the bubble")
+        XCTAssertTrue(app.textViews.count > 1, "No text can be selected")
+        let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: 3), "There is no menu for the selection")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 62 after selecting")
+    }
+
+    /// The bar over the chat belongs to its assistant
+    @MainActor func testTheHeaderOpensTheAssistant() {
+        start("--light")
+        app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Default Assistant'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Basic Settings"].waitForExistence(timeout: 5) || app.buttons["Basic Settings"].exists, "The settings did not open")
+        picture("use 55 assistant from the header")
+        back()
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    @MainActor func testSearchFiltersTheDrawer() {
+        start("--dark")
+        openDrawer()
+        XCTAssertTrue(app.buttons["Rainfall chart"].waitForExistence(timeout: 5))
+        app.textFields["search"].tap()
+        app.typeText("rainfall")
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 13 search")
+        let chart = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rainfall chart'")).firstMatch
+        XCTAssertTrue(chart.exists)
+        XCTAssertFalse(app.buttons["Choosing a laptop"].exists)
+        tap("Clear")
+        XCTAssertTrue(app.buttons["Choosing a laptop"].waitForExistence(timeout: 5))
+        app.buttons["Rainfall chart"].press(forDuration: 1)
+        picture("use 14 menu of a chat")
+        tap("Select")
+        picture("use 15 selection")
+        tap("Exit selection")
+    }
+
+    /// The panel can be pulled away while it still opens
+    @MainActor func testAssistantPanel() {
+        start("--dark")
+        openDrawer()
+        let button = app.buttons["Default Assistant"].firstMatch
+        button.tap()
+        let title = app.staticTexts["Assistants"]
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.98)), withVelocity: 1500, thenHoldForDuration: 0)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(title.exists, "The panel is still there")
+        picture("use 16 panel closed")
+        button.tap()
+        picture("use 17 panel")
+        // Pulled down a little, slowly, and let go: it goes back up
+        for way in [30.0, 60] where title.exists {
+            let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 60, thenHoldForDuration: 0.5)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertTrue(title.exists, "The panel went away after \(way) points")
+        }
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)), withVelocity: 400, thenHoldForDuration: 0)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(title.exists, "The panel did not close")
+        XCTAssertTrue(button.isHittable)
+        // By its place, as a finger does it
+        let statistics = app.buttons["Statistics"].firstMatch
+        print("PLACE statistics \(app.buttons.matching(identifier: "Statistics").count) \(statistics.frame) hittable \(statistics.isHittable)")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 39, dy: 823)).tap()
+        XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 5), "Statistics cannot be tapped")
+        picture("use 17a statistics after the panel")
+        back()
+        Thread.sleep(forTimeInterval: 1.5)
+        // Chosen by a tap, it goes back into the button
+        button.tap()
+        Thread.sleep(forTimeInterval: 1)
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -150)), withVelocity: 200, thenHoldForDuration: 1)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sample Assistant'")).firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(title.exists, "The panel did not close after the choice")
+        picture("use 17b assistant chosen")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 105, dy: 823)).tap()
+        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5) || app.staticTexts["Preferences"].exists, "Settings cannot be tapped after the choice")
+    }
+
+    @MainActor private func boxRows(_ kind: String) -> [[Int]] {
+        let rows = (written("box.txt") ?? "").split(separator: "\n").filter { $0.hasPrefix(kind) }.map { $0.split(separator: " ").compactMap { Int($0) } }
+        print("BOX \(kind): \(rows)")
+        return rows.filter { $0.count == 2 }
+    }
+
+    /// Swiping the box up lifts it, and the keyboard follows. On the chat the same swipe does nothing.
+    @MainActor func testSwipingUpOpensTheKeyboard() {
+        start("--light")
+        let chat = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        chat.press(forDuration: 0.05, thenDragTo: chat.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: 500, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "A swipe on the chat opened the keyboard")
+        for (name, short) in [("short", true), ("long", false)] {
+            forget("box.txt")
+            let from = app.textViews["message"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: short ? -60 : -220)), withVelocity: 200, thenHoldForDuration: 0.4)
+            let rows = boxRows("lift")
+            guard let first = rows.first, rows.count > 5 else { return XCTFail("\(name): the swipe did not start") }
+            // Until the keyboard comes the box is as far from its place as the finger
+            let gaps = rows.filter { first[0] - $0[0] < 60 }.map { abs(($0[1] - first[1]) - ($0[0] - first[0])) }
+            XCTAssertLessThan(gaps.max() ?? 999, 16, "\(name): the box is not under the finger")
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertEqual(app.keyboards.firstMatch.exists, !short, "\(name): the keyboard")
+            picture("use 18 \(name) swipe up")
+        }
+    }
+
+    /// One long sweep from the bottom opens the keyboard and the tall box, under the finger all the way
+    @MainActor func testOneSweepOpensTheTallBox() {
+        start("--light")
+        let box = app.textViews["message"], normal = box.frame.height
+        forget("box.txt")
+        let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -540)), withVelocity: 500, thenHoldForDuration: 0.2)
+        let rows = boxRows("lift")
+        guard let first = rows.first, rows.count > 5 else { return XCTFail("The swipe did not start") }
+        // The room between the box and the keyboard is 6 points of the way
+        let gaps = rows.map { abs(($0[1] - first[1]) - ($0[0] - first[0])) }
+        print("SWEEP away from the finger: \(gaps)")
+        Thread.sleep(forTimeInterval: 2)
+        picture("use 18b one long sweep")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard did not open")
+        XCTAssertGreaterThan(box.frame.height, normal + 150, "The box is not tall")
+        XCTAssertGreaterThan(box.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertLessThan(box.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        box.typeText("Typed after one sweep")
+        XCTAssertEqual(box.value as? String, "Typed after one sweep")
+    }
+
+    /// The bar stays as it is in the middle of a swipe back, with a large title and a small one
+    @MainActor func testBarsWhileSwipingBack() {
+        start("--light")
+        openDrawer()
+        tap("Settings")
+        for (page, isDeep) in [("Settings", false), ("Preferences", true)] {
+            if isDeep { tap(page) }
+            XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5))
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.6))
+            // Given up after a third of the way
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)), withVelocity: 200, thenHoldForDuration: 0.6)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertTrue(app.navigationBars[page].exists, "\(page) should have stayed")
+            XCTAssertTrue(app.navigationBars.buttons["BackButton"].isHittable)
+            picture("use 28 after a swipe back from \(page)")
+        }
+        back()
+        Thread.sleep(forTimeInterval: 0.8)
+        // From the middle of the page
+        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        middle.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.6)), withVelocity: 1200, thenHoldForDuration: 0)
+        XCTAssertTrue(app.buttons["Statistics"].waitForExistence(timeout: 5), "The swipe did not go back")
+        tap("Statistics")
+        XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 5), "Nothing answers after the swipe")
+        back()
+    }
+
+    /// The end of the chat stays on the box while that is lifted and pulled down
+    @MainActor func testTheChatMovesWithTheBox() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        let box = app.textViews["message"], low = box.frame.minY
+        for (name, way) in [("up", -200.0), ("down", 330)] {
+            forget("link.txt")
+            forget("work.txt")
+            let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 400, thenHoldForDuration: 0.1)
+            Thread.sleep(forTimeInterval: 2)
+            let rows = (written("link.txt") ?? "").split(separator: "\n").map { $0.split(separator: " ").compactMap { Int($0) } }.filter { $0.count == 2 }
+            print("LINK \(name): \(rows)")
+            XCTAssertGreaterThan(rows.count, 5, "\(name): the chat did not move")
+            if name == "up" { checkKeyboard(low) }
+            XCTAssertLessThanOrEqual(rows.map { abs($0[1]) }.max() ?? 99, 3, "\(name): the end of the chat left the box")
+            print("WORK \(name): \(written("work.txt") ?? "nothing")")
+            picture("use 27 chat with the box \(name)")
+        }
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+    }
+
+    /// However often the box goes up and down, the chat comes back to the same point: a long one, a short one, and one that is scrolled up
+    @MainActor func testTheBoxLeavesTheChatInPlace() {
+        start("--light")
+        for (chat, scrolls) in [("Everything Markdown can do", false), ("Choosing a laptop", false), ("Everything Markdown can do", true)] {
+            openDrawer()
+            tap(chat)
+            Thread.sleep(forTimeInterval: 1.5)
+            if scrolls { app.swipeDown(velocity: .slow) }
+            Thread.sleep(forTimeInterval: 1.5)
+            guard let text = app.staticTexts.allElementsBoundByIndex.first(where: { $0.isHittable && $0.frame.minY > 130 && $0.frame.maxY < 600 }) else { return XCTFail("\(chat): no text") }
+            let words = text.label, place = text.frame.minY, box = app.textViews["message"], low = box.frame.minY
+            var places: [Double] = []
+            for _ in 0..<3 {
+                for way in [-230.0, 330] {
+                    let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+                    from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 600, thenHoldForDuration: 0.05)
+                    Thread.sleep(forTimeInterval: 1.6)
+                }
+                let now = app.staticTexts.matching(NSPredicate(format: "label == %@", words)).allElementsBoundByIndex.map { Double($0.frame.minY) }
+                places.append(now.min { abs($0 - place) < abs($1 - place) } ?? -999)
+            }
+            print("PLACE \(chat) \(scrolls ? "scrolled up" : ""): \(place) then \(places), box \(low) then \(box.frame.minY)")
+            XCTAssertLessThanOrEqual(places.map { abs($0 - place) }.max() ?? 999, 1, "\(chat): the chat moved")
+        }
+    }
+
+    /// Texts are green, and dark mode can be grey
+    @MainActor func testOtherColours() {
+        start("--dark", "--grey", "--sms")
+        openDrawer()
+        picture("use 40 grey drawer")
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        picture("use 41 grey chat")
+        openDrawer()
+        tap("Settings")
+        tap("Preferences")
+        tap("UI Preferences")
+        picture("use 42 grey settings")
+    }
+
+    /// The bar of the thinking stays under the finger when it opens and when it closes
+    @MainActor func testThinkingOpensDownwards() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(app.buttons["Scroll to bottom"].exists, "The arrow is there at the end of the chat")
+        let bars = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Thought for'"))
+        for _ in 0..<8 where !bars.allElementsBoundByIndex.contains(where: { $0.isHittable && $0.frame.minY > 160 && $0.frame.maxY < 560 }) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 220)), withVelocity: 500, thenHoldForDuration: 0.2)
+        }
+        guard let bar = bars.allElementsBoundByIndex.first(where: { $0.isHittable && $0.frame.minY > 160 && $0.frame.maxY < 560 }) else { return XCTFail("No thinking found") }
+        let place = bar.frame.minY
+        for name in ["opened", "closed"] {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: place + 20)).tap()
+            Thread.sleep(forTimeInterval: 1.2)
+            picture("use 29 thinking \(name)")
+            XCTAssertTrue(bars.allElementsBoundByIndex.contains { abs($0.frame.minY - place) < 3 }, "\(name): the bar moved away")
+        }
+    }
+
+    /// Scrolling up takes the keyboard and the box down, from anywhere in the chat
+    /// The box has to lie on the keyboard, and the end of the chat on the box
+    @MainActor private func checkKeyboard(_ low: Double, line: UInt = #line) {
+        let keyboard = app.keyboards.firstMatch, top = keyboard.exists ? keyboard.frame.minY : -1, box = app.textViews["message"].frame
+        let stats = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'tok/s'")).allElementsBoundByIndex.last?.frame.maxY ?? -1
+        print("BOX with the keyboard: keyboard \(top), box \(box.minY) was \(low), end of the chat \(stats)")
+        if !(top > 0 && box.minY < top - 60 && box.minY > top - 220 && stats > box.minY - 60 && stats < box.minY) {
+            print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
+            picture("use 30 wrong place")
+            XCTFail("The box or the chat is not on the keyboard", line: line)
+        }
+    }
+
+    /// Opened by a tap, the chat goes up with the box and comes back to the same point
+    @MainActor func testTappingTheBoxKeepsThePlace() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 2)
+        let box = app.textViews["message"], low = box.frame.minY
+        let end = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'tok/s'"))
+        let place = end.allElementsBoundByIndex.last?.frame.minY ?? 0
+        for round in 1...4 {
+            forget("diary.txt")
+            box.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
+            Thread.sleep(forTimeInterval: 3)
+            checkKeyboard(low)
+            if round == 1 { picture("use 32 opened by a tap") }
+            let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 330)), withVelocity: 600, thenHoldForDuration: 0.05)
+            Thread.sleep(forTimeInterval: 1.6)
+            let now = end.allElementsBoundByIndex.last?.frame.minY ?? 0
+            print("PLACE after tap \(round): \(place) then \(now), box \(low) then \(box.frame.minY)")
+            XCTAssertEqual(now, place, accuracy: 1)
+            XCTAssertEqual(box.frame.minY, low, accuracy: 1)
+        }
+    }
+
+    @MainActor func testScrollingClosesTheKeyboard() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 2)
+        let box = app.textViews["message"]
+        let low = box.frame.minY
+        box.tap()
+        // The first keyboard of a simulator takes its time
+        guard app.keyboards.firstMatch.waitForExistence(timeout: 30) else {
+            print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
+            picture("use 30 no keyboard")
+            return XCTFail("A tap did not open the keyboard")
+        }
+        Thread.sleep(forTimeInterval: 4)
+        checkKeyboard(low)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(app.buttons["Scroll to bottom"].exists, "The arrow is there with the keyboard")
+        picture("use 30 keyboard")
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 230)), withVelocity: 400, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard stayed")
+        XCTAssertEqual(box.frame.minY, low, accuracy: 3)
+        picture("use 31 after scrolling")
+    }
+
+    @MainActor func testStretchingTheMessageBox() {
+        start("--dark")
+        openDrawer()
+        tap("Everything Markdown can do")
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("A longer message")
+        let normal = box.frame.height
+        stretch(box, by: 150)
+        let grown = boxRows("lift")
+        if let first = grown.first, grown.count > 2 {
+            // A slow simulator draws few pictures on the way, so only the end counts
+            let gaps = grown.suffix(1).map { abs(($0[1] - first[1]) - ($0[0] - first[0])) }
+            XCTAssertLessThan(gaps.max() ?? 999, 16, "The box is not under the finger")
+        } else { XCTFail("The swipe up did not start") }
+        picture("use 19 stretched box")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Select All'")).firstMatch.exists, "The swipe opened the menu for text")
+        XCTAssertGreaterThan(box.frame.height, normal + 150)
+        print("PLACE of the stretched box: \(box.frame), bar \(app.navigationBars.firstMatch.frame)")
+        XCTAssertGreaterThan(box.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        forget("box.txt")
+        let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: 300, thenHoldForDuration: 0.1)
+        let rows = boxRows("shrink")
+        XCTAssertGreaterThan(rows.count, 5)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(box.frame.height, normal, accuracy: 3)
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay")
+        picture("use 20 small box again")
+        // A little way up and back leaves it small
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -30)), withVelocity: 100, thenHoldForDuration: 0.5)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(box.frame.height, normal, accuracy: 3)
+        // More text than fits, which is scrolled to its end while typing
+        box.typeText(String(repeating: " and quite a few more words", count: 12))
+        let full = box.frame.height
+        stretch(box, by: 150)
+        XCTAssertGreaterThan(box.frame.height, full + 80, "Long text did not let the box grow")
+        picture("use 20b stretched with long text")
+    }
+
+    /// Pulls the open message box up
+    @MainActor private func stretch(_ box: XCUIElement, by distance: Double) {
+        forget("box.txt")
+        let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: 300, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// Swiping the list open, from the edge too, must never lock the app
+    @MainActor func testSwipesDoNotLockTheApp() {
+        start("--light")
+        Thread.sleep(forTimeInterval: 2)
+        for (name, x) in [("edge", 0.005), ("near the edge", 0.05), ("middle", 0.4), ("edge again", 0.005)] {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5))
+                .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x + 0.55, dy: 0.5)), withVelocity: 900, thenHoldForDuration: 0)
+            Thread.sleep(forTimeInterval: 0.8)
+            if !app.buttons["Statistics"].waitForExistence(timeout: 2) {
+                // Once can be the simulator, twice is a lock
+                print("SLIDE \(name): the first swipe did not open the list")
+                app.swipeRight()
+                Thread.sleep(forTimeInterval: 0.8)
+            }
+            app.buttons["Statistics"].tap()
+            guard app.navigationBars["Statistics"].waitForExistence(timeout: 5) else { return XCTFail("\(name): the list does not answer") }
+            back()
+            Thread.sleep(forTimeInterval: 0.8)
+            let button = app.buttons.matching(NSPredicate(format: "label == 'Default Assistant'")).firstMatch
+            button.tap()
+            XCTAssertTrue(app.staticTexts["Assistants"].waitForExistence(timeout: 5), "\(name): no assistants")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.15)).tap()
+            Thread.sleep(forTimeInterval: 0.8)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+            Thread.sleep(forTimeInterval: 0.8)
+            XCTAssertTrue(app.buttons["Conversation list"].isHittable, "\(name): the chat did not come back")
+        }
+        picture("use 26 after many swipes")
+        // A fast flick stops exactly where the list is open
+        forget("slide.txt")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+            .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)), withVelocity: 2500, thenHoldForDuration: 0)
+        let places = (written("slide.txt") ?? "").split(separator: " ").compactMap { $0.split(separator: ":").last.flatMap { Int($0) } }
+        print("SLIDE open: \(places)")
+        XCTAssertGreaterThan(places.count, 5)
+        XCTAssertLessThanOrEqual(places.max() ?? 999, places.last ?? 0, "The screen went past its end")
+    }
+
+    @MainActor func testUndoAndDrafts() {
+        start("--light")
+        openDrawer()
+        let chat = app.buttons["Choosing a laptop"]
+        XCTAssertTrue(chat.waitForExistence(timeout: 5))
+        chat.press(forDuration: 1)
+        tap("Delete")
+        XCTAssertTrue(app.staticTexts["Chat deleted"].waitForExistence(timeout: 3))
+        XCTAssertFalse(chat.exists)
+        picture("use 21 undo")
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(chat.waitForExistence(timeout: 3))
+        chat.tap()
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("Half a thou")
+        Thread.sleep(forTimeInterval: 2.5)
+        app.terminate()
+        start("--light", "--keep")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(app.textViews["message"].value as? String, "Half a thou")
+        picture("use 22 draft after a restart")
+    }
+
+    /// Up in the chat there is an arrow back to its end, and a pull to the left shows the times
+    @MainActor func testArrowAndTimes() {
+        start("--dark")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 2)
+        let arrow = app.buttons["Scroll to bottom"]
+        XCTAssertFalse(arrow.exists)
+        app.swipeDown()
+        app.swipeDown()
+        XCTAssertTrue(arrow.waitForExistence(timeout: 3))
+        picture("use 23 arrow")
+        arrow.tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertFalse(arrow.exists)
+        picture("use 24 at the end again")
+        // Also while the chat still rolls
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        arrow.tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertFalse(arrow.exists, "The arrow did nothing while the chat was moving")
+        openDrawer()
+        tap("Choosing a laptop")
+        Thread.sleep(forTimeInterval: 1)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.35))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -110, dy: 0)), withVelocity: 200, thenHoldForDuration: 0.2)
+        picture("use 25 after the times")
+        // Also in the middle of a message that is longer than the screen
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeDown()
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -200, dy: 0)), withVelocity: 200, thenHoldForDuration: 0.2)
+        XCTAssertTrue(app.buttons["Conversation list"].isHittable)
+    }
+
+    @MainActor func testBackupsRestore() {
+        forget("backup.txt")
+        start("--light", "--backup")
+        XCTAssertEqual(written("backup.txt"), "own true\nandroid true")
+        openDrawer()
+        picture("use 10 drawer after an Android backup")
+    }
+
+    /// Pulls the message box down with the keyboard and compares the way of the finger with that of the box
+    @MainActor private func pull(from place: CGVector, _ name: String) {
+        forget("pull.txt")
+        let box = app.textViews["message"]
+        box.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
+        Thread.sleep(forTimeInterval: 1.5)
+        let from = box.coordinate(withNormalizedOffset: place)
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 260)), withVelocity: 250, thenHoldForDuration: 0.3)
+        let rows = (written("pull.txt") ?? "").split(separator: "\n").map { $0.split(separator: " ").compactMap { Double($0) } }
+        print("PULL \(name): " + rows.map { "\($0)" }.joined(separator: " "))
+        guard let first = rows.first, let last = rows.last, rows.count > 20 else { return XCTFail("\(name): the pull did not start") }
+        let gaps = rows.map { ($0[1] - first[1]) - ($0[0] - first[0]) }
+        XCTAssertGreaterThan(last[1] - first[1], 120, "\(name): the box did not move")
+        XCTAssertLessThan(gaps.map(abs).max() ?? 999, 24, "\(name): the box is not under the finger")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "\(name): the keyboard is still open")
+    }
+
+    @MainActor func testPullingTheKeyboardDown() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        pull(from: CGVector(dx: 0.5, dy: 0.5), "text")
+        picture("pull 1 closed")
+        pull(from: CGVector(dx: 0.5, dy: 1.6), "buttons")
+    }
+
+    @MainActor func testSafeMode() {
+        app = XCUIApplication()
+        app.launchArguments = ["--safe"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Enter App"].waitForExistence(timeout: 20))
+        picture("use 9 safe mode")
+        app.buttons["Enter App"].tap()
+        XCTAssertTrue(app.buttons["Conversation list"].waitForExistence(timeout: 20))
+    }
+}

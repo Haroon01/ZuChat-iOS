@@ -210,6 +210,7 @@ struct Consolidator: Sendable {
         public var pendingTurns = 0
         public var isRunning = false
         public var last: ConsolidationResult?
+        public init() {}
     }
 
     public private(set) var status: [ID: Status] = [:]

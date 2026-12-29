@@ -68,8 +68,9 @@ read once a day, splits that into input and output, and gives an estimate for re
 
 ## Building
 
-A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. GitHub builds every other push with Xcode 27 and attaches `ZuChat.ipa`, the log and pictures of every page to pre-releases named
-after the branch. The release with the app is called ZuChat and shows the newest file of `changelog/`. Each
+A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. GitHub builds every other push with Xcode 27. When that
+works, `release.sh` makes a pre-release called ZuChat with nothing but `ZuChat.ipa` and the newest file of `changelog/`. Logs and test pictures stay with
+the run on GitHub's Actions page for three days. Each
 release gets its own `release-YYYY-MM-DD-HHMM.md` (UTC) with everything that changed since the one before. `swift test --package-path Core` tests the core on a Mac or on Linux.
 
 ## Backups from Android

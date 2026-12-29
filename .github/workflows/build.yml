@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write   # Needed to attach the results to a pre-release
+  contents: read
 
 env:
   GH_TOKEN: ${{ github.token }}
-  # One pre-release per branch and part, replaced by each build
+  # One release per branch, replaced by each build. It holds nothing but the app and its changelog.
   TAG: build-${{ github.ref_name }}
 
 jobs:
@@ -32,13 +32,16 @@ jobs:
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 > out/build.log 2>&1 || true
           grep -E 'error:|warning:|BUILD' out/build.log | sort -u || true
           grep -q 'BUILD SUCCEEDED' out/build.log
-      - name: Publish the results
+      - name: Keep the results with this run
         if: always()
-        run: .github/publish.sh "${TAG//\//-}-try"
+        uses: actions/upload-artifact@v4
+        with: { name: try, path: out, retention-days: 3 }
 
   ipa:
     # With "[tests]" only the tests run
     if: ${{ !contains(github.event.head_commit.message, '[try]') && !contains(github.event.head_commit.message, '[tests]') }}
+    permissions:
+      contents: write   # For the release
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -65,9 +68,12 @@ jobs:
           swift test --package-path Core > out/core.log 2>&1 || FAILED=1
           grep -E 'error|failed|Test run' out/core.log || true
           test -z "$FAILED"
-      - name: Publish the results
+      - name: Release the app
+        run: .github/release.sh "${TAG//\//-}-ipa"
+      - name: Keep the logs with this run
         if: always()
-        run: .github/publish.sh "${TAG//\//-}-ipa"
+        uses: actions/upload-artifact@v4
+        with: { name: ipa-logs, path: out/*.log, retention-days: 3 }
 
   # The gestures and pages that must never break, in a few minutes
   check:
@@ -105,9 +111,10 @@ jobs:
           (cd shots && zip -qr ../out/screenshots.zip .) || true
           rm -rf out/tests.xcresult
           grep -q 'TEST SUCCEEDED' out/build.log
-      - name: Publish the results
+      - name: Keep the results with this run
         if: always()
-        run: .github/publish.sh "${TAG//\//-}-check"
+        uses: actions/upload-artifact@v4
+        with: { name: check, path: out, retention-days: 3 }
 
   # Walks through every page with made-up chats and keeps a picture of each
   walk:
@@ -133,6 +140,7 @@ jobs:
           (cd shots && zip -qr ../out/screenshots.zip .) || true
           rm -rf out/tests.xcresult
           grep -q 'TEST SUCCEEDED' out/build.log
-      - name: Publish the results
+      - name: Keep the results with this run
         if: always()
-        run: .github/publish.sh "${TAG//\//-}-pages"
+        uses: actions/upload-artifact@v4
+        with: { name: pages, path: out, retention-days: 3 }

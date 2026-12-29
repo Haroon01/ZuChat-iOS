@@ -360,7 +360,7 @@ struct DrawerView: View {
             .listRowBackground(color)
             .listRowSeparator(.hidden, edges: .top)
             .listRowSeparator(line, edges: .bottom)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in Self.side }
+            .alignmentGuide(.listRowSeparatorLeading) { (_: ViewDimensions) -> CGFloat in 20 }
     }
 
     private func title(_ day: Day) -> some View {

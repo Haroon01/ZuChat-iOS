@@ -33,7 +33,7 @@ struct DrawerView: View {
         list
             // The chats fade away below the buttons, so that their titles are not read through the glass
             .overlay(alignment: .bottom) {
-                LinearGradient(stops: [.init(color: theme.drawer.opacity(0), location: 0), .init(color: theme.drawer.opacity(0.88), location: 0.5), .init(color: theme.drawer, location: 1)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(stops: [.init(color: theme.drawer.opacity(0), location: 0), .init(color: theme.drawer.opacity(0.85), location: 0.3), .init(color: theme.drawer, location: 0.45)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 124)
                     .allowsHitTesting(false)
             }
@@ -249,10 +249,11 @@ struct DrawerView: View {
                     }
                 }
                 .padding(.leading, 12)
+                .frame(height: 44)
                 }
             }
-            // It would take all the height there is
-            .fixedSize(horizontal: false, vertical: true)
+            // Left to itself it adds the strip of the status bar to its height
+            .frame(height: 44)
             Menu("Sort chats", systemImage: "arrow.up.arrow.down") {
                 @Bindable var engine = engine
                 Picker("Sort chats", selection: $engine.settings.display.sort) {
@@ -265,6 +266,8 @@ struct DrawerView: View {
             .glassButton(theme.glass, .circle)
             .padding(.trailing, 12)
         }
+        // The chips are 34 high, with room around them for the glass under a finger
+        .padding(.vertical, -5)
     }
 
     private func chip(_ name: String, _ symbol: String?, _ isSelected: Bool, id: String? = nil, action: @escaping () -> Void) -> some View {

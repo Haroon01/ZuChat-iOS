@@ -203,8 +203,8 @@ struct BoxGestures: UIViewRepresentable {
             guard let text = window.firstText else { return speed.y < 0 || motion.isLifted }
             // On the keyboard it gets taller. Downwards is up to the puller.
             guard speed.y < 0, motion.keyboard > 0 else { return false }
-            // Long text scrolls to its end first, where it is anyway while typing. Beside the text there is nothing to scroll.
-            return !text.convert(text.bounds, to: window).contains(pan.location(in: window)) || text.contentOffset.y + text.bounds.height >= text.contentSize.height - 2
+            // Long text scrolls to its end first, where it is anyway while typing, but for the room below the last line. Beside the text there is nothing to scroll.
+            return !text.convert(text.bounds, to: window).contains(pan.location(in: window)) || text.contentOffset.y + text.bounds.height >= text.contentSize.height - text.textContainerInset.bottom - 12
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {

@@ -55,13 +55,62 @@ private struct GrowingPanel<Content: View>: UIViewControllerRepresentable {
             onClosed()
         }
         source.onReturn = onReturn
+        source.onPull = { isPresented = false }
         if isPresented, !source.isOpen || source.isClosing {
             source.open(AnyView(Hosted { content() }.environment(app).environment(engine).environment(\.closePanel) { isPresented = false }))
         } else if !isPresented { source.close() }
     }
 }
 
-final class PanelSource: UIViewController, UISheetPresentationControllerDelegate {
+final class PanelSource: UIViewController, UISheetPresentationControllerDelegate, UIGestureRecognizerDelegate {
+    /// iOS closes a sheet that came out of a button on every pull down, however short. Which way of keeping it open works is up to the tests.
+    enum Pull: String { case own, plain, late }
+    #if DEBUG
+    static let way = CommandLine.arguments.lazy.compactMap { $0.hasPrefix("--pull-") ? Pull(rawValue: String($0.dropFirst(7))) : nil }.first ?? .own
+    #else
+    static let way = Pull.own
+    #endif
+    /// It was pulled far enough
+    var onPull: () -> Void = {}
+    /// The list in it is not at its start, and scrolls instead
+    private var scrolls = false
+
+    private func zoom(_ sheet: UIViewController) {
+        // Only a flick is left to iOS, which lets it shrink towards the button under the finger
+        let options = UIViewController.Transition.ZoomOptions()
+        options.interactiveDismissShouldBegin = { [weak self] context in self?.isSettled == true && context.willBegin && context.velocity.dy > 700 }
+        sheet.preferredTransition = .zoom(options: options) { [weak self] _ in self?.view }
+    }
+
+    private func settled(_ sheet: UIViewController) {
+        isSettled = true
+        if Self.way == .plain { sheet.preferredTransition = nil }
+    }
+
+    private func watch(_ sheet: UIViewController) {
+        guard Self.way != .plain else { return }
+        sheet.isModalInPresentation = true
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(pulled))
+        pan.delegate = self
+        pan.cancelsTouchesInView = false
+        sheet.view.addGestureRecognizer(pan)
+    }
+
+    @objc private func pulled(_ pan: UIPanGestureRecognizer) {
+        let way = pan.translation(in: view.window).y, speed = pan.velocity(in: view.window).y
+        switch pan.state {
+        case .began:
+            var part = pan.view?.hitTest(pan.location(in: pan.view), with: nil)
+            while let current = part, !(current is UIScrollView) { part = current.superview }
+            scrolls = (part as? UIScrollView).map { $0.contentOffset.y > 1 - $0.adjustedContentInset.top } ?? false
+        case .changed where Self.way == .late: presentedViewController?.isModalInPresentation = scrolls || way < 80
+        case .ended where !scrolls && Self.way == .own && (way > 80 && speed > -100 || way > 20 && speed > 700): onPull()
+        default: break
+        }
+    }
+
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
     nonisolated static let space = "panel"
     var onReturn: () -> Void = {}
     var onClosed: () -> Void = {}
@@ -92,10 +141,8 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
             .environment(\.panelHeight) { [weak self] in self?.sized($0) })
         // The glass of the sheet
         sheet.view.backgroundColor = .clear
-        // Under a finger it shrinks towards the button, and comes back when that was not far enough
-        let options = UIViewController.Transition.ZoomOptions()
-        options.interactiveDismissShouldBegin = { [weak self] context in self?.isSettled == true && context.willBegin }
-        sheet.preferredTransition = .zoom(options: options) { [weak self] _ in self?.view }
+        zoom(sheet)
+        watch(sheet)
         sheet.modalPresentationStyle = .pageSheet
         if let shape = sheet.sheetPresentationController {
             shape.detents = [.custom(identifier: .init("content")) { [weak self] _ in self.map { CGFloat($0.height) } }]
@@ -103,7 +150,7 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
             shape.delegate = self
         }
         // Not in the middle of an update of the views
-        Task { present(sheet, animated: true) { self.isSettled = true } }
+        Task { present(sheet, animated: true) { self.settled(sheet) } }
     }
 
     private func sized(_ new: Double) {
@@ -118,6 +165,7 @@ final class PanelSource: UIViewController, UISheetPresentationControllerDelegate
         guard isOpen, !isClosing else { return }
         isClosing = true
         Task {
+            if let sheet = presentedViewController, !sheet.isBeingDismissed { zoom(sheet) }
             goes()
             // It may be gone by a pull already
             if presentedViewController != nil { dismiss(animated: true) { self.closed() } } else { closed() }

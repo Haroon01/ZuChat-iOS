@@ -1,4 +1,5 @@
 import SwiftUI
+import ZuChatCore
 
 extension EnvironmentValues {
     /// Closes the panel that a view is in

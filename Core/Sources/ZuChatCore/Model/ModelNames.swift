@@ -171,6 +171,10 @@ public struct ModelFolder: Identifiable, Sendable {
         public let model: Model
         public let title: String
         public var id: ID { model.id }
+        public init(model: Model, title: String) {
+            self.model = model
+            self.title = title
+        }
     }
 
     public let name: String

@@ -51,9 +51,9 @@ struct MessageRow: View {
                         .animation(.spring(duration: 0.45, bounce: 0.24), value: waits)
                     }
                 }
-                .modifier(Lifted(isWriting: isWriting))
                 // A reply that is still growing would move under its own menu
-                .contextMenu { if !(isLast && session.isRunning), !isSelecting { menu(message) } }
+                .modifier(Lifted(id: node.id, isWriting: isWriting, color: isUser ? theme.bubble : display.replyBubble ? theme.reply : theme.background,
+                                 height: node.messages.count > 1 ? 530 : 400, long: { longMenu(message) }) { if hasMenu { menu(message) } })
                 .padding(isUser ? .leading : .trailing, isUser ? 56 : display.replyBubble ? 24 : 0)
                 if !message.citations.isEmpty { Citations(citations: message.citations) }
                 if display.showsTokens, !isWriting, let usage = message.usage, !isUser {
@@ -190,27 +190,63 @@ struct MessageRow: View {
 
     // MARK: Its menu
 
-    @ViewBuilder private func menu(_ message: Message) -> some View {
+    private struct Entry: Identifiable {
+        let title: String, symbol: String
+        var isOff = false, isDestructive = false
+        let action: () -> Void
+        var id: String { title }
+    }
+
+    private struct Entries: Identifiable {
+        let title: String
+        let items: [Entry]
+        var id: String { title }
+    }
+
+    private func entries(_ message: Message) -> [Entries] {
         let model = message.modelID.flatMap(engine.settings.model)?.title ?? message.modelName
-        Section([message.createdAt.formatted(date: .abbreviated, time: .shortened), message.role == .assistant ? model : nil].compactMap { $0 }.joined(separator: " · ")) {
-            Button("Copy", systemImage: "doc.on.doc") { copy(message) }
-            Button("Select and Copy", systemImage: "character.cursor.ibeam") {
+        var result = [Entries(title: [message.createdAt.formatted(date: .abbreviated, time: .shortened), message.role == .assistant ? model : nil].compactMap { $0 }.joined(separator: " · "), items: [
+            Entry(title: "Copy", symbol: "doc.on.doc") { copy(message) },
+            Entry(title: "Select and Copy", symbol: "character.cursor.ibeam", isOff: message.text.isBlank) {
                 guard let scroll else { return }
                 isSelecting = true
                 scroll.selects(in: node.id) { isSelecting = false }
-            }.disabled(message.text.isBlank)
-            Button("Edit", systemImage: "pencil", action: edit)
-            Button("Regenerate", systemImage: "arrow.clockwise") { engine.regenerate(message.id, in: session) }.disabled(session.isRunning)
-            Button("Create a fork", systemImage: "arrow.triangle.branch") { if let fork = engine.fork(message.id, in: session) { app.show(fork) } }
-        }
+            },
+            Entry(title: "Edit", symbol: "pencil", action: edit),
+            Entry(title: "Regenerate", symbol: "arrow.clockwise", isOff: session.isRunning) { engine.regenerate(message.id, in: session) },
+            Entry(title: "Create a fork", symbol: "arrow.triangle.branch") { if let fork = engine.fork(message.id, in: session) { app.show(fork) } },
+        ])]
         if node.messages.count > 1 {
-            Section("Version \(node.selected + 1) of \(node.messages.count)") {
-                Button("Previous version", systemImage: "chevron.left") { withAnimation { engine.select(node.selected - 1, of: node.id, in: session) } }.disabled(node.selected == 0)
-                Button("Next version", systemImage: "chevron.right") { withAnimation { engine.select(node.selected + 1, of: node.id, in: session) } }
-                    .disabled(node.selected == node.messages.count - 1)
+            result.append(Entries(title: "Version \(node.selected + 1) of \(node.messages.count)", items: [
+                Entry(title: "Previous version", symbol: "chevron.left", isOff: node.selected == 0) { withAnimation { engine.select(node.selected - 1, of: node.id, in: session) } },
+                Entry(title: "Next version", symbol: "chevron.right", isOff: node.selected == node.messages.count - 1) { withAnimation { engine.select(node.selected + 1, of: node.id, in: session) } },
+            ]))
+        }
+        result.append(Entries(title: "", items: [Entry(title: "Delete", symbol: "trash", isOff: session.isRunning, isDestructive: true, action: delete)]))
+        return result
+    }
+
+    private var hasMenu: Bool { !(isLast && session.isRunning) && !isSelecting }
+
+    @ViewBuilder private func menu(_ message: Message) -> some View {
+        ForEach(entries(message)) { group in
+            Section(group.title) {
+                ForEach(group.items) { item in Button(item.title, systemImage: item.symbol, role: item.isDestructive ? .destructive : nil, action: item.action).disabled(item.isOff) }
             }
         }
-        Section { Button("Delete", systemImage: "trash", role: .destructive, action: delete).disabled(session.isRunning) }
+    }
+
+    /// The same for a message that is too long to be lifted by SwiftUI
+    private func longMenu(_ message: Message) -> UIMenu? {
+        guard hasMenu else { return nil }
+        return UIMenu(children: entries(message).map { group in
+            UIMenu(title: group.title, options: .displayInline, children: group.items.map { item in
+                var looks: UIMenuElement.Attributes = []
+                if item.isOff { looks.insert(.disabled) }
+                if item.isDestructive { looks.insert(.destructive) }
+                return UIAction(title: item.title, image: UIImage(systemName: item.symbol), attributes: looks) { _ in item.action() }
+            })
+        })
     }
 
     // MARK: Doing
@@ -240,27 +276,51 @@ struct MessageRow: View {
 }
 
 /// What iOS lifts out of the chat for the menu of a message: its bubble, or a part of one that is longer than that
-private struct Lifted: ViewModifier {
+private struct Lifted<Items: View>: ViewModifier {
     @Environment(\.chatScroll) private var scroll
+    let id: ID
     let isWriting: Bool
+    let color: Color
+    /// How tall the menu is, about
+    let height: Double
+    let long: () -> UIMenu?
+    @ViewBuilder let items: () -> Items
     /// Only of a long message
     @State private var frame: CGRect?
-    nonisolated private static let limit = 380.0
 
     func body(content: Content) -> some View {
-        let isWriting = isWriting
+        let isWriting = isWriting, isLong = frame != nil
         content
-            .contentShape(.contextMenuPreview, Part(rect: frame.flatMap { scroll?.grip.part(of: $0, limit: Self.limit) }))
+            .contentShape(.contextMenuPreview, .rect(cornerRadius: Bubble.corner))
+            .contextMenu { if !isLong { items() } }
             .onGeometryChange(for: CGRect?.self) { space in
-                isWriting || space.size.height <= Self.limit ? nil : space.frame(in: .named(RowStack.space))
+                isWriting || space.size.height <= Bubble.longest ? nil : space.frame(in: .named(RowStack.space))
             } action: { frame = $0 }
+            // What the menu needs is asked for as it opens, so it is kept up to date here with every change of the row
+            .background { if let frame { Teller(id: id, message: .init(frame: frame, color: UIColor(color), height: height, menu: long), scroll: scroll) } }
     }
 
-    nonisolated private struct Part: Shape {
-        let rect: CGRect?
-        func path(in whole: CGRect) -> Path {
-            Path(roundedRect: rect?.offsetBy(dx: whole.minX, dy: whole.minY) ?? whole, cornerRadius: Bubble.corner, style: .continuous)
+    private struct Teller: UIViewRepresentable {
+        let id: ID
+        let message: ChatScroll.LongMessage
+        let scroll: ChatScroll?
+
+        final class Holder {
+            var id: ID?
+            weak var scroll: ChatScroll?
         }
+
+        func makeCoordinator() -> Holder { Holder() }
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            return view
+        }
+        func updateUIView(_ view: UIView, context: Context) {
+            (context.coordinator.id, context.coordinator.scroll) = (id, scroll)
+            scroll?.long[id] = message
+        }
+        static func dismantleUIView(_ view: UIView, coordinator: Holder) { if let id = coordinator.id { coordinator.scroll?.long[id] = nil } }
     }
 }
 
@@ -353,6 +413,8 @@ nonisolated enum Bubble {
     static let side = 14.0
     static let top = 10.0
     static let corner = 20.0
+    /// A taller one is not lifted as a whole for its menu
+    static let longest = 330.0
     /// Between two bubbles
     static let gap = 10.0
     /// The bubble with the dots is 57.5 by 35

@@ -20,7 +20,10 @@ struct ModelPicker: View {
                 if providers.isEmpty { Text("No providers yet. Add one in Settings.").foregroundStyle(.secondary) }
                 let favourites = engine.settings.favourites.compactMap(engine.settings.model)
                 if !favourites.isEmpty, query.isBlank {
-                    Section {
+                    Group {
+                        folderHeader("Favourites", id: "favourites", items: favourites.map { .init(model: $0, title: ModelName($0)?.title ?? $0.title) }) {
+                            Image(systemName: "star.fill").font(.system(size: 20)).foregroundStyle(.yellow)
+                        }
                         if opened.contains("favourites") {
                             ForEach(favourites) { model in
                                 // Its own id, as the model is also listed under its company
@@ -28,24 +31,21 @@ struct ModelPicker: View {
                             }
                             .onMove { engine.settings.favourites.move(fromOffsets: $0, toOffset: $1) }
                         }
-                    } header: {
-                        folderHeader("Favourites", id: "favourites", items: favourites.map { .init(model: $0, title: ModelName($0)?.title ?? $0.title) }) {
-                            Image(systemName: "star.fill").font(.system(size: 20)).foregroundStyle(.yellow)
-                        }
                     }
                 }
                 ForEach(providers) { provider in
                     let (folders, others) = sorted(provider)
                     if providers.count == 1 {
                         ForEach(folders) { folder in
-                            Section { if isOpen(folder, provider) { ForEach(folder.items) { row($0) } } } header: { header(folder, provider) }
+                            header(folder, provider)
+                            if isOpen(folder, provider) { ForEach(folder.items) { row($0) } }
                         }
-                        if !others.isEmpty { Section { ForEach(others) { row($0) } } }
+                        ForEach(others) { row($0) }
                     } else if !folders.isEmpty || !others.isEmpty {
                         Section {
                             if !isCollapsed(provider) {
                                 ForEach(folders) { folder in
-                                    header(folder, provider).listRowSeparator(.hidden)
+                                    header(folder, provider)
                                     if isOpen(folder, provider) { ForEach(folder.items) { row($0) } }
                                 }
                                 ForEach(others) { row($0) }
@@ -144,8 +144,8 @@ struct ModelPicker: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .textCase(nil)
         .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
         .accessibilityLabel(name)
         .accessibilityValue(isOpen ? "Open" : "Closed")
     }

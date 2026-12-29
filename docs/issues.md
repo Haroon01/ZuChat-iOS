@@ -1,0 +1,28 @@
+# Issues seen in the build of 29 December 2026
+
+From two screen recordings of an iPhone and from the screen tests. "Fixed" means changed in the code; the last column says how it is checked.
+
+| # | What was seen | Why | State |
+|---|---|---|---|
+| 1 | A large gap between the folders and the first chat, with the sort button on a line of its own | The row of folders took all the height it was given | Fixed, `testBarsOfTheDrawer` |
+| 2 | Titles of days ran across the status bar, the avatar, the name and the search | The blur of iOS leaves out section titles | Fixed, `testBarsOfTheDrawer` |
+| 3 | Chats could be read through the title that waits below the folders | The title had no background | Fixed, picture 52 |
+| 4 | Chats could be read through and between the buttons at the bottom | Nothing faded them | Fixed, picture 49 |
+| 5 | "Network Assis..." although there is room, and the letters came apart while the bar changed its size | The name could not get smaller | Fixed, picture 49 |
+| 6 | "No results" and old chats lay across each other during a search | Lists were faded into each other | Fixed, `testSearchFiltersTheDrawer` |
+| 7 | A chat was seen twice while it was pinned or unpinned | It moved while its row was still swiped aside | Fixed, `testPinningWithASwipe` |
+| 8 | Swiping an open pin closed moved the whole chat instead | iOS 27 moves the row in another way than was looked for | Fixed, `testPinningWithASwipe` |
+| 9 | The assistants sheet closed at the smallest pull down | The pull that goes with its way of opening was turned off | Fixed, `testAssistantPanel` |
+| 10 | Its list was cut and pushed aside while it closed | iOS makes the sheet narrower, not what is in it | Fixed, video |
+| 11 | Statistics and Settings came back a second after the sheet was gone | They waited for the very end | Fixed, video |
+| 12 | In a new chat, text could be read behind the clock and the bar until the chat was once scrolled to its start | The blur of iOS begins only then | Fixed, `testBlurInANewChat` |
+| 13 | Holding a long message made the rest of it vanish, and it came back with a jump | iOS hides the whole view it lifts a part of | Fixed, `testMenuOfALongMessage` |
+| 14 | Delete was cut off in that menu | The lifted part was too tall | Fixed, `testMenuOfALongMessage` |
+| 15 | The menu for selected text covered the first lines of it | It was placed by a point | Fixed, `testSelectingInABubble` |
+| 16 | A swipe up on the text field near the cursor moved the cursor instead | The magnifier of iOS was first | Fixed, `testStretchingTheMessageBox` |
+| 17 | "New chat" shone through the tall text field | It lay behind the glass | Fixed, `testOneSweepOpensTheTallBox` |
+| 18 | The keyboard covered the buttons of the text field for a moment when a message is edited | The box started a frame or two later | Changed, only an iPhone shows it |
+| 19 | "Thought for 0.0 seconds" | Some models send their thinking in one piece | Fixed |
+| 20 | The names of the folders in the models menu were grey, and rows ran through them | Section titles of iOS | Fixed, `testModelFolders` |
+
+Not a fault: the text field rises before the keyboard on a swipe up, as decided.

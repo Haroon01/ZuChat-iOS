@@ -8,6 +8,7 @@ import ZuChatCore
 struct ChatStage: UIViewControllerRepresentable {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
+    @Environment(\.theme) private var theme
     let session: Session
     let motion: BoxMotion
 
@@ -22,7 +23,7 @@ struct ChatStage: UIViewControllerRepresentable {
         return controller
     }
 
-    func updateUIViewController(_ controller: StageController, context: Context) {}
+    func updateUIViewController(_ controller: StageController, context: Context) { controller.veil.color = UIColor(theme.background) }
 
     private func part(_ content: some View) -> some View { Hosted { content }.environment(app).environment(engine) }
 }
@@ -33,6 +34,9 @@ final class StageController: UIViewController {
     let scroll = ChatScroll()
     private let carrier = Carrier()
     private let label = UILabel()
+    /// The label lies in it, and fades with it under a tall box
+    private let note = UIView()
+    let veil = TopBlur()
     /// Shows its content at the same place as the chat does, but above the box
     private let sky = UIView()
     private let motion: BoxMotion
@@ -67,7 +71,10 @@ final class StageController: UIViewController {
         label.isHidden = true
         sky.isUserInteractionEnabled = false
         sky.clipsToBounds = false
-        for part in [scroll, label, carrier, sky] { view.addSubview(part) }
+        note.isUserInteractionEnabled = false
+        note.addSubview(label)
+        veil.isHidden = true
+        for part in [scroll, veil, note, carrier, sky] { view.addSubview(part) }
         rows.didMove(toParent: self)
         box.didMove(toParent: self)
         scroll.onScroll = { [weak self] in self?.follow() }
@@ -75,7 +82,7 @@ final class StageController: UIViewController {
 
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
-        // The bar at the top blurs what scrolls below it
+        // The bar at the top needs no background of its own
         var page: UIViewController = self
         while let parent = page.parent, !(parent is UINavigationController) { page = parent }
         page.setContentScrollView(scroll, for: .top)
@@ -91,7 +98,9 @@ final class StageController: UIViewController {
             carrier.center = CGPoint(x: bounds.midX, y: bounds.midY)
             box.view.frame = carrier.bounds
             sky.frame = bounds
+            note.frame = bounds
         }
+        veil.frame = CGRect(x: 0, y: 0, width: bounds.width, height: view.safeAreaInsets.top + 18)
         scroll.settle(in: bounds, head: view.safeAreaInsets.top, cover: cover)
         follow()
         placeLabel()
@@ -115,6 +124,12 @@ final class StageController: UIViewController {
     private func placeLabel() {
         label.sizeToFit()
         label.center = CGPoint(x: view.bounds.midX, y: (view.safeAreaInsets.top + view.bounds.height - motion.floor - 106) / 2)
+    }
+
+    /// The tall box lies over it, and would show it as a smudge
+    func covers(label isCovered: Bool) {
+        guard isCovered != (note.alpha == 0) else { return }
+        UIView.animate(withDuration: 0.2) { self.note.alpha = isCovered ? 0 : 1 }
     }
 
     func shows(empty isEmpty: Bool) {
@@ -179,7 +194,10 @@ final class StageController: UIViewController {
         scroll.ride(raised)
     }
 
-    private func follow() { if sky.bounds.origin != scroll.contentOffset { sky.bounds.origin = scroll.contentOffset } }
+    private func follow() {
+        if sky.bounds.origin != scroll.contentOffset { sky.bounds.origin = scroll.contentOffset }
+        if veil.isHidden == scroll.isUnderBar { veil.isHidden.toggle() }
+    }
 
     // MARK: A message on its way into the chat
 

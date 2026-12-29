@@ -178,7 +178,7 @@ struct ThinkingStep: View {
 
     private var shown: String { reasoning.text.applying(assistant.regexes, to: .assistant, visual: true) }
 
-    static func duration(_ seconds: Double) -> String { String(format: "Thought for %.1f seconds", max(0, seconds)) }
+    static func duration(_ seconds: Double) -> String { seconds < 0.05 ? "Thought for a moment" : String(format: "Thought for %.1f seconds", seconds) }
 
     /// Some models give each part of their thinking a bold heading
     static func heading(_ text: String) -> String? {

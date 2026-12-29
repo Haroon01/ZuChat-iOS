@@ -89,7 +89,7 @@ private final class TouchReader: UIGestureRecognizer {
 /// - at its end it stays at the end, and glides there while a reply is written
 /// - it goes up and down with the message box
 /// - a sent message can be kept at the top while its reply grows below it
-final class ChatScroll: UIScrollView, UIScrollViewDelegate {
+final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInteractionDelegate {
     let places = RowStack.Places()
     let shelf = Shelf()
     let grip = Grip()
@@ -107,11 +107,12 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
         contentInsetAdjustmentBehavior = .never
         keyboardDismissMode = .interactive
         alwaysBounceVertical = true
-        // The bar at the top blurs softly. The box is glass, which needs to see the chat as it is.
-        topEdgeEffect.style = .soft
+        // The stage blurs it below the bar. The box is glass, which needs to see the chat as it is.
+        topEdgeEffect.isHidden = true
         bottomEdgeEffect.isHidden = true
         // Until it is at its place
         alpha = 0
+        addInteraction(UIContextMenuInteraction(delegate: self))
         addGestureRecognizer(TouchReader { [weak self] finger in
             guard let self else { return }
             touched(at: finger)
@@ -130,6 +131,43 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
         onScroll()
     }
 
+    // MARK: Menus of long messages
+
+    /// Told by the messages that are too long to be lifted as a whole
+    struct LongMessage {
+        var frame: CGRect
+        var color: UIColor
+        /// How tall the menu will be
+        var height: Double
+        /// nil while it has none
+        var menu: () -> UIMenu?
+    }
+    var long: [ID: LongMessage] = [:]
+    private var lifted: UITargetedPreview?
+
+    /// Whose menu it is, and a picture of the part of it that is lifted. The message itself stays where it is: iOS hides what it lifts,
+    /// which would leave a hole in the chat for the rest of a long one.
+    private func lift(at place: CGPoint) -> UIMenu? {
+        guard let host, let row = rows.first(where: { place.y >= $0.minY && place.y <= $0.maxY }), let id = row.id, let message = long[id],
+              message.frame.contains(place), let menu = message.menu() else { return nil }
+        let part = grip.part(of: message.frame, limit: room(besides: message.height)).offsetBy(dx: message.frame.minX, dy: message.frame.minY)
+        guard let shot = host.resizableSnapshotView(from: part, afterScreenUpdates: false, withCapInsets: .zero) else { return nil }
+        let look = UIPreviewParameters()
+        look.backgroundColor = message.color
+        look.visiblePath = UIBezierPath(roundedRect: CGRect(origin: .zero, size: part.size), cornerRadius: Bubble.corner)
+        lifted = UITargetedPreview(view: shot, parameters: look, target: UIPreviewTarget(container: host, center: CGPoint(x: part.midX, y: part.midY)))
+        return menu
+    }
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+        guard let menu = lift(at: location) else { return nil }
+        return UIContextMenuConfiguration(actionProvider: { _ in menu })
+    }
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration, highlightPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? { lifted }
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration, dismissalPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? { lifted }
+
     // MARK: Selecting text in a bubble
 
     private var selection: (row: ID, end: () -> Void)?
@@ -142,7 +180,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
         let place = finger
         Task {
             // The menu puts the bubble back first
-            try? await Task.sleep(for: .milliseconds(450))
+            try? await Task.sleep(for: .milliseconds(350))
             guard selection?.row == row, let host else { return }
             let texts = selectable(host)
             for text in texts { text.onEmpty = { [weak self] in self?.endSelection() } }
@@ -179,6 +217,10 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate {
     private var reach: Double?
 
     private var first: Double { -head }
+    /// Something is under the bar
+    var isUnderBar: Bool { !rows.isEmpty && contentOffset.y > first + 1 }
+    /// The most that is lifted of a long message, when its menu needs this much room
+    func room(besides menu: Double) -> Double { max(150, (bounds.height - head - 34 - menu - 24) / 1.1) }
     /// Where the end of the last message lies on the box
     private var end: Double { max(first, high + cover + raised - bounds.height) }
     private var last: Double { max(end, reach ?? first) }

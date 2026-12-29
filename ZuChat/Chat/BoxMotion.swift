@@ -9,7 +9,7 @@ import ZuChatCore
     /// The strip at the bottom of the screen that belongs to iOS
     var floor = 34.0
     /// 0 is the normal box and 1 fills the screen up to the top bar
-    private(set) var stretch = 0.0
+    private(set) var stretch = 0.0 { didSet { stage?.covers(label: stretch > 0.05) } }
     /// How much taller the box can get: up to the bar at the top, from where it lies now
     private(set) var room = 0.0
     /// How high the page is between that bar and the place of the box
@@ -127,6 +127,8 @@ import ZuChatCore
         // Under a finger it stays there, and a box that is on its way there already just goes on
         guard !isHeld, height > 0 || !isOpening, let stage, stage.lift != height else { return }
         stage.glide(to: height, Self.likeKeyboard)
+        // Together with the keyboard, not only once the chat has been laid out for what else has changed
+        CATransaction.flush()
     }
 
     /// The keyboard is under a finger

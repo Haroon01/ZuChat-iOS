@@ -181,6 +181,7 @@ final class UseTests: Walk {
         XCTAssertTrue(app.buttons["Default Assistant"].firstMatch.isHittable)
         let up = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4))
         up.press(forDuration: 0.05, thenDragTo: up.withOffset(CGVector(dx: 0, dy: 150)), withVelocity: 500, thenHoldForDuration: 0.1)
+        Thread.sleep(forTimeInterval: 1)
         picture("use 53 drawer scrolled up a little")
         XCTAssertTrue(app.buttons["Statistics"].isHittable, "The bar stayed small")
         XCTAssertLessThan(app.buttons["Settings"].frame.maxX, app.buttons["Default Assistant"].firstMatch.frame.minX, "The assistant is not on the right")
@@ -229,13 +230,33 @@ final class UseTests: Walk {
         Thread.sleep(forTimeInterval: 2)
         for (name, height) in [("end", 0.35), ("low", 0.7)] {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: height)).press(forDuration: 1)
+            Thread.sleep(forTimeInterval: 0.6)
             picture("use 59 long message \(name)")
             XCTAssertTrue(app.buttons["Regenerate"].isHittable, "There is no menu")
+            XCTAssertTrue(app.buttons["Delete"].isHittable, "The menu is cut off")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.06)).tap()
             Thread.sleep(forTimeInterval: 1)
+            picture("use 59 after the menu \(name)")
             app.swipeDown()
             Thread.sleep(forTimeInterval: 1)
         }
+    }
+
+    /// In a chat that has just begun, what scrolls away gets out of focus below the bar as well
+    @MainActor func testBlurInANewChat() {
+        start("--dark")
+        let box = app.textViews["message"]
+        for text in ["First", "Second"] {
+            box.tap()
+            box.typeText(text)
+            tap("Send")
+            waitForReply()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        picture("use 66 blur in a new chat")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.45)).press(forDuration: 1)
+        Thread.sleep(forTimeInterval: 0.6)
+        picture("use 67 menu in a new chat")
     }
 
     /// Folders by company, closed at first, with clean names

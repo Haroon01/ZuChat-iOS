@@ -38,7 +38,7 @@ struct SelectedText: UIViewRepresentable {
     }
 }
 
-final class SelectView: UITextView, UITextViewDelegate {
+final class SelectView: UITextView, UITextViewDelegate, UIEditMenuInteractionDelegate {
     /// Nothing is selected any more
     var onEmpty: () -> Void = {}
 
@@ -48,6 +48,18 @@ final class SelectView: UITextView, UITextViewDelegate {
     override func copy(_ sender: Any?) {
         guard selectedRange.length > 0 else { return }
         UIPasteboard.general.string = attributedText.attributedSubstring(from: selectedRange).plain
+    }
+
+    private lazy var menu: UIEditMenuInteraction = {
+        let menu = UIEditMenuInteraction(delegate: self)
+        addInteraction(menu)
+        return menu
+    }()
+    /// The menu stays off this
+    private var chosen = CGRect.null
+
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
+        chosen.isNull ? CGRect(origin: configuration.sourcePoint, size: .zero) : chosen.insetBy(dx: 0, dy: -12)
     }
 
     /// Selects the paragraph at this point
@@ -62,8 +74,7 @@ final class SelectView: UITextView, UITextViewDelegate {
         selectedRange = range
         // With the menu, as after a tap that is held
         guard let start = position(from: beginningOfDocument, offset: range.location), let end = position(from: start, offset: range.length), let whole = textRange(from: start, to: end) else { return }
-        let menu = UIEditMenuInteraction(delegate: nil)
-        addInteraction(menu)
+        chosen = selectionRects(for: whole).map(\.rect).filter { $0.width > 0 }.reduce(CGRect.null) { $0.union($1) }
         let top = firstRect(for: whole)
         menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: top.midX, y: top.minY)))
     }

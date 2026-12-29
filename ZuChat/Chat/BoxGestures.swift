@@ -182,6 +182,7 @@ struct BoxGestures: UIViewRepresentable {
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard isActive(), let window = pan.view as? UIWindow, let box, box.window != nil, window.rootViewController?.presentedViewController == nil else { return false }
+            began = touch.timestamp
             return box.convert(box.bounds, to: window).contains(touch.location(in: window))
         }
 
@@ -210,12 +211,35 @@ struct BoxGestures: UIViewRepresentable {
             other is UIPanGestureRecognizer && other.view is UIScrollView
         }
 
+        /// When the finger came down
+        private var began = 0.0
+        private var isQuick: Bool { ProcessInfo.processInfo.systemUptime - began < 0.3 }
+
+        /// Near the cursor the magnifier of iOS takes a finger at once. A swipe still moves the box; only a finger that rests moves the cursor.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            guard isQuick, !(other is UIPanGestureRecognizer && other.view is UIScrollView), let text = (pan.view as? UIWindow)?.firstText else { return false }
+            return other.view?.isDescendant(of: text) == true
+        }
+
+        private func takeFromCursor() {
+            guard let text = (pan.view as? UIWindow)?.firstText else { return }
+            func free(_ view: UIView) {
+                for other in view.gestureRecognizers ?? [] where other.state == .began || other.state == .changed {
+                    other.isEnabled = false
+                    other.isEnabled = true
+                }
+                view.subviews.forEach(free)
+            }
+            free(text)
+        }
+
         @objc private func moved(_ pan: UIPanGestureRecognizer) {
             guard let motion else { return }
             let way = pan.translation(in: pan.view).y, speed = pan.velocity(in: pan.view).y
             switch pan.state {
             case .began:
                 pan.setTranslation(.zero, in: pan.view)
+                takeFromCursor()
                 motion.isTouched(true)
                 if !shrinks { motion.beginLift() }
                 #if DEBUG

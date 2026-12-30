@@ -17,12 +17,11 @@ What is wanted for v0.2. The details are not all designed yet. Apart from the la
 | 11 | Quote a reply | Hold a paragraph and tap Quote, or quote selected words. See below |
 | 12 | Low credit warning, with a link to add credits | A slim line above the message box. See below |
 | 13 | A line under the message box | Small muted text: "AI can make mistakes · $3.98 left". See below |
-| 14 | Thinking cloud on the avatar | While the model thinks, a small thought cloud comes out of the assistant's picture. See below |
-| 15 | A lively ghost | In an empty temporary chat the ghost blinks, watches where you type and flies off when you send. See below |
-| 16 | Ghost that fades | Closing a temporary chat, its messages drift up and vanish |
-| 17 | Lock click | Opening a private assistant, the padlock snaps open with one tap that can be felt |
+| 14 | A lively ghost | In an empty temporary chat the ghost blinks, watches where you type and flies off when you send. See below |
+| 15 | Ghost that fades | Closing a temporary chat, its messages drift up and vanish |
+| 16 | Lock click | Opening a private assistant, the padlock snaps open with one tap that can be felt |
 
-Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, tools for reminders and the location, image generation and suggested replies.
+Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation and suggested replies.
 
 ## Automatic backup (1)
 
@@ -105,11 +104,10 @@ When the key may not read the balance:
 - It stays as it is, credit included, while the low credit warning (12) shows.
 - To take care of: with the keyboard open there is no free space below the box, so the line is hidden.
 
-## The touches (14 to 17)
+## The touches (14 to 16)
 
 - All quiet, without sound, and still when Reduce Motion is on.
-- The thinking cloud is on the picture in the bar at the top. The three dots in the chat stay. Its look is to be chosen with a mockup.
-- The ghost is muted as the empty temporary chat of v0.1 has it. It blinks now and then and its eyes follow the text cursor. On send it looks happy and shoots up while the message goes into the chat.
+- The ghost is a small muted outline with eyebrows that show how it feels: curious, surprised, worried, bored, happy and, when the chat is closed, sad. It blinks now and then and its eyes follow the text cursor. On send it looks happy and shoots up while the message goes into the chat.
 
 ## For v0.1: the header is hard to read
 

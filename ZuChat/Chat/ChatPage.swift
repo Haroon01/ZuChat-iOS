@@ -43,7 +43,7 @@ struct ChatPage: View {
                 AvatarView(name: assistant.title, avatar: assistant.avatar, size: 34)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(assistant.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                    if engine.settings.display.showsContext, let model = engine.model(of: session.chat) { ContextLabel(session: session, limit: model.contextLength) }
+                    if engine.settings.display.showsContext { ContextLabel(session: session) }
                 }
             }
             .lineLimit(1)

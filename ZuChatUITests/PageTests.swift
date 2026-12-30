@@ -17,19 +17,21 @@ final class PageTests: Walk {
         back()
         tap("Settings")
         picture("\(mode) page settings")
-        tap("Preferences")
-        picture("\(mode) page preferences")
-        for name in ["Notifications", "General", "UI Preferences"] {
+        for name in ["OpenRouter", "Models", "Appearance", "Chats", "Backup", "Storage", "About"] {
             tap(name)
+            XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5), "\(name) did not open")
             picture("\(mode) page \(name)")
-            app.swipeUp()
-            picture("\(mode) page \(name) end")
-            back()
-        }
-        back()
-        for name in ["Default Models", "Data Backup", "Storage Management", "About, About this app"] {
-            tap(name)
-            picture("\(mode) page \(name)")
+            if ["Appearance", "Chats"].contains(name) {
+                app.swipeUp()
+                picture("\(mode) page \(name) end")
+            }
+            // The pages behind these
+            for (page, deeper) in [("Models", "Prompt for Titles"), ("Appearance", "Code Blocks"), ("Storage", "Files")] where page == name {
+                tap(deeper)
+                XCTAssertTrue(app.navigationBars[deeper].waitForExistence(timeout: 5), "\(deeper) did not open")
+                picture("\(mode) page \(deeper)")
+                back()
+            }
             back()
         }
     }

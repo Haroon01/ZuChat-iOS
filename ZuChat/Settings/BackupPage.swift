@@ -3,10 +3,8 @@ import UniformTypeIdentifiers
 import ZuChatCore
 
 struct BackupPage: View {
-    private enum Tab { case local, reminder }
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
-    @State private var tab = Tab.local
     @State private var includesChats = true
     @State private var includesFiles = true
     @State private var work: String?
@@ -18,18 +16,27 @@ struct BackupPage: View {
     @State private var result: String?
 
     var body: some View {
-        Page("Data Backup") {
-            Picker("Page", selection: $tab.animation()) {
-                Text("Local").tag(Tab.local)
-                Text("Reminder").tag(Tab.reminder)
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            switch tab {
-            case .local: local
-            case .reminder: reminder
-            }
+        @Bindable var engine = engine
+        let last = engine.settings.backupReminder.lastBackup
+        Page("Backup") {
+            Section {
+                Button("Back Up Now", action: export)
+                Button("Restore a Backup") { opens = true }
+                LabeledContent("Last Backup", value: last == 0 ? "Never" : Date(millis: last).formatted(date: .abbreviated, time: .shortened))
+            } footer: { Text("A backup is one file, which you can keep where you like. Backups of ZuChat for Android can be restored too.") }
+            Section {
+                SwitchRow("Include Chats", isOn: $includesChats)
+                SwitchRow("Include Files", isOn: $includesFiles)
+            } footer: { Text("Settings are always in it, with your key. Keep the file somewhere private.") }
+            Section {
+                SwitchRow("Remind Me", isOn: $engine.settings.backupReminder.enabled.animation())
+                if engine.settings.backupReminder.enabled {
+                    SliderRow(
+                        title: "Every", value: Binding { Double(engine.settings.backupReminder.days) } set: { engine.settings.backupReminder.days = Int($0) },
+                        range: 1...30, step: 1, format: { Int($0) == 1 ? "1 day" : "\(Int($0)) days" }
+                    )
+                }
+            } footer: { Text("The reminder is shown over the list of chats.") }
         }
         .disabled(work != nil)
         .overlay { if let work { ProgressView(work).padding(28).glassEffect(.regular, in: .rect(cornerRadius: 26)) } }
@@ -51,34 +58,6 @@ struct BackupPage: View {
         }
         .confirmation("Restore This Backup?", isPresented: $asksRestore, button: "Restore", message: "It replaces the settings and chats in the app.") { if let chosen { restore(chosen) } }
         .alert("Backup Restored", isPresented: Binding { result != nil } set: { if !$0 { result = nil } }) { Button("OK") {} } message: { Text(result ?? "") }
-    }
-
-    @ViewBuilder private var local: some View {
-        Section {
-            SwitchRow("Chats", isOn: $includesChats)
-            SwitchRow("Files", isOn: $includesFiles)
-        } footer: { Text("Settings are always included, with your API keys. Keep the file somewhere private.") }
-        Section {
-            Button(action: export) { RowLabel("Export to File", "Export app data to a file", symbol: "square.and.arrow.up") }
-            Button { opens = true } label: { RowLabel("Import from File", "Import a backup of this app or of ZuChat for Android", symbol: "square.and.arrow.down") }
-        }
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder private var reminder: some View {
-        @Bindable var engine = engine
-        let last = engine.settings.backupReminder.lastBackup
-        Section {
-            SwitchRow("Backup Reminder", isOn: $engine.settings.backupReminder.enabled)
-            if engine.settings.backupReminder.enabled {
-                SliderRow(
-                    title: "Reminder Interval", value: Binding { Double(engine.settings.backupReminder.days) } set: { engine.settings.backupReminder.days = Int($0) },
-                    range: 1...30, step: 1, format: { "\(Int($0)) days" }
-                )
-            }
-        } footer: {
-            Text(last == 0 ? "There is no backup yet" : "Last backup: \(Date(millis: last).formatted(date: .long, time: .shortened))")
-        }
     }
 
     private func export() {

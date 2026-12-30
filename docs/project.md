@@ -61,6 +61,12 @@ Models (`ModelList`): the public list of OpenRouter is kept as it came, in `mode
 only keep ids: those of OpenRouter, or the ids that older versions and Android gave to saved models. `Settings.model(_:in:)` finds the model for either.
 `Uptime` asks OpenRouter which models nobody runs at the moment, for the rows on screen and before or after a message that would fail.
 
+Context window (`Context.swift`): how many tokens a request may hold is set under Chats or for an assistant, and `ContextWindow` says what that comes to with the
+model in use. `[Message].share` leaves out the oldest messages, for requests (`Turn.request`) and for the label over the chat (`Engine.context`) alike.
+There is no tokenizer: it goes by the length of the text and by how far off that was in the last request, which a reply keeps in `Message.request`.
+
+Titles are written by `Turn.title`. With `Settings.titlesOnDevice` it asks `Device.title` first, which is Apple's model on the iPhone (`AppleModel`), and then the chat's own model.
+
 Costs (`Costs.swift`): OpenRouter reports the real cost of a request in `usage.cost`, which is stored with the reply. The prices in the list of models
 split that into input and output, and give an estimate for replies without a reported cost.
 

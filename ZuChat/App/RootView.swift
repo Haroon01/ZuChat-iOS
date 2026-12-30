@@ -38,7 +38,7 @@ private struct Destination: View {
     /// The assistant that a page belongs to
     private var owner: ID? {
         switch route {
-        case .assistant(let id), .basics(let id), .prompts(let id), .memory(let id), .tools(let id), .memoryFile(let id, _): id
+        case .assistant(let id), .instructions(let id), .memory(let id), .tools(let id), .advanced(let id), .memoryFile(let id, _): id
         default: nil
         }
     }
@@ -49,20 +49,21 @@ private struct Destination: View {
         switch route {
         case .statistics: StatisticsPage()
         case .settings: SettingsPage()
-        case .preferences: PreferencesPage()
-        case .notifications: NotificationsPage()
-        case .general: GeneralPage()
-        case .interface: InterfacePage()
+        case .openRouter: OpenRouterPage()
+        case .models: ModelsPage()
+        case .titlePrompt: TitlePromptPage()
         case .assistants: AssistantsPage()
         case .assistant(let id): AssistantPage(id: id)
-        case .basics(let id): AssistantBasicsPage(id: id)
-        case .prompts(let id): AssistantPromptsPage(id: id)
+        case .instructions(let id): InstructionsPage(id: id)
         case .memory(let id): AssistantMemoryPage(id: id)
         case .tools(let id): AssistantToolsPage(id: id)
+        case .advanced(let id): AdvancedPage(id: id)
         case .memoryFile(let bank, let path): MemoryFilePage(bank: bank, path: path)
-        case .models: ModelsPage()
-        case .openRouter: OpenRouterPage()
+        case .appearance: AppearancePage()
+        case .codeBlocks: CodeBlocksPage()
+        case .chats: ChatsPage()
         case .backup: BackupPage()
+        case .storage: StoragePage()
         case .files: FilesPage()
         case .about: AboutPage()
         }

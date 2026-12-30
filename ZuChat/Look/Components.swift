@@ -131,6 +131,27 @@ struct RowLabel: View {
     }
 }
 
+/// A row that leads to a page, with what is chosen there at its end
+struct PageLink: View {
+    let title: String
+    var symbol: String?
+    var value: String?
+    let route: Route
+
+    init(_ title: String, symbol: String? = nil, value: String? = nil, _ route: Route) {
+        self.title = title
+        self.symbol = symbol
+        self.value = value
+        self.route = route
+    }
+
+    var body: some View {
+        NavigationLink(value: route) {
+            LabeledContent { if let value { Text(value).lineLimit(1) } } label: { RowLabel(title, symbol: symbol) }
+        }
+    }
+}
+
 struct SwitchRow: View {
     let label: RowLabel
     @Binding var isOn: Bool
@@ -164,7 +185,7 @@ struct SliderRow: View {
                     .padding(.vertical, 4)
                     .background(theme.fill, in: .capsule)
             }
-            Slider(value: $value, in: range, step: step) { Text(title) }
+            Slider(value: $value, in: range, step: step) { Text(title) }.accessibilityValue(format(value))
         }
         .padding(.vertical, 2)
     }

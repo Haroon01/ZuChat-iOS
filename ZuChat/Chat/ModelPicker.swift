@@ -1,6 +1,19 @@
 import SwiftUI
 import ZuChatCore
 
+/// What can be chosen beside the models, such as the one that is used elsewhere
+struct ModelChoice: Identifiable {
+    let title: String
+    let detail: String?
+    /// Its icon is a symbol or that of a model
+    var symbol: String?
+    var slug: String?
+    let isSelected: Bool
+    var isEnabled = true
+    let select: () -> Void
+    var id: String { title }
+}
+
 struct ModelPicker: View {
     @Environment(\.closePanel) private var close
     @Environment(AppModel.self) private var app
@@ -8,6 +21,7 @@ struct ModelPicker: View {
     let selected: ID?
     /// Without one there is no row for it
     let thinking: Binding<ReasoningLevel>?
+    var choices: [ModelChoice] = []
     let onSelect: (Model) -> Void
     @State private var query = ""
     /// The folders that are open. Each time the panel opens they are all closed.
@@ -16,7 +30,7 @@ struct ModelPicker: View {
 
     var body: some View {
         // Compared by OpenRouter's id, as models saved by older versions have ids of their own
-        let chosen = engine.model(selected), favourites = favourites, starred = Set(favourites.map(\.slug)), (folders, others) = sorted
+        let model = engine.model(selected), chosen = choices.contains(where: \.isSelected) ? nil : model, favourites = favourites, starred = Set(favourites.map(\.slug)), (folders, others) = sorted
         List {
             if engine.settings.apiKey.isBlank {
                 Button {
@@ -29,7 +43,7 @@ struct ModelPicker: View {
             }
             if query.isBlank, let thinking {
                 Group {
-                    if chosen?.can(.reasoning) == false {
+                    if model?.can(.reasoning) == false || choices.contains(where: { $0.isSelected && $0.slug == nil }) {
                         LabeledContent("Thinking", value: "Not for this model").foregroundStyle(.secondary)
                     } else { ThinkingPicker(level: thinking).pickerStyle(.menu).tint(.secondary) }
                 }
@@ -37,6 +51,7 @@ struct ModelPicker: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
+            if query.isBlank { ForEach(choices) { choice($0) } }
             if !favourites.isEmpty, query.isBlank {
                 Group {
                     header("Favourites", id: "favourites", items: favourites.map { .init(model: $0) }, chosen?.slug) {
@@ -124,6 +139,35 @@ struct ModelPicker: View {
         do { try await engine.checkModels(now: true) } catch { if !Task.isCancelled { problem = error.localizedDescription } }
     }
 
+    private func choice(_ choice: ModelChoice) -> some View {
+        Button {
+            choice.select()
+            close()
+        } label: {
+            HStack(spacing: 12) {
+                Group { if let slug = choice.slug { ModelIcon(name: slug, size: 28) } else if let symbol = choice.symbol { Image(systemName: symbol).font(.title3) } }
+                    .frame(width: 28, height: 28)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(choice.title).font(.body.weight(.medium))
+                    if let detail = choice.detail { Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(choice.isEnabled ? .primary : .secondary)
+            .frame(minHeight: 40)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(!choice.isEnabled)
+        .accessibilityAddTraits(choice.isSelected ? .isSelected : [])
+        .listRowBackground(background(choice.isSelected))
+        .listRowSeparator(.hidden)
+    }
+
+    /// Marks the chosen one
+    private func background(_ isSelected: Bool) -> some View { RoundedRectangle(cornerRadius: Corner.block).fill(Color.primary.opacity(isSelected ? 0.1 : 0)).padding(.horizontal, 8) }
+
     private func header(_ name: String, id: String, items: [ModelFolder.Item], _ chosen: String?, @ViewBuilder icon: () -> some View) -> some View {
         let isOpen = !query.isBlank || opened.contains(id)
         return Button {
@@ -161,7 +205,7 @@ struct ModelPicker: View {
             let same = Set(engine.settings.favourites.filter { engine.model($0)?.slug == slug })
             withAnimation { if isFavourite { engine.settings.favourites.removeAll { same.contains($0) } } else { engine.settings.favourites.append(item.model.id) } }
         }
-        .listRowBackground(slug == chosen ? AnyView(RoundedRectangle(cornerRadius: Corner.block).fill(Color.primary.opacity(0.1)).padding(.horizontal, 8)) : AnyView(Color.clear))
+        .listRowBackground(background(slug == chosen))
         .listRowSeparator(.hidden)
     }
 }

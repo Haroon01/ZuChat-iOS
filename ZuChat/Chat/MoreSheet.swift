@@ -12,7 +12,7 @@ struct MoreSheet: View {
     @State private var compresses = false
 
     var body: some View {
-        let model = engine.model(of: session.chat)
+        let use = engine.context(of: session)
         VStack(spacing: 0) {
             if compresses {
                 CompressPage { extra, keep in
@@ -31,8 +31,9 @@ struct MoreSheet: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 10)
-                    if engine.settings.assistant(session.chat.assistantID).contextLimit <= 0 {
-                        PanelRow { withAnimation(.snappy) { compresses = true } } label: { compressRow(model) }
+                    // With a smaller window, every message would need a new summary
+                    if use.window.isMax {
+                        PanelRow { withAnimation(.snappy) { compresses = true } } label: { compressRow(use) }
                             .disabled(session.isRunning || session.chat.nodes.isEmpty)
                     }
                 }
@@ -55,14 +56,14 @@ struct MoreSheet: View {
         .buttonStyle(Sinking())
     }
 
-    private func compressRow(_ model: Model?) -> some View {
-        let tokens = session.chat.contextTokens, limit = model?.contextLength ?? 0
+    private func compressRow(_ use: ContextUse) -> some View {
+        let tokens = use.tokens, limit = use.window.limit
         var detail = "\(session.chat.nodes.count) messages"
-        if let tokens { detail += limit > 0 ? " · \(tokens.short) / \(limit.short) tokens" : " · \(tokens.short) tokens" }
+        if tokens > 0 { detail += limit > 0 ? " · \(tokens.short) / \(limit.short) tokens" : " · \(tokens.short) tokens" }
         return HStack {
             RowLabel("Compress History", detail, symbol: "arrow.down.right.and.arrow.up.left", isPlain: true)
             Spacer()
-            if let tokens, limit > 0 {
+            if tokens > 0, limit > 0 {
                 Gauge(value: min(Double(tokens) / Double(limit), 1)) { EmptyView() }
                     .gaugeStyle(.accessoryCircularCapacity)
                     .scaleEffect(0.5)

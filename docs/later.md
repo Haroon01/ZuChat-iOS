@@ -49,6 +49,8 @@ One switch on an assistant does all of this:
 - Its chats are left out of searches across all assistants.
 - Text copied from it stays on this iPhone and does not reach other Apple devices.
 - Its memory is never shared with other assistants. This wins over any setting that says otherwise.
+- Its chat is covered in the app switcher.
+- A small padlock on its picture or in its row shows that it is private.
 
 To take care of when it is built:
 

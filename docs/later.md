@@ -143,7 +143,7 @@ The question tool exists, with single and multiple choice and typed answers. All
 
 ## Simple setup of an assistant (24)
 
-The instructions are built from these fields. All can be left empty.
+The instructions are built from these fields. All can be left empty. They have no example text in them, and the wording names no country and no hobby.
 
 | Field | Wording |
 |---|---|
@@ -152,7 +152,7 @@ The instructions are built from these fields. All can be left empty.
 | About the user | "Anything I should know about you?" |
 | Things that change with time | "Anything on the go right now?" |
 
-- "Right now" is a short list, such as a backlog of games, one item to a line, with the date it was last changed. The assistant can propose a change, which is made only when approved.
+- "Anything on the go right now?" holds a short list, one item to a line, with the date it was last changed. The assistant can propose a change, which is made only when approved.
 - Switches: "Follow-up Questions", "Less Praise" and "Fewer Emoji". With follow-ups off, the instructions strictly forbid offers and questions at the end of a reply. A question that is needed to do the task can still be asked with Ask User (22, 23).
 - "Write It Myself", under Advanced, shows the raw instructions. An assistant that has instructions now starts there, and nothing of it is rewritten.
 - What is built can be read before it is used.

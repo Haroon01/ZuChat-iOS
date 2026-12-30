@@ -159,6 +159,8 @@ final class StageController: UIViewController {
     func hold() { if isGliding { place(visible) } else { stop() } }
 
     func glide(to new: Double, _ timing: UITimingCurveProvider) {
+        // What was sent is in the chat before it moves, so that it moves only once
+        if scroll.waitsForBox { for host in [rows, box] { host.view.layoutIfNeeded() } }
         let now = visible
         UIView.performWithoutAnimation {
             if animator != nil { stop() } else { scroll.leaves(for: BoxMotion.gap(max(new, motion.full))) }
@@ -170,7 +172,7 @@ final class StageController: UIViewController {
         }
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: timing)
         animator.isInterruptible = true
-        animator.addAnimations { self.set(new) }
+        animator.addAnimations { self.set(new, glides: true) }
         animator.addCompletion { [weak self] _ in
             guard let self, self.animator === animator else { return }
             self.animator = nil
@@ -185,13 +187,13 @@ final class StageController: UIViewController {
         animator = nil
     }
 
-    private func set(_ new: Double) {
+    private func set(_ new: Double, glides: Bool = false) {
         lift = new
         let raised = BoxMotion.gap(new)
         carrier.transform = CGAffineTransform(translationX: 0, y: -raised)
         // Stays in the middle of what is left of the page
         label.transform = CGAffineTransform(translationX: 0, y: -raised / 2)
-        scroll.ride(raised)
+        scroll.ride(raised, glides: glides)
     }
 
     private func follow() {
@@ -215,6 +217,9 @@ final class StageController: UIViewController {
     /// Keeps a picture of the text where it was typed, until it is known where its bubble will be
     func launch(_ text: UITextView, color: UIColor) {
         end()
+        #if DEBUG
+        film()
+        #endif
         guard !UIAccessibility.isReduceMotionEnabled, text.window != nil, let shot = text.snapshotView(afterScreenUpdates: false) else { return }
         // Not in the chat yet, which moves for the new message before anything is drawn
         shot.frame = view.convert(text.bounds, from: text)
@@ -290,6 +295,33 @@ final class StageController: UIViewController {
         move.addCompletion { [weak self] _ in if self?.flight?.shot === shot { self?.end() } }
         move.startAnimation()
     }
+
+    #if DEBUG
+    private var frames: [String] = []
+    private var filming: Task<Void, Never>?
+    private let camera = FrameClock()
+
+    /// Writes down for the tests what is on screen in each frame after a message was sent: the time, the top of the last message
+    /// of the user, the top of the text field, where the chat is, and where it is going
+    private func film() {
+        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+        let begin = CACurrentMediaTime()
+        frames = []
+        camera.start { [weak self] _ in
+            guard let self, let shown = scroll.layer.presentation(), let box = carrier.layer.presentation() else { return }
+            let y = shown.bounds.origin.y, top = view.bounds.height - cover + box.affineTransform().ty
+            frames.append("\(Int((CACurrentMediaTime() - begin) * 1000)) \(Int((scroll.sentTop ?? 9999) - y)) \(Int(top)) \(Int(y)) \(Int(scroll.contentOffset.y))")
+        }
+        filming?.cancel()
+        filming = Task {
+            // Longer where a finger comes into it, which takes its time on a slow Mac
+            try? await Task.sleep(for: .seconds(CommandLine.arguments.contains("--long-film") ? 15 : 6))
+            guard !Task.isCancelled else { return }
+            camera.stop()
+            try? frames.joined(separator: "\n").write(toFile: folder + "/sent.txt", atomically: true, encoding: .utf8)
+        }
+    }
+    #endif
 
     private static let spring = (mass: 1.0, stiffness: 190.0, damping: 23.0)
 

@@ -59,15 +59,20 @@ import ZuChatCore
     /// Where the box lies on the keyboard, also before that is there
     private var top: Double { keyboard > 0 ? keyboard : full }
 
-    /// The box follows the finger up to its place on the keyboard, and gets taller from there on, all in one go.
-    /// True when the keyboard should open now.
+    /// How far the box can be pulled past the keyboard, heavier the further it goes
+    private static let slack = 240.0
+
+    /// From the bottom the box follows the finger up to its place on the keyboard, and only gives way a little from there on.
+    /// Once the keyboard is open, it gets taller. True when the keyboard should open now.
     func lift(by distance: Double) -> Bool {
         let way = max(least, origin + distance)
-        stage?.place(min(way, top))
-        if way > top || stretch > 0 {
-            measure(above: top)
-            if room > 0 { still { stretch = min(max(0, (way - top) / room), 1) } }
-        }
+        if least > 0 {
+            stage?.place(min(way, top))
+            if way > top || stretch > 0 {
+                measure(above: top)
+                if room > 0 { still { stretch = min(max(0, (way - top) / room), 1) } }
+            }
+        } else { stage?.place(way > top ? top + Self.slack * (1 - exp(-(way - top) / Self.slack)) : way) }
         if way >= full - 1, !isOpening, keyboard == 0 { return open() }
         return false
     }
@@ -76,11 +81,12 @@ import ZuChatCore
     func endLift(speed: Double) -> Bool? {
         isHeld = false
         let lift = stage?.lift ?? 0
-        // From the open keyboard a flick is enough. After the whole way from the bottom only a finger that went well past the keyboard means it.
-        let grows = least > 0 ? speed > 100 || (stretch > 0.2 && speed > -300) : stretch > 0.15 && speed > -300
-        let opens = least > 0 || stretch > 0 || speed > 350 || (lift > 60 && speed > (isOpening || keyboard > 0 ? -350 : -100))
-        let end = opens ? (keyboard > 0 ? keyboard : full) : 0, way = end - lift
+        // Only from the open keyboard, where a flick is enough
+        let grows = least > 0 && (speed > 100 || (stretch > 0.2 && speed > -300))
+        let opens = least > 0 || speed > 350 || (lift > 60 && speed > (isOpening || keyboard > 0 ? -350 : -100))
+        let end = opens ? top : 0, way = end - lift
         stage?.glide(to: end, UISpringTimingParameters.arriving(speed: abs(way) > 1 ? speed / way : 0))
+        if opens { settles() }
         // Starts before the keyboard does, which keeps the app busy for a moment
         CATransaction.flush()
         if grows || stretch > 0 { expand(grows) }
@@ -120,6 +126,7 @@ import ZuChatCore
             isOpening = false
             turn += 1
         }
+        settles()
         if isExpanded {
             withAnimation(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)) { measure() }
             remind(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500))
@@ -129,6 +136,25 @@ import ZuChatCore
         stage.glide(to: height, Self.likeKeyboard)
         // Together with the keyboard, not only once the chat has been laid out for what else has changed
         CATransaction.flush()
+    }
+
+    /// A small line at the top of the box while it lies on the keyboard: it can be swiped up from there
+    private(set) var showsHandle = false
+    @ObservationIgnored private var settling: Task<Void, Never>?
+
+    /// The line comes once the box has reached the keyboard, and goes as soon as that does
+    private func settles() {
+        settling?.cancel()
+        guard keyboard > 0 else {
+            if showsHandle { showsHandle = false }
+            return
+        }
+        guard !showsHandle else { return }
+        settling = Task {
+            try? await Task.sleep(for: .seconds(0.4))
+            // Under the finger that brought it there it is not settled yet
+            if !Task.isCancelled, keyboard > 0, !isHeld { showsHandle = true }
+        }
     }
 
     /// The keyboard is under a finger

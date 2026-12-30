@@ -67,6 +67,105 @@ final class SendTests: Walk {
         XCTAssertEqual(sent.frame.minY, place, accuracy: 1)
     }
 
+    /// What the app wrote down of each frame: the time, the top of the sent message, the top of the text field, the chat, and its goal
+    @MainActor private func film(_ name: String) -> [[Double]] {
+        let rows = (written("sent.txt") ?? "").split(separator: "\n").map { $0.split(separator: " ").compactMap { Double($0) } }.filter { $0.count == 5 }
+        print("SLIDE \(name): " + rows.map { $0.map { String(Int($0)) }.joined(separator: " ") }.joined(separator: " | "))
+        return rows.filter { $0[1] < 5000 }
+    }
+
+    /// With the keyboard open, a sent message goes down with the text field, in one go and never over the place where it stays
+    @MainActor func testSendingWithTheKeyboardOpen() {
+        start("--light")
+        let box = app.textViews["message"]
+        for (name, chat, text) in [("new", nil, "Hello there"), ("short", "Fixing a dripping tap", "Hello there"), ("long", "Everything Markdown can do", "Hello there"),
+                                   ("long again", nil, "First line\nSecond line\nThird line")] {
+            if let chat {
+                openDrawer()
+                tap(chat)
+                Thread.sleep(forTimeInterval: 1.5)
+            }
+            box.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
+            box.typeText(text)
+            Thread.sleep(forTimeInterval: 1)
+            forget("sent.txt")
+            tap("Send")
+            let rows = film(name)
+            guard let low = rows.last?[2], let first = rows.first, let settled = rows.firstIndex(where: { abs($0[2] - low) < 1.5 }), settled > 2 else {
+                XCTFail("\(name): the text field did not go down")
+                continue
+            }
+            let way = rows[...settled]
+            for (old, new) in zip(way, way.dropFirst()) {
+                let step = new[1] - old[1], least = min(0, new[2] - old[2])
+                XCTAssertGreaterThan(step, least - 4, "\(name): the message goes up at \(Int(new[0])) ms")
+                XCTAssertLessThan(step, max(0, new[2] - old[2]) + 6, "\(name): the message jumps at \(Int(new[0])) ms")
+            }
+            // It begins on the text field, higher with each line more
+            let tall = 60 + 22 * Double(text.split(separator: "\n").count - 1)
+            if name.hasPrefix("long") { XCTAssertGreaterThan(way.map { $0[1] }.min() ?? 0, first[2] - tall, "\(name): the message leaves the text field") }
+            waitForReply()
+            picture("send 8 with the keyboard, \(name)")
+        }
+    }
+
+    /// A message that is kept at the top goes there in one go and never comes down again, also when the keyboard closes late
+    @MainActor private func pinning(_ arguments: String...) {
+        for (name, chat, text) in [("new", nil, "Hello there"), ("short", "Fixing a dripping tap", "Hello there"), ("long", "Everything Markdown can do", "Hello there"),
+                                   ("long again", nil, "First line\nSecond line\nThird line")] {
+            if name == "new" { arguments.isEmpty ? start("--light", "--pin") : start("--light", "--pin", arguments[0]) }
+            if let chat {
+                openDrawer()
+                tap(chat)
+                Thread.sleep(forTimeInterval: 1.5)
+            }
+            let box = app.textViews["message"]
+            box.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
+            box.typeText(text)
+            Thread.sleep(forTimeInterval: 1)
+            forget("sent.txt")
+            tap("Send")
+            let rows = film("pinned, \(name) \(arguments)")
+            guard let last = rows.last else {
+                XCTFail("\(name): the message is not in the chat")
+                continue
+            }
+            for (old, new) in zip(rows, rows.dropFirst()) { XCTAssertLessThan(new[1] - old[1], 4, "\(name): the message comes down at \(Int(new[0])) ms") }
+            XCTAssertEqual(last[1], 130, accuracy: 10, "\(name): the message is not at the top")
+            XCTAssertGreaterThan(last[2], 700, "\(name): the text field did not go down")
+            waitForReply()
+            picture("pin 5 \(name) \(arguments)")
+        }
+    }
+
+    @MainActor func testPinningWithTheKeyboardOpen() { pinning() }
+    @MainActor func testPinningWithALateKeyboard() { pinning("--late") }
+
+    /// A finger on the chat takes it from where it is, also while a message is kept at the top
+    @MainActor func testAFingerOnAPinnedMessage() {
+        start("--light", "--pin", "--long-film")
+        openDrawer()
+        tap("Everything Markdown can do")
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("Stay up there")
+        forget("sent.txt")
+        tap("Send")
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 60)), withVelocity: 100, thenHoldForDuration: 0.3)
+        let rows = film("a finger")
+        // Until the text field is down, the chat goes with it
+        guard let low = rows.last?[2], let settled = rows.firstIndex(where: { abs($0[2] - low) < 1.5 }) else { return XCTFail("The message is not in the chat") }
+        let after = rows[settled...]
+        for (old, new) in zip(after, after.dropFirst()) {
+            XCTAssertLessThan(abs(new[1] - old[1]), 90, "The chat jumps at \(Int(new[0])) ms")
+        }
+        XCTAssertGreaterThan(after.map { $0[1] }.max() ?? 0, rows[settled][1] + 20, "The finger did not move the chat")
+        picture("pin 4 after a finger")
+    }
+
     @MainActor func testSheets() {
         start("--light")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch.tap()

@@ -20,7 +20,7 @@ From two screen recordings of an iPhone and from the screen tests. "Fixed" means
 | 14 | Delete was cut off in that menu | The lifted part was too tall | Fixed, `testMenuOfALongMessage` |
 | 15 | The menu for selected text covered the first lines of it | It was placed by a point | Fixed, `testSelectingInABubble` |
 | 16 | A swipe up on the text field near the cursor moved the cursor instead | The magnifier of iOS was first | Fixed, `testStretchingTheMessageBox` |
-| 17 | "New chat" shone through the tall text field | It lay behind the glass | Fixed, `testOneSweepOpensTheTallBox` |
+| 17 | "New chat" shone through the tall text field | It lay behind the glass | Fixed, `testASweepStopsAtTheKeyboard` |
 | 18 | The keyboard covered the buttons of the text field for a moment when a message is edited | The box started a frame or two later | Changed, only an iPhone shows it |
 | 19 | "Thought for 0.0 seconds" | Some models send their thinking in one piece | Fixed |
 | 20 | The names of the folders in the models menu were grey, and rows ran through them | Section titles of iOS | Fixed, `testModelFolders` |

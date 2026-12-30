@@ -253,7 +253,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         let wasAtEnd = isPlaced && pin == nil && contentOffset.y > end - 3
         cover = new
         limit()
-        if wasAtEnd, !isMoved { UIView.animate(withDuration: 0.25) { self.move(to: self.last) } }
+        if wasAtEnd, !isMoved, !waitsForBox, arrives < CACurrentMediaTime() { UIView.animate(withDuration: 0.25) { self.move(to: self.last) } }
         look()
     }
 
@@ -296,6 +296,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         if let target, let row = rows.first(where: { $0.id == target }) {
             self.target = nil
             isAtEnd = false
+            (pin, isPinning) = (nil, false)
             move(to: min(max(first, row.minY - head - 16), last))
         }
         load()
@@ -413,9 +414,28 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         }
     }
 
-    func ride(_ new: Double) {
+    /// A message was sent while the box is still up. The chat waits for the box, and then goes to its new end together with it.
+    var waitsForBox: Bool { CACurrentMediaTime() < waits }
+    private var waits = 0.0
+    /// Until when the box is on its way, and the chat with it
+    private var arrives = 0.0
+
+    func ride(_ new: Double, glides: Bool = false) {
         guard new != raised else { return }
+        if glides { (waits, arrives) = (0, CACurrentMediaTime() + 0.5) }
         if isDecelerating, !isFlicked { stopRolling() }
+        if glides, !isMoved, let goal = goal(raised: new) {
+            // One way to one place, which is known before anything moves
+            raised = new
+            limit()
+            way = nil
+            y = goal
+            contentOffset.y = goal
+            #if DEBUG
+            note()
+            #endif
+            return
+        }
         if !isMoved, way == nil { leaves(for: max(new, BoxMotion.gap(motion?.full ?? 0))) }
         raised = new
         if isMoved {
@@ -434,7 +454,17 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         #endif
     }
 
-    func arrived() { look() }
+    func arrived() {
+        arrives = 0
+        look()
+    }
+
+    /// Where the chat belongs with the box at this height: with the sent message at the top, or at its end while something is written.
+    /// A message at the top stays there when the box goes down, however late the keyboard closes.
+    private func goal(raised height: Double) -> Double? {
+        if pin != nil { return isPinning || height < 0.5 ? pinGoal : nil }
+        return isWritten && isAtEnd ? max(first, high + cover + height - bounds.height) : nil
+    }
 
     // MARK: While a reply is written
 
@@ -467,9 +497,34 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     func sent(_ id: ID, pins: Bool) {
         stopRolling()
         (pin, isPinning) = (pins ? id : nil, pins)
+        // It counted from where the chat was before
+        way = nil
+        #if DEBUG
+        sentRow = id
+        #endif
         if !pins { isAtEnd = true }
         settle()
     }
+
+    /// A message is about to come into the chat from the box. The keyboard closes for it, unless it does not within a moment.
+    func expects() {
+        if raised > 0.5, !isMoved {
+            waits = CACurrentMediaTime() + 0.6
+            // The message before is no longer the one to keep at the top
+            (pin, isPinning) = (nil, false)
+        }
+        #if DEBUG
+        // The message before is not the one that is filmed
+        sentRow = nil
+        #endif
+        settle()
+    }
+
+    #if DEBUG
+    /// Where the last message of the user begins
+    var sentTop: Double? { sentRow.flatMap { id in rows.first { $0.id == id }?.minY } }
+    private var sentRow: ID?
+    #endif
 
     /// Goes to the end, also while it still rolls from a flick
     func jump() {
@@ -497,7 +552,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     }
 
     private func step(_ seconds: Double) {
-        guard isPlaced, !isMoved else { return }
+        guard isPlaced, !isMoved, !waitsForBox, arrives < CACurrentMediaTime() else { return }
         guard let goal = pin != nil ? (isPinning ? pinGoal : nil) : isAtEnd ? end : nil else { return }
         if abs(contentOffset.y - y) > 1.5 { y = contentOffset.y }
         let gap = goal - y

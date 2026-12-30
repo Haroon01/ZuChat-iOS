@@ -330,14 +330,16 @@ final class UseTests: Walk {
         app.swipeDown(velocity: .fast)
         Thread.sleep(forTimeInterval: 2)
         picture("use 60 before selecting")
+        let fields = app.textViews.count
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45)).press(forDuration: 1)
         app.buttons["Select and Copy"].tap()
         picture("use 61 selecting in the bubble")
-        XCTAssertTrue(app.textViews.count > 1, "No text can be selected")
+        XCTAssertGreaterThan(app.textViews.count, fields, "No text can be selected")
         let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch
         XCTAssertTrue(copy.waitForExistence(timeout: 3), "There is no menu for the selection")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        app.textViews["message"].tap()
         Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(app.textViews.count, fields, "The message is still as it was for selecting")
         openDrawer()
         tap("Everything Markdown can do")
         Thread.sleep(forTimeInterval: 1)
@@ -392,7 +394,7 @@ final class UseTests: Walk {
             XCTAssertTrue(title.exists, "The sheet went away after \(way) points")
         }
         // On the list as well, as it is at its start
-        app.buttons["Cook"].firstMatch.coordinate(withNormalizedOffset: middle)
+        app.buttons["Sample Assistant"].firstMatch.coordinate(withNormalizedOffset: middle)
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)), withVelocity: 900, thenHoldForDuration: 0)
         XCTAssertTrue(title.waitForNonExistence(timeout: 4), "The sheet did not close")
         XCTAssertTrue(button.isHittable)
@@ -404,7 +406,8 @@ final class UseTests: Walk {
         // Holding a row leads to the settings of that assistant
         button.tap()
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        app.buttons["Cook"].firstMatch.press(forDuration: 1)
+        // Its picture is an emoji, which is a part of the name of the row
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Cook'")).firstMatch.press(forDuration: 1)
         tap("Assistant Settings")
         XCTAssertTrue(app.navigationBars["Cook"].waitForExistence(timeout: 5), "The settings of the assistant did not open")
         back()
@@ -448,26 +451,41 @@ final class UseTests: Walk {
         }
     }
 
-    /// One long sweep from the bottom opens the keyboard and the tall box, under the finger all the way
-    @MainActor func testOneSweepOpensTheTallBox() {
+    /// One sweep from the bottom, however long, goes to the keyboard and no further. The next one makes the text field taller.
+    @MainActor func testASweepStopsAtTheKeyboard() {
         start("--light")
         let box = app.textViews["message"], normal = box.frame.height
+        let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Make the text field'")).firstMatch
+        XCTAssertFalse(handle.exists, "The line is there without the keyboard")
         forget("box.txt")
         let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -540)), withVelocity: 500, thenHoldForDuration: 0.2)
-        let rows = boxRows("lift")
-        guard let first = rows.first, rows.count > 5 else { return XCTFail("The swipe did not start") }
-        // The room between the box and the keyboard is 6 points of the way
-        let gaps = rows.map { abs(($0[1] - first[1]) - ($0[0] - first[0])) }
-        print("SWEEP away from the finger: \(gaps)")
+        XCTAssertGreaterThan(boxRows("lift").count, 5, "The swipe did not start")
         Thread.sleep(forTimeInterval: 2)
         picture("use 18b one long sweep")
-        XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard did not open")
-        XCTAssertGreaterThan(box.frame.height, normal + 150, "The box is not tall")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.exists, "The keyboard did not open")
+        XCTAssertEqual(box.frame.height, normal, accuracy: 3, "One sweep made the text field taller")
+        XCTAssertTrue(box.frame.maxY < keyboard.frame.minY && box.frame.maxY > keyboard.frame.minY - 120, "The text field is not on the keyboard")
+        XCTAssertTrue(handle.exists, "The line is missing on the keyboard")
+        stretch(box, by: 200)
+        picture("use 18c the second sweep")
+        XCTAssertGreaterThan(box.frame.height, normal + 150, "The second sweep did not make the text field taller")
         XCTAssertGreaterThan(box.frame.minY, app.navigationBars.firstMatch.frame.maxY)
-        XCTAssertLessThan(box.frame.maxY, app.keyboards.firstMatch.frame.minY)
-        box.typeText("Typed after one sweep")
-        XCTAssertEqual(box.value as? String, "Typed after one sweep")
+        XCTAssertLessThan(box.frame.maxY, keyboard.frame.minY)
+        XCTAssertTrue(handle.exists, "The line is missing on the tall text field")
+        box.typeText("Typed after two sweeps")
+        XCTAssertEqual(box.value as? String, "Typed after two sweeps")
+        // Small again, and then down with the keyboard
+        for (name, way) in [("small", 200.0), ("closed", 330)] {
+            let top = box.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
+            top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 400, thenHoldForDuration: 0.1)
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertEqual(box.frame.height, normal, accuracy: 3, "\(name): the height")
+            XCTAssertEqual(keyboard.exists, name == "small", "\(name): the keyboard")
+            XCTAssertEqual(handle.exists, name == "small", "\(name): the line")
+        }
+        picture("use 18d after both")
     }
 
     /// The bar stays as it is in the middle of a swipe back, with a large title and a small one

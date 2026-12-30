@@ -32,7 +32,7 @@ jobs:
 
   # Only says whether the code compiles, for a commit with "[try]" in its message. No app comes out of it.
   try:
-    if: ${{ contains(github.event.head_commit.message, '[try]') && !contains(github.event.head_commit.message, '[compare]') }}
+    if: ${{ contains(github.event.head_commit.message, '[try]') }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -188,43 +188,3 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with: { name: "pages-${{ matrix.part }}", path: out, retention-days: 3 }
-
-  # For now: do the tests still hang?
-  compare:
-    if: ${{ contains(github.event.head_commit.message, '[compare]') }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: one, ref: '' }
-          - { name: two, ref: '' }
-    name: compare (${{ matrix.name }})
-    runs-on: xcode-27
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - name: Repeat the tests that hung
-        run: |
-          mkdir -p out
-          # The same tests for both
-          if [ -n "${{ matrix.ref }}" ]; then git checkout -q ${{ matrix.ref }} && git checkout -q $GITHUB_SHA -- ZuChatUITests; fi
-          D='platform=iOS Simulator,name=iPhone 18 Pro'
-          xcodebuild build-for-testing -project ZuChat.xcodeproj -scheme ZuChat -destination "$D" -derivedDataPath build CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
-          grep -E 'error:|TEST BUILD' out/build.log || true
-          grep -q 'TEST BUILD SUCCEEDED' out/build.log
-          for i in 1 2 3 4 5 6; do
-            echo "ROUND $i $(date -u +%T)"
-            xcrun simctl shutdown all || true
-            xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro' > /dev/null 2>&1 || true
-            xcodebuild test-without-building -project ZuChat.xcodeproj -scheme ZuChat -destination "$D" -parallel-testing-enabled NO \
-              -only-testing:ZuChatUITests/SendTests/testASentMessageStaysAtTheTop -only-testing:ZuChatUITests/SendTests/testSendingAndTheMessageMenu -only-testing:ZuChatUITests/PageTests/testPagesInDark \
-              -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 \
-              -derivedDataPath build -resultBundlePath out/$i.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | grep --line-buffered -E "error:|Test Case.*(passed|failed|exceeded)|SWIPE|encountered" | cut -c1-1500 || true
-            xcrun xcresulttool export attachments --path out/$i.xcresult --output-path shots$i > /dev/null 2>&1 || true
-            grep -lE '^Process: +ZuChat' shots$i/*.txt 2>/dev/null | while read -r f; do
-              echo "SPINDUMP round $i"
-              awk '/^Process: /{on=($2 ~ /^ZuChat/); n=0} on && n++<130' "$f" | cut -c1-220
-            done
-            rm -rf out/$i.xcresult
-          done

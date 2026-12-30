@@ -26,7 +26,6 @@ final class SendTests: Walk {
         app.swipeLeft()
         Thread.sleep(forTimeInterval: 1)
         let isClosed = app.buttons["Conversation list"].isHittable
-        print("SWIPE \(isClosed)")
         // Each frame as time:place
         XCTAssertTrue(isClosed, "The swipe did not close the drawer: \(isClosed ? "" : written("slide.txt") ?? "it never moved")")
         app.swipeRight()

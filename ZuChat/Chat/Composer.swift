@@ -317,6 +317,10 @@ private struct InputBox: UIViewRepresentable {
             writer.focus = isFocused
             let focus = isFocused
             Task {
+                #if DEBUG
+                // As on an iPhone that is busy
+                if !focus, CommandLine.arguments.contains("--late") { try? await Task.sleep(for: .seconds(1.3)) }
+                #endif
                 guard writer.focus == focus, view.isFirstResponder != focus else { return }
                 _ = focus ? view.becomeFirstResponder() : view.resignFirstResponder()
             }

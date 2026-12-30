@@ -81,4 +81,4 @@ What stays as it is:
 - The strength is saved with the assistant, or with the chat if that has settings of its own (`Engine.setReasoning`), not with the model. It is the same after another model is chosen.
 - Temperature and the other values stay in the settings of the assistant.
 
-This takes away the light bulb button and the sheet with the slider (`ReasoningPicker`), if nothing else uses it. `testSheets` takes a picture of that sheet and has to follow.
+This takes away the light bulb button and its sheet with the slider. The slider itself (`ReasoningPicker`) stays, as `ModelsPage` in the settings uses it too. `testSheets` takes a picture of that sheet and has to follow.

@@ -24,6 +24,9 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 18 | The small label at the top of a chat shows the assistant's own context window as the limit: "4K / 10K" and not "4K / 1M" | It follows the chat as it grows or is summarised. Details under the context window (10) |
 | 19 | Everywhere in the app, a model has its friendly name, "Gemini 3.1 (Flash Lite)", and never the raw one of OpenRouter, "Google: Gemini 3.1 Flash Lite" or `google/gemini-3.1-flash-lite` | Noticed on the page of an assistant, under the picture. One place decides the name. Details below |
 | 20 | "Choose Emoji" opens a screen for picking an emoji, in place of the alert with a text field | Details below |
+| 21 | On the About page, the links to the repository and the licence are neutral, not blue | Text and symbols in the colours of the other rows (`AboutPage`, `link`) |
+| 22 | The "Based on RikkaHub" row goes from the About page | The credit in the readme and the licence stay |
+| 23 | Versions start again at v0.1, shown correctly in the app and on the release | Details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -152,7 +155,7 @@ Each page, from top to bottom:
 | Chats | Notify Me When a Reply Is Finished / Start with a New Chat, After Sending, Send with Return, Haptics While Writing, Private Keyboard / Context Window / Summarise Long Chats, When Filled To, Paste Long Text as a File, Longer Than |
 | Backup | Back Up Now, Restore a Backup, the last backup / Include Chats, Include Files / Remind Me, Every |
 | Storage | Files (a page with the list) / Clean Up Old Files, Rebuild Search Index / Delete All Chats |
-| About | Version, System / GitHub, Based on RikkaHub, Licence |
+| About | Version, System / GitHub, Licence |
 
 - When iOS refuses notifications, the row that leads to the iPhone's settings stays below that switch.
 - The explanations that are there now stay as short footers where a setting is not clear by its name.
@@ -321,3 +324,21 @@ What is there now: an alert with a bare text field (`textPrompt` in `AvatarEdito
 ## The readme
 
 `README.md` is written on this branch, with pictures from the tests in `docs/images`. Once everything above is made, the pictures have to be taken again (the chat with the pill and the ghost), and what is new can be added to its features.
+
+## Versions and releases (23)
+
+Asked for:
+
+- The next build is v0.1.
+- Before every new IPA the version is agreed first (a rule, also in `docs/project.md`).
+- The release shows the version, and its description is the changelog.
+
+Proposed, not agreed yet:
+
+- Before 1.0: the middle number goes up for new features or larger changes (v0.2), a third one for fixes only (v0.2.1). v1.0 when the app is considered finished.
+- About shows "0.1" alone. The number in brackets is the build number (`CURRENT_PROJECT_VERSION`), which iOS keeps for itself; it goes up by one with every build and is not shown.
+- The release has the tag `v0.1` and the title "ZuChat v0.1", with only `ZuChat.ipa` and the changelog. Each version keeps its own release, and it is not marked as a pre-release, so GitHub shows the newest as "Latest".
+- `MARKETING_VERSION` in the project is the one place for the number; `release.sh` reads it for the tag and title, and the build fails if the changelog of that version is missing.
+- A push no longer makes a release by itself. Only an explicit marker in the commit message does, after the version was agreed. Now every push without a marker releases.
+
+To check: 0.1 is lower than the 1.0.0 (1) installed now. Whether iOS or the signing tool accepts that over the old app is not known, so a backup comes first.

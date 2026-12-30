@@ -175,7 +175,7 @@ The instructions are built from these fields. All can be left empty. The fields 
 
 1. Welcome: the logo, "Your assistants, on your iPhone.", "Get Started" and "Restore a Backup".
 2. "Connect OpenRouter": the key, checked at once, "Get a key". It says when the key does not work or has no credit.
-3. "Set Up Your First Assistant": the questions and switches of 24, with "Advanced", and "Skip".
+3. "Set Up Your First Assistant": the questions and switches of 19, with "Advanced", and "Skip".
 
 Then a new chat, with a model already chosen.
 

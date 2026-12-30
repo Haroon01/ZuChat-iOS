@@ -19,6 +19,8 @@ A running list for later releases. Nothing here is agreed or designed yet, and n
 | 13 | Remember the place in a chat | A long chat opens where it was being read, not at its end |
 | 14 | Jump between your messages | Hold the down arrow to reach the question before, in a long chat |
 | 15 | Mark unread replies | A dot in the sidebar for a reply that finished while another chat was open |
+| 16 | Private mode for an assistant | One switch per assistant. See below |
+| 17 | Default assistant at a cold start | A setting for the assistant the app opens on. A private assistant cannot be chosen |
 
 Turned down: web search (too expensive) and Siri integration.
 
@@ -37,3 +39,19 @@ To take care of when it is built:
 - A backup contains the API key, also in iCloud Drive. The page has to say so.
 - With every backup kept, the folder grows without end, above all with files included.
 - A backup that fails, as when the folder is gone, has to be shown and not fail in silence.
+
+## Private mode (16)
+
+One switch on an assistant does all of this:
+
+- Opening the assistant asks for Face ID.
+- After the app was closed (swiped away, not only left), it does not open on this assistant again. It opens on the default assistant (17).
+- Its chats are left out of searches across all assistants.
+- Text copied from it stays on this iPhone and does not reach other Apple devices.
+- Its memory is never shared with other assistants. This wins over any setting that says otherwise.
+
+To take care of when it is built:
+
+- An app cannot count on being told that it was swiped away, so this is done at every cold start. That includes one after iOS itself ended the app.
+- Face ID is also needed on other ways in, such as a notification or a search of this assistant's chats.
+- Memories that were shared before the switch was turned on are already in the shared memory and have to be dealt with.

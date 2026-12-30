@@ -29,7 +29,7 @@ position from that, so the chat comes back to the same point. `RowStack` writes 
 grows, the scroll position grows with it. Long chats start with their last messages (`Shelf`), and earlier ones are added on the way up.
 A sent message flies from the text field into the chat in `StageController.launch` and `land`; its real bubble stays unseen until then.
 
-One swipe up does both: `BoxMotion.lift` moves the box to its place on the keyboard and makes it taller from there on.
+The first swipe up only goes to the keyboard, the second one makes the box taller (`BoxMotion.lift`). A small line at its top (`Handle`) is there while it lies on the keyboard. After sending, the chat waits for the box (`ChatScroll.expects`) and then goes to its new end together with it (`ride`): one goal, known before anything moves.
 Only stretching the box over the chat is up to SwiftUI. After every such change that no finger makes, `BoxMotion` raises `changes` a moment later:
 iOS sometimes draws a view with the old value in the middle of a change and then leaves it there.
 Only the box opens the keyboard; the chat just scrolls and bounces.

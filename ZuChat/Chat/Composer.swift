@@ -72,6 +72,7 @@ struct Composer: View {
         // The gaps between the buttons belong to the box, not to the chat behind it
         .contentShape(.rect(cornerRadius: Corner.box))
         .onTapGesture { isFocused = true }
+        .overlay(alignment: .top) { Handle(motion: motion) }
         .modifier(ReachesUp(motion: motion))
         .onGeometryChange(for: Double.self) { $0.size.height } action: { motion.sized($0) }
         .padding(.horizontal, 10)
@@ -83,6 +84,8 @@ struct Composer: View {
             if !Task.isCancelled { app.saveDrafts() }
         }
         .modifier(AttachmentPickers(source: $attaching, onPick: add))
+        // The cursor is here now, and no longer in a bubble
+        .onChange(of: isFocused) { if isFocused { motion.stage?.scroll.endSelection() } }
         .onChange(of: app.editing?.id) { if app.editing != nil { isFocused = true } }
         .onChange(of: session.isRunning, initial: true) { UIApplication.shared.isIdleTimerDisabled = session.isRunning }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -100,9 +103,9 @@ struct Composer: View {
             Image(systemName: stops ? "stop.fill" : "arrow.up")
                 .font(.system(size: stops ? 16 : 19, weight: .bold))
                 .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(isEmpty && !stops ? Color.secondary : theme.bubbleText)
+                .foregroundStyle(stops ? .white : isEmpty ? Color.secondary : theme.bubbleText)
                 .frame(width: Corner.control * 2, height: Corner.control * 2)
-                .background(isEmpty && !stops ? AnyShapeStyle(theme.onGlass) : AnyShapeStyle(theme.bubble), in: .circle)
+                .background(stops ? AnyShapeStyle(.red) : isEmpty ? AnyShapeStyle(theme.onGlass) : AnyShapeStyle(theme.bubble), in: .circle)
                 .animation(.snappy, value: isEmpty)
                 .animation(.snappy, value: stops)
                 .contentShape(.circle)
@@ -169,6 +172,7 @@ struct Composer: View {
         // The text goes up into the chat and becomes a bubble there
         let flies = app.editing == nil && !session.draft.isBlank
         if flies, let text = motion.text { motion.stage?.launch(text, color: UIColor(theme.bubble)) }
+        if app.editing == nil { motion.stage?.scroll.expects() }
         isFocused = false
         if motion.isExpanded { motion.expand(false) }
         let count = session.chat.nodes.count
@@ -190,6 +194,29 @@ struct Composer: View {
         guard display.pastesAsFile, let text = board.string, text.count > display.pasteThreshold, let url = try? files.save(Data(text.utf8), extension: "txt") else { return false }
         add([Part(.document(url: url, name: "pasted_text.txt", mime: "text/plain"))])
         return true
+    }
+}
+
+/// Shows that the box can be swiped up and down
+private struct Handle: View {
+    let motion: BoxMotion
+
+    var body: some View {
+        ZStack {
+            if motion.showsHandle {
+                Capsule()
+                    .fill(Color(uiColor: .tertiaryLabel))
+                    .frame(width: 36, height: 5)
+                    .accessibilityElement()
+                    .accessibilityLabel(motion.isExpanded ? "Make the text field smaller" : "Make the text field larger")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { motion.expand(!motion.isExpanded) }
+                    .transition(.opacity)
+            }
+        }
+        .padding(.top, 6)
+        .allowsHitTesting(false)
+        .animation(.easeInOut(duration: 0.25), value: motion.showsHandle)
     }
 }
 

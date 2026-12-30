@@ -19,6 +19,8 @@ struct ChatPage: View {
             .background { ChatBackground(assistant: assistant).ignoresSafeArea() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { bar(assistant) }
+            // Text that was being selected is an ordinary message again, whichever way the chat is left
+            .background { Leaving { motion.stage?.scroll.endSelection() } }
     }
 
     @ToolbarContentBuilder private func bar(_ assistant: Assistant) -> some ToolbarContent {
@@ -55,6 +57,18 @@ struct ChatPage: View {
         // As wide as what is in it, and at most up to the buttons on the right
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityHint("Opens the settings of the assistant")
+    }
+}
+
+/// Says when the list or a page comes over the chat, or the chat goes. Apart, so that the page is not drawn again for it.
+private struct Leaving: View {
+    @Environment(AppModel.self) private var app
+    let action: () -> Void
+
+    var body: some View {
+        Color.clear
+            .onChange(of: app.isDrawerOpen || !app.path.isEmpty) { action() }
+            .onDisappear { action() }
     }
 }
 

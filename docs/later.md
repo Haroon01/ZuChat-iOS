@@ -77,5 +77,5 @@ To take care of when it is built:
 
 - Centred, small and muted, in the space under the message box.
 - The credit is updated after each reply.
-- To decide: while the low credit warning (12) shows, the credit is left out of this line, so that it is not said twice. After the warning is dismissed it is back, in orange.
+- It stays as it is, credit included, while the low credit warning (12) shows.
 - To take care of: with the keyboard open there is no free space below the box, so the line is hidden.

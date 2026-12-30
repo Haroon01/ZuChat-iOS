@@ -13,6 +13,8 @@ Collected first, then made all at once. Nothing here has been started.
 | 7 | The light bulb goes from the text field. The thinking strength is set in the models sheet, or by holding the pill | Agreed, details below |
 | 8 | OpenRouter is the only provider. All the code for having many goes | Wanted. Details below |
 | 9 | The settings are overwhelming, and get a new structure | A mockup was made and waits for a yes. Details below |
+| 10 | A context window per assistant; the one in the settings is only the default | Wanted. Details below |
+| 11 | Every model of OpenRouter is there by itself, checked every 24 hours | Wanted. Details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -90,7 +92,7 @@ This takes away the light bulb button and its sheet with the slider. The slider 
 - One page "OpenRouter" in the settings: the API key, whether it works, the balance, a link to openrouter.ai, and removing the key. The key is checked as soon as it is entered, in place of "Test Connection".
 - What goes from the interface: the list of providers, adding, turning off and deleting them, their name, base URL, API path, Response API, past reasoning, Vertex AI, prompt cache, and the request for the balance.
 - What goes from the core: `ClaudeMessages`, `Google` and `Responses`, `Provider.Kind`, `Provider.builtIn`, `QuotaQuery`, and everything that chooses between them. `ChatCompletions` stays, as OpenRouter speaks it. Web Search in the plus menu goes with them: it was never there for OpenRouter (`supportsBuiltInSearch`).
-- Models get their name, abilities and context length from OpenRouter. They are no longer added or edited by hand.
+- Models get their name, abilities and context length from OpenRouter. They are no longer added or edited by hand; see 11.
 - The models sheet has no headings and no buttons for providers.
 
 To take care of:
@@ -108,10 +110,10 @@ One page with eight entries, without subtitles, each with its value at the right
 | Entry | In it |
 |---|---|
 | OpenRouter | As above. Without a key it says "Add a key" |
-| Models | Used for: chats, titles and summaries, memory. Models in the Menu, to add, reorder and remove. Name chats automatically, and the prompt for titles |
-| Assistants | The list, and per assistant: name and picture, instructions, model, memory, tools, tags, background, and Advanced |
+| Models | Used for: chats, titles and summaries, memory. How many models there are, when they were last checked, and Check Now. Name chats automatically, and the prompt for titles |
+| Assistants | The list, and per assistant: name and picture, instructions, model, context window, memory, tools, tags, background, and Advanced |
 | Appearance | A preview, colours and glass, font and size, what is shown in a chat, and a page for code blocks |
-| Chats | Notifications, new chat on launch, after sending, Return, haptics, private keyboard, summaries of long chats, long text as a file |
+| Chats | Notifications, new chat on launch, after sending, Return, haptics, private keyboard, context window, summaries of long chats, long text as a file |
 | Backup | Back up, restore, what to include, the reminder. No tabs |
 | Storage | Files, cleaning up, the search index, deleting all chats |
 | About | As now |
@@ -121,3 +123,24 @@ One page with eight entries, without subtitles, each with its value at the right
 - Advanced of an assistant: temperature, top P, messages sent, longest reply, streaming, private keyboard, message template, replacement rules. Everything else of "Basic Settings" and "Prompts" is on the page of the assistant or in its instructions.
 - Nothing is lost but what 8 takes away. The mockup lists where each old setting went.
 - `Route`, `SettingsTests`, `PageTests` and the names in `Walk` have to follow.
+
+## The context window (10)
+
+- "Context Window" under Chats in the settings: Full, 32K, 64K, 128K, 200K, 500K or a number of one's own, in tokens. Full is as much as the model can take, and what it starts with.
+- The same row on the page of an assistant, with "Default" on top, which it starts with. Its own value counts before the one in the settings.
+- Never more than the model can take, whatever is chosen.
+- It is what the header, the plus menu and the line under a reply show as the limit, and what "Summarise Long Chats" counts its percentage of (`Engine`, where it uses `model.contextLength` now).
+- With summaries off, the oldest messages are no longer sent once the window is full. They stay in the chat.
+- "Messages Sent" in Advanced stays: that is a number of messages, not of tokens.
+- The switch and the percentage for summaries stay the same for all assistants.
+
+## All models of OpenRouter (11)
+
+- The whole list is loaded and kept, with name, abilities, context length and price. Nothing has to be picked first, and the page for picking goes.
+- Checked when the app opens or comes back, if the last check is 24 hours old, and by Check Now. iOS does not let an app count on running by itself every 24 hours, so there is no check while it is closed.
+- One request does this and the prices, which are read from the same list once a day already (`Engine.loadPrices`).
+- New models turn up in their company's folder. Those that OpenRouter took away go, but a model that a default, an assistant or a chat uses stays named there and says that it is no longer offered.
+- Without a connection, the last list is used. A failed or empty answer never replaces it.
+- Only models that write text. Favourites stay, and models saved now keep their ids so that chats and assistants still find them.
+- The list is kept in a file of its own, not in the settings, and stays out of backups.
+- With several hundred models, the sheet has to open and search without a delay. Folders stay closed at first, as now.

@@ -95,7 +95,8 @@ jobs:
   check:
     # After the app: GitHub drops a job that finds no free Mac for 15 minutes, and the whole run can then start again at once
     needs: ipa
-    if: ${{ !cancelled() && (needs.ipa.result == 'success' || contains(github.event.head_commit.message, '[tests]')) }}
+    # Not with "[all tests]", which has these as well
+    if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[all tests]') && (needs.ipa.result == 'success' || contains(github.event.head_commit.message, '[tests]')) }}
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -147,11 +148,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: check, path: out, retention-days: 3 }
 
-  # Walks through every page with made-up chats and keeps a picture of each
+  # Every test on the simulator, with pictures of all pages with made-up chats
   walk:
-    # Takes most of an hour, so only when a commit asks for it
-    needs: check
-    if: ${{ !cancelled() && needs.check.result != 'skipped' && contains(github.event.head_commit.message, '[all tests]') }}
+    # One Mac would need an hour and a half, so four share it, and only when a commit asks for it
+    needs: ipa
+    if: ${{ !cancelled() && needs.ipa.result == 'success' && contains(github.event.head_commit.message, '[all tests]') }}
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3] }
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
@@ -159,6 +163,8 @@ jobs:
       - name: Test the app in the simulator
         run: |
           mkdir -p out
+          # Every fourth test of all there are
+          only=(); i=0; for f in ZuChatUITests/*Tests.swift; do for t in $(grep -oE 'func test[A-Za-z0-9]+' "$f" | cut -c6-); do if [ $((i % 4)) = ${{ matrix.part }} ]; then only+=("-only-testing:ZuChatUITests/$(basename "$f" .swift)/$t"); fi; i=$((i + 1)); done; done
           (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
           BOOT=$!
           xcodebuild build-for-testing -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
@@ -167,7 +173,7 @@ jobs:
           # The first test must not wait for the simulator
           wait $BOOT || true
           xcodebuild test-without-building -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
-            -parallel-testing-enabled NO \
+            -parallel-testing-enabled NO "${only[@]}" \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 360 \
             -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO >> out/build.log 2>&1 || true
           grep -E 'error:|TEST|Test Case|Executed' out/build.log || true
@@ -177,7 +183,8 @@ jobs:
           (cd shots && zip -qr ../out/screenshots.zip .) || true
           rm -rf out/tests.xcresult
           grep -q 'TEST EXECUTE SUCCEEDED' out/build.log
+          for t in "${only[@]}"; do t=${t#-only-testing:ZuChatUITests/}; grep -qE "Test Case '-\[ZuChatUITests\.${t/\// }[] ].*passed" out/build.log || { echo "error: $t did not run"; exit 1; }; done
       - name: Keep the results with this run
         if: always()
         uses: actions/upload-artifact@v4
-        with: { name: pages, path: out, retention-days: 3 }
+        with: { name: "pages-${{ matrix.part }}", path: out, retention-days: 3 }

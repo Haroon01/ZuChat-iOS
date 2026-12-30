@@ -267,6 +267,51 @@ final class UseTests: Walk {
         picture("use 67 menu in a new chat")
     }
 
+    /// The bar can be read above whatever is scrolled under it
+    @MainActor func testTheBarOverAChat() {
+        for scheme in ["light", "dark"] {
+            start("--" + scheme)
+            openDrawer()
+            tap("Everything Markdown can do")
+            Thread.sleep(forTimeInterval: 1.5)
+            for part in 1...2 {
+                picture("bar \(scheme) \(part)")
+                app.swipeDown(velocity: .slow)
+            }
+            app.terminate()
+        }
+    }
+
+    /// Also in a new chat, which never was at its start
+    @MainActor func testTheBarOverANewChat() {
+        start("--dark")
+        for text in ["First", "Second"] {
+            send(text)
+            picture("bar new chat \(text)")
+        }
+    }
+
+    @MainActor func testTheBarOverMovingColours() {
+        start("--light")
+        openDrawer()
+        app.buttons["Default Assistant"].firstMatch.tap()
+        tap("Cook")
+        Thread.sleep(forTimeInterval: 1)
+        openDrawer()
+        tap("Pancakes for four")
+        send("And for eight?")
+        picture("bar moving colours")
+    }
+
+    @MainActor private func send(_ text: String) {
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText(text)
+        tap("Send")
+        waitForReply()
+        Thread.sleep(forTimeInterval: 1)
+    }
+
     /// What is being read stays as it is while the reply goes on below
     @MainActor func testReadingWhileTheReplyGrows() {
         start("--light")

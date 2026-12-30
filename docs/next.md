@@ -11,6 +11,7 @@ Collected first, then made in one go, in seven batches. Each batch has a branch 
 | 5. The model's pill and thinking | 6, 7 |
 | 6. Settings and context | 9, 10, 16, 18 |
 | 7. Temporary chats and emoji | 17, 20 |
+| 8. The bar over a chat | 25 |
 
 Agreed on 30 December 2026, before the start:
 
@@ -45,6 +46,7 @@ Agreed on 30 December 2026, before the start:
 | 22 | The "Based on RikkaHub" row goes from the About page | The credit in the readme and the licence stay |
 | 23 | Versions start again at v0.1, shown correctly in the app and on the release | Details below |
 | 24 | A new logo: the cut circle, black and white, with the fine cut | Agreed, details below |
+| 25 | The small line under the assistant's name can be read, and the chat no longer shows behind the bar at the top | Agreed, details below |
 
 For all of these: native Apple style, only what iOS brings itself, used as Apple means it. No shortcuts and no hacks: no parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -340,6 +342,15 @@ What is there now: an alert with a bare text field (`textPrompt` in `AvatarEdito
 - If the emoji keyboard was removed in the settings of the iPhone, the usual keyboard comes up, and a line below the picture says "Add the Emoji keyboard in Settings, General, Keyboard".
 - With VoiceOver, the picture says which emoji is chosen.
 - To be tried: an emoji found with the search of the keyboard, which has a field of its own.
+
+## The bar over a chat (25)
+
+The small line under the assistant's name is grey, and the chat behind it can still be read.
+
+- The top edge effect of iOS is back, in its hard style, which the pages of the settings have as well. It had been replaced by a blur of the app (`TopBlur`, now gone), as it did not start properly in a new chat. That works now. Compared on 30 December 2026 in a long and a new chat: with the soft style, words just below the pill could still be read.
+- The small line (`ContextLabel`) is in the main text colour at 78%, medium weight. The orange near a full context stays, and so does the size.
+
+Pictures: `testTheBarOverAChat` in light and dark, `testTheBarOverANewChat` and `testTheBarOverMovingColours`.
 
 ## The readme
 

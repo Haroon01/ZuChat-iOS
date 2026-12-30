@@ -15,7 +15,7 @@ From two screen recordings of an iPhone and from the screen tests. "Fixed" means
 | 9 | The assistants sheet closed at the smallest pull down | The pull that goes with its way of opening closed it. Open, it is now a plain sheet | Fixed, `testAssistantPanel` |
 | 10 | Its list was cut and pushed aside while it closed | iOS makes the sheet narrower, not what is in it | Fixed, video |
 | 11 | Statistics and Settings came back a second after the sheet was gone | They waited for the very end | Fixed, video |
-| 12 | In a new chat, text could be read behind the clock and the bar until the chat was once scrolled to its start | The blur of iOS begins only then | Fixed, `testBlurInANewChat` |
+| 12 | In a new chat, text could be read behind the clock and the bar until the chat was once scrolled to its start | The blur of iOS began only then, so the app had one of its own for a while. With v0.1 it is the one of iOS again, which now works there | Fixed, `testTheBarOverANewChat` |
 | 13 | Holding a long message made the rest of it vanish, and it came back with a jump | iOS hides the whole view it lifts a part of | Fixed, `testMenuOfALongMessage` |
 | 14 | Delete was cut off in that menu | The lifted part was too tall | Fixed, `testMenuOfALongMessage` |
 | 15 | The menu for selected text covered the first lines of it | It was placed by a point | Fixed, `testSelectingInABubble` |

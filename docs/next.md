@@ -317,3 +317,7 @@ What is there now: an alert with a bare text field (`textPrompt` in `AvatarEdito
 - If the emoji keyboard was removed in the settings of the iPhone, the usual keyboard comes up, and a line below the picture says "Add the Emoji keyboard in Settings, General, Keyboard".
 - With VoiceOver, the picture says which emoji is chosen.
 - To be tried: an emoji found with the search of the keyboard, which has a field of its own.
+
+## The readme
+
+`README.md` is written on this branch, with pictures from the tests in `docs/images`. Once everything above is made, the pictures have to be taken again (the chat with the pill and the ghost), and what is new can be added to its features.

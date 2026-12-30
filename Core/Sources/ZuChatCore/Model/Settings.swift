@@ -85,9 +85,9 @@ public struct Assistant: JSONBacked, Identifiable {
         get { raw["temperature", as: Double.self] } set { raw["temperature", as: Double.self] = newValue }
     }
     public var topP: Double? { get { raw["topP", as: Double.self] } set { raw["topP", as: Double.self] = newValue } }
-    /// 0 is no limit
-    public var contextLimit: Int {
-        get { raw["contextMessageLimit", default: 0] } set { raw["contextMessageLimit", default: 0] = newValue }
+    /// In tokens, and 0 for as much as the model can take. nil goes by the settings of the app.
+    public var contextWindow: Int? {
+        get { raw["iosContextWindow", as: Int.self] } set { raw["iosContextWindow", as: Int.self] = newValue }
     }
     public var maxTokens: Int? { get { raw["maxTokens", as: Int.self] } set { raw["maxTokens", as: Int.self] = newValue } }
     public var streams: Bool {
@@ -331,6 +331,10 @@ public struct Settings: JSONBacked {
     }
     public var chatModelID: ID { get { raw["chatModelId", default: ""] } set { raw["chatModelId", default: ""] = newValue } }
     public var fastModelID: ID { get { raw["fastModelId", default: ""] } set { raw["fastModelId", default: ""] = newValue } }
+    /// Apple's model on the iPhone writes the titles. It does nothing else, so `fastModelID` does not count then.
+    public var titlesOnDevice: Bool {
+        get { raw["iosTitlesOnDevice", default: false] } set { raw["iosTitlesOnDevice", default: false] = newValue }
+    }
     public var fastReasoning: ReasoningLevel {
         get { raw["fastModelReasoningLevel", default: .auto] }
         set { raw["fastModelReasoningLevel", default: .auto] = newValue }
@@ -347,6 +351,10 @@ public struct Settings: JSONBacked {
     }
     public var titlePrompt: String {
         get { raw["titlePrompt", default: Prompts.title] } set { raw["titlePrompt", default: ""] = newValue }
+    }
+    /// In tokens, for assistants without their own. 0 is as much as the model can take.
+    public var contextWindow: Int {
+        get { raw["iosContextWindow", default: 0] } set { raw["iosContextWindow", default: 0] = newValue }
     }
     public var autoCompress: Bool {
         get { raw["enableAutoCompress", default: true] } set { raw["enableAutoCompress", default: true] = newValue }

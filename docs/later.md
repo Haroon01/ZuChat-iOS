@@ -177,13 +177,18 @@ The instructions are built from these fields. All can be left empty. The fields 
 
 1. Welcome: the logo, "Your assistants, on your iPhone.", "Get Started" and "Restore a Backup".
 2. "Connect OpenRouter": the key, checked at once, "Get a key". It says when the key does not work or has no credit.
-3. "Choose Your Models": two groups, all chosen already. "For Your Assistants": the default model, which new assistants start with. "For ZuChat Itself": the models for jobs inside the app, Titles and Memory, so it is clear these are not for chatting. Titles and Memory have their prompt below, to read, change and reset. Titles also has a switch, "Use Apple Intelligence". When on, it overrides the title model, whose row turns grey, and the prompt for titles is hidden.
+3. "Choose Your Models". "You can change these later in Settings." All are chosen already:
+   - "For Your Assistants": "Default Model". "New assistants start with this model. Each can have its own."
+   - "For ZuChat Itself": "These do jobs inside the app, in the background."
+     - "Title Model", directly below it the switch "Use Apple Intelligence", then "Prompt". "Writes the title of each chat. A small model is enough." With the switch on, the model's row is grey, the prompt row is hidden and the line reads "Titles are written on your iPhone, free." Where Apple Intelligence is not available, the switch is grey and says why.
+     - "Memory", then "Prompt". "Sorts and saves what your assistants remember."
+   - A prompt can be read, changed and reset.
 4. "Set Up Your First Assistant": the questions and switches of 19, with "Advanced", and "Skip".
 
 Then a new chat with the chosen model.
 
 - The prompt for memory cannot be changed in the app yet, so that is new, also in the settings. A changed one can stop memory from working, hence Reset.
-
+- The settings use the same switch for Apple Intelligence, in place of its row in the list of models.
 - Restoring goes from the first screen to the file and then into the app. After it, the folder for automatic backups (1) is chosen again.
 - No tour, and no permissions asked before they are needed.
 - The look is that of the mockup "ZuChat first open".

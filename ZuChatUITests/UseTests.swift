@@ -298,7 +298,9 @@ final class UseTests: Walk {
         Thread.sleep(forTimeInterval: 1)
         picture("use 63 model folders")
         // The best known companies first, then the alphabet
-        let companies = ["OpenAI", "Anthropic", "Google", "xAI", "Meta", "Cohere", "DeepSeek"], places = companies.map { app.buttons[$0].firstMatch.frame.minY }
+        let companies = ["OpenAI", "Anthropic", "Google", "xAI", "Meta", "Cohere", "DeepSeek"], places = companies.map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY)
+        // The list only makes the rows near the screen
+        XCTAssertGreaterThan(places.count, 4)
         XCTAssertEqual(places, places.sorted(), "The companies are in the wrong order")
         XCTAssertFalse(app.staticTexts["Gemini (Pro)"].exists, "A folder is open")
         google.tap()

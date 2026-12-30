@@ -7,16 +7,21 @@ final class SettingsTests: Walk {
         openDrawer()
         tap("Settings")
         tap("OpenRouter")
-        XCTAssertTrue(app.staticTexts["Works"].waitForExistence(timeout: 5), "The key was not checked")
-        XCTAssertTrue(app.staticTexts["$12.42"].waitForExistence(timeout: 5), "There is no balance")
+        // A row is one element, with what is at its end as a part of its name or as its value
+        func row(_ name: String, _ value: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND (label CONTAINS %@ OR value CONTAINS %@)", name, value, value)).firstMatch
+        }
+        XCTAssertTrue(row("Status", "Works").waitForExistence(timeout: 5), "The key was not checked")
+        XCTAssertTrue(row("Balance", "$12.42").waitForExistence(timeout: 5), "There is no balance")
+        XCTAssertLessThan(row("Status", "Works").frame.height, 70, "The row is too tall")
         picture("openrouter 1 key")
         tap("Remove Key")
         app.alerts.buttons["Remove"].tap()
-        XCTAssertTrue(app.staticTexts["Status"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row("Status", "").waitForNonExistence(timeout: 5))
         let field = app.secureTextFields["API Key"]
         field.tap()
         field.typeText("wrong")
-        XCTAssertTrue(app.staticTexts["Not Accepted"].waitForExistence(timeout: 5), "A wrong key is not noticed")
+        XCTAssertTrue(row("Status", "Not Accepted").waitForExistence(timeout: 5), "A wrong key is not noticed")
         picture("openrouter 2 wrong key")
         tap("Remove Key")
         app.alerts.buttons["Remove"].tap()

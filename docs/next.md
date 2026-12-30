@@ -11,10 +11,10 @@ Collected first, then made all at once. Nothing here has been started.
 | 5 | Bug: after "Select and Copy", a tap on the text field leaves the message in its form for selecting | Its text then sits about 2 points higher and quotes are a little darker, also after the chat is opened again. Only a touch in the chat ends it (`ChatScroll.touched`); a tap on the text field, opening the sidebar or leaving the chat has to end it too. Not when the selected text only loses the cursor, as Look Up and Share need the message to stay. Seen in picture 62 of `testSelectingInABubble`, which does not check it yet |
 | 6 | The button for the model in the text field shows the model's friendly name beside its icon, in a small pill | The same clean name as in the models menu: `ModelName(model)?.title ?? model.title`, such as "Gemini 3.1 (Flash Lite)". One line; the plus and send buttons keep their place, so a long name ends in "...". The pill is a plain grey fill, not glass. Without a model it says "Select Model". In `Composer` |
 | 7 | The light bulb goes from the text field. The thinking strength is set in the models sheet, or by holding the pill | Agreed, details below |
-| 8 | OpenRouter is the only provider. All the code for having many goes | Wanted. Details below |
-| 9 | The settings are overwhelming, and get a new structure | A mockup was made and waits for a yes. Details below |
-| 10 | A context window per assistant; the one in the settings is only the default | Wanted. Details below |
-| 11 | Every model of OpenRouter is there by itself, checked every 24 hours | Wanted. Details below |
+| 8 | OpenRouter is the only provider. All the code for having many goes | Agreed, details below |
+| 9 | The settings are overwhelming, and get a new structure | Agreed, details below |
+| 10 | A context window per assistant; the one in the settings is only the default | Agreed, details below |
+| 11 | Every model of OpenRouter is there by itself, checked every 24 hours | Agreed, details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -85,7 +85,7 @@ What stays as it is:
 - The strength is saved with the assistant, or with the chat if that has settings of its own (`Engine.setReasoning`), not with the model. It is the same after another model is chosen.
 - Temperature and the other values stay in the settings of the assistant.
 
-This takes away the light bulb button and its sheet with the slider. The slider itself (`ReasoningPicker`) stays, as `ModelsPage` in the settings uses it too. `testSheets` takes a picture of that sheet and has to follow.
+This takes away the light bulb button and its sheet with the slider. The slider itself (`ReasoningPicker`) goes with change 9, which gives the settings the same sheet. `testSheets` takes a picture of that sheet and has to follow.
 
 ## Only OpenRouter (8)
 
@@ -105,6 +105,8 @@ To take care of:
 
 ## The settings (9)
 
+Agreed with a mockup that can be tapped through.
+
 One page with eight entries, without subtitles, each with its value at the right:
 
 | Entry | In it |
@@ -119,9 +121,32 @@ One page with eight entries, without subtitles, each with its value at the right
 | About | As now |
 
 - "Preferences" and the page for notifications go. No page has tabs in it.
-- The thinking strength is set in the sheet that chooses the model, everywhere: for chats, titles, memory and assistants. The slider (`ReasoningPicker`) then goes altogether, unlike what 7 says.
+- The thinking strength is set in the sheet that chooses the model, everywhere: for chats, titles, memory and assistants. The slider (`ReasoningPicker`) then goes altogether.
 - Advanced of an assistant: temperature, top P, longest reply, streaming, private keyboard, message template, replacement rules. Everything else of "Basic Settings" and "Prompts" is on the page of the assistant or in its instructions.
-- Nothing is lost but what 8 takes away. The mockup lists where each old setting went.
+- Nothing is lost but what 8 and 10 take away.
+
+Each page, from top to bottom:
+
+| Page | Rows |
+|---|---|
+| Settings | OpenRouter (balance), Models (default model), Assistants (how many) / Appearance, Chats / Backup (how long ago), Storage (size) / About (version) |
+| OpenRouter | API Key, Status, Balance / Manage Keys and Credit on openrouter.ai, Remove Key |
+| Models | Used for: Chats, Titles and Summaries, Memory ("Same as above" unless set) / From OpenRouter (how many), Last Checked, Check Now / Name Chats Automatically, Prompt for Titles |
+| Assistants | The list with pictures, the current one marked / New Assistant. Swipe to duplicate or delete, hold and drag to reorder, search and tags as now |
+| An assistant | Name and Picture / Instructions, Model, Memory, Tools / Context Window / Tags, Background / Advanced |
+| Instructions | The system prompt / Let Chats Have Their Own / Messages to Start With |
+| Memory | Memory, Share with All Assistants, Tidy Up Automatically, Look Things Up in Past Chats, Tell It the Time (with the gap in minutes) / the memories, and the card for dreaming |
+| Tools | JavaScript, Date and Time, Clipboard, Ask Me Questions, Calendar, Charts |
+| Advanced | Temperature, Top P, Longest Reply / Show Replies as They Are Written, Private Keyboard / Message Template, Replacement Rules |
+| Appearance | Preview / Colours: Your Messages, Dark Mode, Glass / Text: Font, Size / In a chat: Bubbles Around Replies, Split Replies by Paragraph, Thinking and Tools, Cost and Speed, Context and Cost at the Top, Formulas, Highlight Quotes / Code Blocks |
+| Code Blocks | Preview / Wrap Long Lines, Collapse Long Blocks, Line Numbers |
+| Chats | Notify Me When a Reply Is Finished / Start with a New Chat, After Sending, Send with Return, Haptics While Writing, Private Keyboard / Context Window / Summarise Long Chats, When Filled To, Paste Long Text as a File, Longer Than |
+| Backup | Back Up Now, Restore a Backup, the last backup / Include Chats, Include Files / Remind Me, Every |
+| Storage | Files (a page with the list) / Clean Up Old Files, Rebuild Search Index / Delete All Chats |
+| About | Version, System / GitHub, Based on RikkaHub, Licence |
+
+- When iOS refuses notifications, the row that leads to the iPhone's settings stays below that switch.
+- The explanations that are there now stay as short footers where a setting is not clear by its name.
 - `Route`, `SettingsTests`, `PageTests` and the names in `Walk` have to follow.
 
 ## The context window (10)

@@ -91,11 +91,9 @@ swift test --package-path Core
 | `ZuChatUITests/` | Tests that walk through every page |
 | `docs/` | [How the app is put together](docs/project.md) |
 
-## Pull requests and feature requests
+## Contributing
 
-ZuChat is an app I make for myself and nobody else. It is open source because why not.
-
-It is opinionated, so pull requests and feature requests are unlikely to be accepted. Bug reports are welcome: please [open an issue](https://github.com/Haroon01/ZuChat-iOS/issues).
+This is a personal, opinionated app. Pull requests and feature requests are unlikely to be accepted. [Bug reports](https://github.com/Haroon01/ZuChat-iOS/issues) are welcome.
 
 ## Credits
 

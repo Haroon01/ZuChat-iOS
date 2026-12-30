@@ -107,7 +107,10 @@ When the key may not read the balance:
 ## The touches (14 to 16)
 
 - All quiet, without sound, and still when Reduce Motion is on.
-- The ghost is a small muted outline whose face shows how it feels: curious, surprised, worried, bored, happy and, when the chat is closed, sad. It blinks now and then and its eyes follow the text cursor. On send it looks happy and shoots up while the message goes into the chat.
+- The ghost is a small muted outline, without eyebrows. It bobs, blinks now and then, and its eyes follow the text cursor.
+- Its mouth shows how it feels: worried while text is deleted, surprised at a long message or one ending in "!", bored after a pause. On send it beams and shoots up while the message goes into the chat.
+- When the temporary chat is closed (15), it looks sad as it floats away.
+- The look and movement agreed are those of the mockup "ZuChat touches playground".
 
 ## For v0.1: the header is hard to read
 

@@ -261,7 +261,7 @@ How it is meant to work:
 - The button for saving is `square.and.arrow.down`, with the label "Save Chat". The two change with the symbol transition of iOS.
 - Closed means: another chat or a new one is opened, the assistant is changed, or the app is ended. Opening the sidebar or the settings, locking the iPhone or changing to another app does not close it. If iOS ends the app in the background, the chat is gone as well.
 - No question is asked before it is deleted, and a reply that is still being written is stopped.
-- An empty temporary chat says "Temporary Chat" with one line below it: "Not saved, and deleted when you leave it." Saving an empty one only makes it a normal new chat, so a wrong tap on the ghost is undone in the same place.
+- An empty temporary chat shows the same ghost in the middle, about 46 pt, and "Temporary Chat" below it, in place of the "New chat" there now (`label` in `ChatStage`). Both in the same muted colour (`tertiaryLabel`) and place, and they fade out with the first message. No other text. Saving an empty one only makes it a normal new chat, so a wrong tap on the ghost is undone in the same place.
 - It is kept in memory only and never written to the database, not even now and then during a reply (`Engine.save`, `saveAll`, `Session.isSaved`), nor its draft (`saveDrafts`). So it is not in the search, in backups or in what assistants look up in past chats, and gets no title.
 - The assistant has its instructions, tools and memories as always, but nothing from the chat is added to its memory: no writing of memories, and no part in dreaming (`memory.finishedTurn`).
 - Pictures and files sent in it are deleted with it. What is left when iOS ended the app is cleared at the next launch.

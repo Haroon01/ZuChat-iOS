@@ -154,8 +154,8 @@ The instructions are built from these fields. All can be left empty. They have n
 
 - "Anything on the go right now?" holds a short list, one item to a line, with the date it was last changed. The assistant can propose a change, which is made only when approved.
 - Switches: "Follow-up Questions", "Less Praise" and "Fewer Emoji". With follow-ups off, the instructions strictly forbid offers and questions at the end of a reply. A question that is needed to do the task can still be asked with Ask User (22, 23).
-- "Write It Myself", under Advanced, shows the raw instructions. An assistant that has instructions now starts there, and nothing of it is rewritten.
-- What is built can be read before it is used.
+- An "Advanced" row holds "See What's Sent" and "Write It Myself". The second shows the raw instructions. An assistant that has instructions now starts there, and nothing of it is rewritten.
+- "See What's Sent" shows what is built before it is used.
 - A restored backup from before this, or from Android, has no filled-in fields. Its assistants open in "Write It Myself", showing the instructions exactly as they were written.
 
 ## For v0.1: the header is hard to read

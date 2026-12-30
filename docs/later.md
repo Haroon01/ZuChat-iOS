@@ -21,6 +21,7 @@ What is wanted after v0.1. The details are not all designed yet. Apart from the 
 - A release is made when every item is in, the tests pass, a backup restores properly and the version number is agreed. Nothing is released because time has passed.
 - New ideas go on the list for a later release, not into the one being made.
 - Fixes after a release are 0.2.1 and so on.
+- The app shows its true version in About. Each release, fixes included, sets `MARKETING_VERSION` to its number, so the app, the tag and the release title agree.
 - The agent keeps the plan and notes what is done, so that a fresh session can take over.
 - Needed first: a way to download a build without making a release. Now only a release gives out the app.
 

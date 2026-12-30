@@ -8,6 +8,7 @@ What is wanted after v0.1. The details are not all designed yet. Apart from the 
 
 | Release | Theme | Items |
 |---|---|---|
+| v0.1.1 | Fixes | [Bug 1](bugs.md): the Assistants sheet |
 | v0.2 | Private and safe | 1, 2, 3, 4, 9, 10, 16, 17, 18 |
 | v0.3 | Setup and everyday use | 5, 6, 7, 8, 11, 12, 13, 14, 15, 19, 20 |
 | v1.0 | When the app is considered finished | After v0.3 has been used for a while without serious problems |

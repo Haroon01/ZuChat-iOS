@@ -19,6 +19,7 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 13 | A model that is offline cannot be chosen, found out without using tokens | Agreed, details below |
 | 14 | The stop button in the text field is red while a reply is written | The red that iOS uses for destructive buttons (`Color.red`, which is `systemRed` in light and dark) in place of the colour of the bubbles, with the white square as now. Also with green bubbles. It changes back to the send button's colour when the reply ends, in the same animation. While a message is edited, the button sends and stays as it is. `sendButton` in `Composer` |
 | 15 | Bug: a message sent with the keyboard open stays up, and then jumps down | It has to go down together with the keyboard and the text field, in one movement. Details below |
+| 16 | Apple's model on the iPhone can be chosen to write the titles of chats | An option, not the default. Not for summaries of long chats. Details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -116,7 +117,7 @@ One page with eight entries, without subtitles, each with its value at the right
 | Entry | In it |
 |---|---|
 | OpenRouter | As above. Without a key it says "Add a key" |
-| Models | Used for: chats, titles and summaries, memory. How many models there are, when they were last checked, and Check Now. Name chats automatically, and the prompt for titles |
+| Models | Used for: chats, titles, memory. How many models there are, when they were last checked, and Check Now. Name chats automatically, and the prompt for titles |
 | Assistants | The list, and per assistant: name and picture, instructions, model, context window, memory, tools, tags, background, and Advanced |
 | Appearance | A preview, colours and glass, font and size, what is shown in a chat, and a page for code blocks |
 | Chats | Notifications, new chat on launch, after sending, Return, haptics, private keyboard, context window, summaries of long chats, long text as a file |
@@ -135,7 +136,7 @@ Each page, from top to bottom:
 |---|---|
 | Settings | OpenRouter (balance), Models (default model), Assistants (how many) / Appearance, Chats / Backup (how long ago), Storage (size) / About (version) |
 | OpenRouter | API Key, Status, Balance / Manage Keys and Credit on openrouter.ai, Remove Key |
-| Models | Used for: Chats, Titles and Summaries, Memory ("Same as above" unless set) / From OpenRouter (how many), Last Checked, Check Now / Name Chats Automatically, Prompt for Titles |
+| Models | Used for: Chats, Titles, Memory ("Same as above" unless set) / From OpenRouter (how many), Last Checked, Check Now / Name Chats Automatically, Prompt for Titles |
 | Assistants | The list with pictures, the current one marked / New Assistant. Swipe to duplicate or delete, hold and drag to reorder, search and tags as now |
 | An assistant | Name and Picture / Instructions, Model, Memory, Tools / Context Window / Tags, Background / Advanced |
 | Instructions | The system prompt / Let Chats Have Their Own / Messages to Start With |
@@ -220,3 +221,26 @@ What is wanted: the message, the rest of the chat, the text field and the keyboa
 - The cause is not known yet. To be looked at first, with a video of each of these cases: three things move the chat at that moment. `StageController.glide` lowers it with the box (`ChatScroll.ride`), `ChatScroll.sent` stops it and sets a new goal, and `ChatScroll.step` moves it to that goal frame by frame, without the animation of the other. The flight of the message (`land`) is worked out from where the chat is on screen when it lands, and the goal can change after that.
 - Best is one goal, known before anything moves: where the chat ends once the keyboard is gone and the message is in it. `glide` then goes there, and `step` only takes over after it.
 - A test that sends with the keyboard open and reads where the message is in each frame: it may only go one way, and no step may be larger than the ones beside it. The simulator is slow, so a video of a real iPhone decides.
+
+## Titles by Apple's model on the iPhone (16)
+
+Looked up in Apple's documentation on 30 December 2026. Nothing was tried on an iPhone.
+
+- It exists and fits: the Foundation Models framework (`SystemLanguageModel`, `LanguageModelSession`), from iOS 26, on iPhones with Apple Intelligence. It is free, works offline and has no daily limit. Apple names no entitlement for it, and it needs no extension, so signing the app oneself should not matter. That last point is a conclusion and to be tried on the iPhone first.
+- In the settings under Models, the sheet for titles has one more row at the top, "Apple Intelligence", with "On this iPhone, free" under it. It is there only, not in the sheets for chats, assistants or memory. The model used now stays the default.
+- That row in the settings is called "Titles" and not "Titles and Summaries": summaries are written by the model of the chat (`Turn.summarise`), and stay so.
+- When it is not available, the row is grey and says why: "Turn on Apple Intelligence in Settings" (`appleIntelligenceNotEnabled`), "Still downloading" (`modelNotReady`) or "Not supported on this iPhone" (`deviceNotEligible`).
+- It gets what the title request sends now, the last 4 messages with up to 500 characters each. That is roughly 600 tokens and fits easily.
+- It has a short prompt of its own, as small models follow a long list of rules badly: a title of 2 to 5 words, in the language of the chat, nothing else. The first line of the answer counts, without quotes and full stop. "Prompt for Titles" only counts for other models and is hidden while this one is chosen.
+- `permissiveContentTransformations` is set, which Apple means for cases such as naming the topic of a chat. Otherwise the usual guardrails refuse some chats. It only works with plain text as the answer, not with a `@Generable` type.
+- `supportsLocale` is asked first. A chat in a language it does not know gives `unsupportedLanguageOrLocale`.
+- iOS may slow down or stop it while the app is in the background. A title that fails there is tried again when the app comes back.
+- If it still fails, refuses or is not available, the chat's own model writes the title. The footer below the row says so, as that costs tokens.
+- No cost is recorded for a title it writes.
+- The core only knows "something that writes a title"; the framework is used in the app alone, so that the tests of the core run with a made-up one. The simulator uses the model of the Mac below it, which the Mac at GitHub probably lacks. How good the titles are can only be seen on the iPhone.
+
+Not for summaries of long chats:
+
+- It takes 4,000 to 8,000 tokens at once by Apple's table, question and answer together (`contextSize` says how many). A summary is made when the chat's model is 80% full: 160,000 tokens for one with 200,000. That would be 25 to 50 pieces, summed up one by one and then again together.
+- That takes long and loses details at each step, and the summary replaces the history that the model sees from then on. Apple also advises against it for code and logical reasoning.
+- Apple's larger model, Private Cloud Compute, takes 32,000 tokens. That is still too few, it has a limit per day, and it needs an entitlement that Apple grants on request, so it is not planned.

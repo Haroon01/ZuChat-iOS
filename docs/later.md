@@ -70,7 +70,14 @@ To take care of when it is built:
 - A direct link to the page of openrouter.ai for adding credits, not only to its front page. The warning uses it.
 - One line above the message box: what is left, "Add Credits" and an x.
 - It shows only below an amount the user sets. In dollars, as OpenRouter bills.
-- Once dismissed, it stays away until the balance has dropped much further, such as by half.
+- Below that amount it shows:
+  - at once when the balance first drops below it,
+  - in every new chat,
+  - the first time an existing chat is opened again.
+- An x hides it where it is. It comes back by the rules above.
+- An existing chat does not show it if a warning was dismissed in the last 10 minutes, or if that chat was open in the last 30 minutes. So switching quickly between chats does not bring it up again and again.
+- The two times are suggestions, to be tried on the iPhone.
+- It goes by itself once the balance is above the amount again.
 - No alert and no notification, and it never stops a message from being sent.
 
 ## The line under the message box (13)

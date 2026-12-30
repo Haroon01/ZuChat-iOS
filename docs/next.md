@@ -18,7 +18,7 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 12 | In the models sheet, the folders of OpenAI, Anthropic, Google, xAI and Meta come first, in this order | Agreed, details below |
 | 13 | A model that is offline cannot be chosen, found out without using tokens | Agreed, details below |
 | 14 | The stop button in the text field is red while a reply is written | The red that iOS uses for destructive buttons (`Color.red`, which is `systemRed` in light and dark) in place of the colour of the bubbles, with the white square as now. Also with green bubbles. It changes back to the send button's colour when the reply ends, in the same animation. While a message is edited, the button sends and stays as it is. `sendButton` in `Composer` |
-| 15 | Bug: a message sent with the keyboard open stays up, and then jumps down | It has to go down together with the keyboard and the text field, in one movement. Details below |
+| 15 | Bug: a message sent with the keyboard open goes to the top of the screen, and then jumps down | It has to stay at the bottom, level with the text field, and go down together with it. Details below |
 | 16 | Apple's model on the iPhone can be chosen to write the titles of chats | An option, not the default. Not for summaries of long chats. Details below |
 | 17 | At the top right of a chat: a ghost for a temporary chat, and New Chat to the right of it. The "..." goes | Agreed, details below |
 | 18 | The small label at the top of a chat shows the assistant's own context window as the limit: "4K / 10K" and not "4K / 1M" | It follows the chat as it grows or is summarised. Details under the context window (10) |
@@ -226,14 +226,14 @@ On that day: 491 models, about 1 MB. For 11:
 
 ## A message sent with the keyboard open (15)
 
-What was seen: the keyboard and the text field go down, but the message stays at the height it had above them and then jumps to its place at once.
+What was seen, in a video of an iPhone of 30 December 2026: the keyboard and the text field go down, but the message rises to just under the bar at the top, waits there with empty space below it, and about a second after sending the whole chat jumps down by about 290 points in one frame. It then glides to its place above the text field. About a second later it moves up by about 57 points and back again.
 
-What is wanted: the message, the rest of the chat, the text field and the keyboard go down as one, with the same start, the same curve and the same end. The message goes from the text field straight to its place in the chat, without a stop on the way and without a correction at the end.
+What is wanted: the message never goes to the top. It stays at the bottom, level with the text field, and goes from there straight to its place above it. The message, the rest of the chat, the text field and the keyboard go down as one, with the same start, the same curve and the same end, without a stop on the way and without a correction at the end. This is about "Follow the Reply"; "Pin My Message" keeps the message at the top on purpose.
 
-- It has to be right in a new chat, in a short one that does not fill the screen and in a long one, with one line and with several, from a small and from an expanded field, and with "Pin My Message" as well as "Follow the Reply".
+- It has to be right in a new chat, in a short one that does not fill the screen and in a long one, with one line and with several, and from a small and from an expanded field. "Pin My Message" must not get worse by the change.
 - The cause is not known yet. To be looked at first, with a video of each of these cases: three things move the chat at that moment. `StageController.glide` lowers it with the box (`ChatScroll.ride`), `ChatScroll.sent` stops it and sets a new goal, and `ChatScroll.step` moves it to that goal frame by frame, without the animation of the other. The flight of the message (`land`) is worked out from where the chat is on screen when it lands, and the goal can change after that.
 - Best is one goal, known before anything moves: where the chat ends once the keyboard is gone and the message is in it. `glide` then goes there, and `step` only takes over after it.
-- A test that sends with the keyboard open and reads where the message is in each frame: it may only go one way, and no step may be larger than the ones beside it. The simulator is slow, so a video of a real iPhone decides.
+- A test that sends with the keyboard open and reads where the message is in each frame: with "Follow the Reply" it may only go one way, never near the top, and no step may be larger than the ones beside it. The simulator is slow, so a video of a real iPhone decides.
 
 ## Titles by Apple's model on the iPhone (16)
 

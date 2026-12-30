@@ -17,9 +17,11 @@ A native iPhone app for chatting with AI models, using your own API key.
 
 ## About
 
-ZuChat is a personal, open-source AI chat app for iPhone.
+ZuChat is an open-source AI chat app for iPhone. It is based on [RikkaHub](https://github.com/rikkahub/rikkahub), an Android app, and has been rewritten from the ground up in native Swift for iOS with Claude.
 
-It began as a way to experiment with agentic tools such as Claude Code, and has since grown into an app used daily.
+The project began as a way to experiment with agentic tools such as Claude Code, and has since grown into an app used daily.
+
+Most of the apps available either locked features behind a subscription or had a cluttered interface. The goal is a clean, minimal alternative with no subscription, where the only cost is what is used through OpenRouter.
 
 ## What it is
 

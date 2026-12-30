@@ -433,7 +433,7 @@ final class UseTests: Walk {
             XCTAssertTrue(title.exists, "The sheet went away after \(way) points")
         }
         // On the list as well, as it is at its start
-        app.buttons["Cook"].firstMatch.coordinate(withNormalizedOffset: middle)
+        app.buttons["Sample Assistant"].firstMatch.coordinate(withNormalizedOffset: middle)
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)), withVelocity: 900, thenHoldForDuration: 0)
         XCTAssertTrue(title.waitForNonExistence(timeout: 4), "The sheet did not close")
         XCTAssertTrue(button.isHittable)
@@ -445,7 +445,8 @@ final class UseTests: Walk {
         // Holding a row leads to the settings of that assistant
         button.tap()
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        app.buttons["Cook"].firstMatch.press(forDuration: 1)
+        // Its picture is an emoji, which is a part of the name of the row
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Cook'")).firstMatch.press(forDuration: 1)
         tap("Assistant Settings")
         XCTAssertTrue(app.navigationBars["Cook"].waitForExistence(timeout: 5), "The settings of the assistant did not open")
         back()

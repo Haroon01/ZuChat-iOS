@@ -1,8 +1,33 @@
-# Plan for v0.2
+# Plan for v0.2 to v0.4
 
 ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
 
-What is wanted for v0.2. The details are not all designed yet. Apart from the last section, none of it belongs in v0.1; that plan is [next.md](next.md).
+What is wanted after v0.1. The details are not all designed yet. Apart from the last section, none of it belongs in v0.1; that plan is [next.md](next.md).
+
+## Releases
+
+| Release | Theme | Items |
+|---|---|---|
+| v0.2 | Private and safe | 1, 2, 3, 4, 9, 10, 16, 22, 23 |
+| v0.3 | Setup and everyday use | 5, 6, 7, 8, 11, 12, 13, 24, 25 |
+| v0.4 | Interactive and playful | 14, 15, 17, 18, 19, 20, 21, 26 |
+| v1.0 | When the app is considered finished | After v0.4 has been used for a while without serious problems |
+
+The currency row of the first open (25) comes with the currency (26) in v0.4.
+
+## How a release is made
+
+- One agent takes one release from start to end. Releases are made one after another, not side by side.
+- One release has one theme and about 8 to 10 items.
+- The work goes in small batches, each with a branch of its own, merged only when it builds and its tests pass.
+- The owner tries the risky batches on the iPhone: private mode, backups, gestures and animation.
+- A release is made when every item is in, the tests pass, a backup restores properly and the version number is agreed. Nothing is released because time has passed.
+- New ideas go on the list for a later release, not into the one being made.
+- Fixes after a release are 0.2.1 and so on.
+- The agent keeps the plan and notes what is done, so that a fresh session can take over.
+- Needed first: a way to download a build without making a release. Now only a release gives out the app.
+
+## The items
 
 | # | Item | Notes |
 |---|---|---|
@@ -183,7 +208,7 @@ Then a new chat, with a model already chosen.
 
 ## For v0.1: the header is hard to read
 
-Not part of v0.2: it affects the app as it is now. Agreed on 30 December 2026, not yet built. Sent to the session building v0.1 on 30 December 2026, to add to [next.md](next.md).
+Not part of the releases above: it affects the app as it is now. Agreed on 30 December 2026, not yet built. Sent to the session building v0.1 on 30 December 2026, to add to [next.md](next.md).
 
 The small line under the assistant's name is grey, and the chat behind it can still be read.
 

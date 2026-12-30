@@ -27,6 +27,7 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 21 | On the About page, the links to the repository and the licence are neutral, not blue | Text and symbols in the colours of the other rows (`AboutPage`, `link`) |
 | 22 | The "Based on RikkaHub" row goes from the About page | The credit in the readme and the licence stay |
 | 23 | Versions start again at v0.1, shown correctly in the app and on the release | Details below |
+| 24 | A new logo | The design is not agreed yet. Details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -343,3 +344,13 @@ Agreed:
 - The 13 test releases and their tags do not fit this and are to be deleted: all but `build-native-sidebar-ipa` now, that one once v0.1 is out. GitHub refused this from the session, so it has to be done by the owner.
 
 To check: 0.1 is lower than the 1.0.0 (1) installed now. Whether iOS or the signing tool accepts that over the old app is not known, so a backup comes first.
+
+## The logo (24)
+
+Required:
+
+- A real app icon of Apple's kind: a layered Icon Composer file (`.icon`), so that iOS draws the glass itself and it has default, dark, clear and tinted looks.
+- By Apple's guidelines: a simple shape of few parts, square layers with vector shapes and clear edges, no shadows or highlights painted on, and the same features in every look.
+- No SF Symbol and nothing that could be mistaken for one, as Apple forbids them in app icons and logos.
+
+It also changes `Logo` in the app (About) and `docs/images/icon.png` in the readme. Four ideas are in an artifact; none is chosen.

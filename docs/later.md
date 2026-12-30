@@ -177,7 +177,7 @@ The instructions are built from these fields. All can be left empty. The fields 
 
 1. Welcome: the logo, "Your assistants, on your iPhone.", "Get Started" and "Restore a Backup".
 2. "Connect OpenRouter": the key, checked at once, "Get a key". It says when the key does not work or has no credit.
-3. "Choose Your Models": the models for Chats, Titles and Memory, each with one line on what it does, all chosen already. Titles and Memory have their prompt below, to read, change and reset.
+3. "Choose Your Models": two groups, all chosen already. "For Your Assistants": the default model, which new assistants start with. "For ZuChat Itself": the models for jobs inside the app, Titles and Memory, so it is clear these are not for chatting. Titles and Memory have their prompt below, to read, change and reset.
 4. "Set Up Your First Assistant": the questions and switches of 19, with "Advanced", and "Skip".
 
 Then a new chat with the chosen model.

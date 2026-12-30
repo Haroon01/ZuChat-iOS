@@ -302,6 +302,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         if let target, let row = rows.first(where: { $0.id == target }) {
             self.target = nil
             isAtEnd = false
+            (pin, isPinning) = (nil, false)
             move(to: min(max(first, row.minY - head - 16), last))
         }
         load()
@@ -429,7 +430,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         guard new != raised else { return }
         if glides { (waits, arrives) = (0, CACurrentMediaTime() + 0.5) }
         if isDecelerating, !isFlicked { stopRolling() }
-        if glides, isWritten, !isMoved, let goal = goal(raised: new) {
+        if glides, !isMoved, let goal = goal(raised: new) {
             // One way to one place, which is known before anything moves
             raised = new
             limit()
@@ -464,9 +465,11 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         look()
     }
 
-    /// Where the chat belongs with the box at this height, while something is written: at its end, or with the sent message at the top
+    /// Where the chat belongs with the box at this height: with the sent message at the top, or at its end while something is written.
+    /// A message at the top stays there when the box goes down, however late the keyboard closes.
     private func goal(raised height: Double) -> Double? {
-        pin != nil ? (isPinning ? pinGoal : nil) : isAtEnd ? max(first, high + cover + height - bounds.height) : nil
+        if pin != nil { return isPinning || height < 0.5 ? pinGoal : nil }
+        return isWritten && isAtEnd ? max(first, high + cover + height - bounds.height) : nil
     }
 
     // MARK: While a reply is written
@@ -500,6 +503,8 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     func sent(_ id: ID, pins: Bool) {
         stopRolling()
         (pin, isPinning) = (pins ? id : nil, pins)
+        // It counted from where the chat was before
+        way = nil
         #if DEBUG
         sentRow = id
         #endif
@@ -509,7 +514,11 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
 
     /// A message is about to come into the chat from the box. The keyboard closes for it, unless it does not within a moment.
     func expects() {
-        if raised > 0.5, !isMoved { waits = CACurrentMediaTime() + 0.6 }
+        if raised > 0.5, !isMoved {
+            waits = CACurrentMediaTime() + 0.6
+            // The message before is no longer the one to keep at the top
+            (pin, isPinning) = (nil, false)
+        }
         #if DEBUG
         // The message before is not the one that is filmed
         sentRow = nil

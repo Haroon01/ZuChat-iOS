@@ -25,6 +25,8 @@ What is wanted for v0.2. The details are not all designed yet. Apart from the la
 | 19 | Recipe servings | + and − rescale the ingredients. A tool |
 | 20 | Quiz | Tap an answer and see whether it is right. A tool |
 | 21 | Flashcards | Tap to turn a card, then go to the next. A tool |
+| 22 | Questions one at a time | The assistant's questions come as one card each, and the answers are sent together. See below |
+| 23 | Ask User on by default | The assistant can ask questions without the tool being turned on first. See below |
 
 Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, suggested replies and tapping a time to start a timer.
 
@@ -123,6 +125,20 @@ When the key may not read the balance:
 - Tick lists and sorting work from ordinary Markdown, with no extra tokens, also in old chats.
 - Each tool (19 to 21) can be turned on per assistant, as its description is sent with every request. It needs a model that can use tools.
 - The look is that of the mockup "ZuChat interactive widgets".
+
+## Questions (22 and 23)
+
+The question tool exists, with single and multiple choice and typed answers. All questions are shown in one block now.
+
+- One question per card, with "2 of 5" at the top.
+- A tap on a single choice goes to the next question. Multiple choice has a Next button.
+- "Something else…" opens the text field. A question without options shows the field at once.
+- The model can say that a question takes no typed answer, as for yes or no.
+- Back and Skip. A skipped answer is sent as skipped.
+- A last card shows all answers before they are sent together.
+- Ask User is on for a new assistant. To decide: whether assistants that exist already get it too.
+- The app itself tells the model to use the tool when it needs details, instead of asking in its reply.
+- A model that cannot use tools still asks in text.
 
 ## For v0.1: the header is hard to read
 

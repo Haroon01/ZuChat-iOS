@@ -83,6 +83,7 @@ split that into input and output, and give an estimate for replies without a rep
 - **Hard rule:** before an IPA is finished or built, the new version number is agreed with the owner: recommend an increment, say why, and ask whether to change it. No build for release without that answer.
 - Work on a branch, commit small steps, merge into `master` with `--no-ff` and push every commit.
 - **Hard rule: branch names.** Never a `claude/` branch, and never a generic or generated name. A branch is named after its work, such as `assistants-sheet` or `private-mode`. This holds even where a tool or session assigns a name: make a properly named branch instead.
+- **Hard rule: no AI attribution.** Commits and pull requests are never attributed to an assistant: no assistant as author or committer (use the owner's name and GitHub no-reply address, as on the owner's own commits), and no `Co-Authored-By`, session link or "Generated with" line.
 - This repository is public: no keys and no real chats, also not in tests.
 - New files in `ZuChat/` belong to the app by themselves; the project file does not list them.
 

@@ -81,7 +81,7 @@ split that into input and output, and give an estimate for replies without a rep
 
 ## Building
 
-A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. GitHub builds every other push with Xcode 27, without
+A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. With `only: UseTests/testA SendTests/testB` at the end of the first line it runs just those, each with its class, and fails if one of them did not run. GitHub builds every other push with Xcode 27, without
 releasing it. Logs and test pictures stay with the run on GitHub's Actions page for three days.
 `swift test --package-path Core` tests the core on a Mac or on Linux.
 

@@ -27,9 +27,9 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 21 | On the About page, the links to the repository and the licence are neutral, not blue | Text and symbols in the colours of the other rows (`AboutPage`, `link`) |
 | 22 | The "Based on RikkaHub" row goes from the About page | The credit in the readme and the licence stay |
 | 23 | Versions start again at v0.1, shown correctly in the app and on the release | Details below |
-| 24 | A new logo: the cut circle, in one solid colour | Colour and width of the cut still to be agreed. Details below |
+| 24 | A new logo: the cut circle, black and white, with the fine cut | Agreed, details below |
 
-For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
+For all of these: native Apple style, only what iOS brings itself, used as Apple means it. No shortcuts and no hacks: no parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
 ## The text field (2 and 3)
 
@@ -353,7 +353,10 @@ Required:
 - By Apple's guidelines: a simple shape of few parts, square layers with vector shapes and clear edges, no shadows or highlights painted on, and the same features in every look.
 - No SF Symbol and nothing that could be mistaken for one, as Apple forbids them in app icons and logos.
 
-It also changes `Logo` in the app (About) and `docs/images/icon.png` in the readme. Chosen with a mockup: the cut circle, a solid circle split by one cut in the shape of a Z (on a 1024 canvas: circle of radius 318 in the middle, cut `M150 414H628L396 610H874` with round joins).
+It also changes `Logo` in the app (About) and `docs/images/icon.png` in the readme. Chosen with a mockup: the cut circle, a solid circle split by one cut in the shape of a Z (on a 1024 canvas: circle of radius 318 in the middle, cut `M150 414H628L396 610H874`, 54 wide, with round joins).
 
 - The logo is one solid colour, with no gradient, shine or shadow, on a flat background. In Icon Composer its glass effects (specular highlights, translucency, shadow) are turned off; the clear and tinted looks still come from iOS.
-- Not agreed yet: the colour (proposed: black on white, and white on black in dark mode) and the width of the cut (54, 68 or 82; proposed: 68).
+- Final: mono, black on white, and white on black in dark mode, with the fine cut (54).
+- Made as Apple means it: a layered `.icon` file of Icon Composer, with square, unmasked vector layers, the cut part of the shape itself (no line painted over in the background's colour), and the looks set in that file. iOS does the masking and the dark, clear and tinted looks. No flat PNG in its place.
+- The same shape, as a vector, for `Logo` in About, following light and dark mode by the asset catalogue, and for the icon of the readme.
+- To check in the simulator and on the iPhone: that the fine cut still reads at the smallest size.

@@ -567,6 +567,21 @@ final class UseTests: Walk {
     @MainActor func testPullingUpAFewAssistants() { pullUpAssistants("Cook", "--dark") }
     @MainActor func testPullingUpManyAssistants() { pullUpAssistants("Helper 20", "--light", "--crowd") }
 
+    @MainActor func testMeasuringTheAssistants() {
+        for arguments in [["--crowd"], ["--crowd", "--one-height"], ["--crowd", "--no-tags"], ["--no-tags"]] {
+            forget("diary.txt")
+            start(["--light"] + arguments)
+            openDrawer()
+            app.buttons["assistant"].firstMatch.tap()
+            let title = app.navigationBars["Assistants"].staticTexts["Assistants"]
+            _ = title.waitForExistence(timeout: 5)
+            Thread.sleep(forTimeInterval: 3)
+            print("PLACE \(arguments): title at \(title.frame.midY) of \(app.frame.height)")
+            print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
+            app.terminate()
+        }
+    }
+
     @MainActor private func boxRows(_ kind: String) -> [[Int]] {
         let rows = (written("box.txt") ?? "").split(separator: "\n").filter { $0.hasPrefix(kind) }.map { $0.split(separator: " ").compactMap { Int($0) } }
         print("BOX \(kind): \(rows)")

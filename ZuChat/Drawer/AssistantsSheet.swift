@@ -30,6 +30,11 @@ struct AssistantsSheet: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollBounceBehavior(.basedOnSize)
+            #if DEBUG
+            .onScrollGeometryChange(for: String.self) { "content \($0.contentSize) insets \($0.contentInsets.top) \($0.contentInsets.bottom) container \($0.containerSize) offset \($0.contentOffset.y)" } action: { _, new in
+                Diary.note("sheet \(new), room \(room), height \(height ?? -1), full \(isFull)")
+            }
+            #endif
             .onScrollGeometryChange(for: Double.self) { $0.contentSize.height + $0.contentInsets.top } action: { _, new in
                 if new > 100 { height = new }
             }
@@ -37,7 +42,7 @@ struct AssistantsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("New Assistant", systemImage: "plus", action: onAdd) } }
         }
-        .presentationDetents([fitted, .large], selection: Binding { isFull ? .large : fitted } set: { isFull = $0 == .large })
+        .presentationDetents(CommandLine.arguments.contains("--one-height") ? [fitted] : [fitted, .large], selection: Binding { isFull ? .large : fitted } set: { isFull = $0 == .large })
         .presentationDragIndicator(.visible)
     }
 

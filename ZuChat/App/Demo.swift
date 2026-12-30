@@ -60,7 +60,7 @@ enum Demo {
         settings.fastModelID = model.id
         settings.favourites = [models[2].id]
         let tags = [Tag(name: "Work"), Tag(name: "Home")]
-        settings.tags = tags
+        settings.tags = CommandLine.arguments.contains("--no-tags") ? [] : tags
         var cook = Assistant(name: "Cook")
         cook.avatar = .emoji("🍳")
         cook.systemPrompt = "You help with recipes. Use metric units and UK ingredients."

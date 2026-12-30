@@ -14,8 +14,6 @@ permissions:
 
 env:
   GH_TOKEN: ${{ github.token }}
-  # One release per branch, replaced by each build. It holds nothing but the app and its changelog.
-  TAG: build-${{ github.ref_name }}
 
 jobs:
   # Only says whether the code compiles, for a commit with "[try]" in its message. No app comes out of it.
@@ -68,8 +66,12 @@ jobs:
           swift test --package-path Core > out/core.log 2>&1 || FAILED=1
           grep -E 'error|failed|Test run' out/core.log || true
           test -z "$FAILED"
+      # Only for a version agreed with the owner, see docs/project.md. release.sh checks it again.
       - name: Release the app
-        run: .github/release.sh "${TAG//\//-}-ipa"
+        if: ${{ contains(github.event.head_commit.message, '[release v') }}
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: .github/release.sh
       - name: Keep the logs with this run
         if: always()
         uses: actions/upload-artifact@v4

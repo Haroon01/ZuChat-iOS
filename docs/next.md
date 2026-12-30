@@ -333,12 +333,13 @@ Asked for:
 - Before every new IPA the version is agreed first (a rule, also in `docs/project.md`).
 - The release shows the version, and its description is the changelog.
 
-Proposed, not agreed yet:
+Agreed:
 
 - Before 1.0: the middle number goes up for new features or larger changes (v0.2), a third one for fixes only (v0.2.1). v1.0 when the app is considered finished.
 - About shows "0.1" alone. The number in brackets is the build number (`CURRENT_PROJECT_VERSION`), which iOS keeps for itself; it goes up by one with every build and is not shown.
 - The release has the tag `v0.1` and the title "ZuChat v0.1", with only `ZuChat.ipa` and the changelog. Each version keeps its own release, and it is not marked as a pre-release, so GitHub shows the newest as "Latest".
-- `MARKETING_VERSION` in the project is the one place for the number; `release.sh` reads it for the tag and title, and the build fails if the changelog of that version is missing.
-- A push no longer makes a release by itself. Only an explicit marker in the commit message does, after the version was agreed. Now every push without a marker releases.
+- `MARKETING_VERSION` in the project is the one place for the number; `release.sh` reads it for the tag and title. It is still 1.0.0 and becomes 0.1 with these changes. The changelog of v0.1 needs the line `## v0.1`.
+- A push no longer makes a release by itself. Only `[release vX.Y]` in the commit message does, after the version was agreed. This protection is in place on `native-sidebar` (`release.sh`, `build.yml`, `docs/project.md`).
+- The 13 test releases and their tags do not fit this and are to be deleted: all but `build-native-sidebar-ipa` now, that one once v0.1 is out. GitHub refused this from the session, so it has to be done by the owner.
 
 To check: 0.1 is lower than the 1.0.0 (1) installed now. Whether iOS or the signing tool accepts that over the old app is not known, so a backup comes first.

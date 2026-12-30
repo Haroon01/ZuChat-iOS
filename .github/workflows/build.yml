@@ -189,15 +189,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "pages-${{ matrix.part }}", path: out, retention-days: 3 }
 
-  # For now: do v0.1 and this code hang as often?
+  # For now: do the tests still hang?
   compare:
     if: ${{ contains(github.event.head_commit.message, '[compare]') }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: old, ref: c9a722a }
-          - { name: new, ref: '' }
+          - { name: one, ref: '' }
+          - { name: two, ref: '' }
     name: compare (${{ matrix.name }})
     runs-on: xcode-27
     timeout-minutes: 120

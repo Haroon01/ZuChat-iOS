@@ -1,6 +1,6 @@
 # Changes to make next
 
-Collected first, then made all at once. Nothing here has been started.
+Collected first, then made all at once. All of it is agreed, and nothing has been started.
 
 | # | What is wanted | Notes |
 |---|---|---|
@@ -191,7 +191,7 @@ Tried on 30 December 2026: `GET https://openrouter.ai/api/v1/models/<id>/endpoin
 - Only "offline" counts: every company that runs the model was up for 0% of the last 5 minutes (`uptime_last_5m`), or of the last 30 where the 5 are missing. Anything better counts as working, and nothing is said about it.
 - `status` must not be used for this. On that day 9 of 398 models had a status below 0 at all of their servers, and yet answered most or all requests. It only says that OpenRouter prefers others. None of the 398 was offline by the rule above.
 - An empty list or a missing number does not mean offline: the names that lead to the newest model (`~...-latest`), OpenRouter's own routers and a few models with restricted access have none. Such a model can be chosen, and so can any when the question itself fails.
-- In the models sheet, an offline model is grey, says "Offline" under its name and cannot be chosen, also in Favourites and in the search. As soon as it works again, it is as before.
+- Agreed with a mockup: in the models sheet, an offline model is grey, says "Offline" under its name and cannot be chosen, also in Favourites and in the search. As soon as it works again, it is as before.
 - Nowhere else: not in the assistants sheet, in the pill or in the settings.
 - Assistants, chats and defaults keep a model that is offline. Sending with it shows an alert of iOS, "Grok 4.6 Is Offline", with OK and Choose Model, and the message stays in the text field.
 - A message is sent at once, without asking first, unless the model was found offline in the last 5 minutes; then it is asked again before the alert. When a request fails, it is asked as well, and the alert says so if the model is offline. Otherwise the error is shown as now.

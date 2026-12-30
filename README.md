@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="112" alt="The ZuChat icon">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/icon-dark.svg">
+  <img src="docs/images/icon.svg" width="96" alt="The ZuChat logo">
+</picture>
 
 # ZuChat for iOS
 

@@ -16,6 +16,20 @@ env:
   GH_TOKEN: ${{ github.token }}
 
 jobs:
+  # What has no interface, without waiting for a Mac
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the core on Linux
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y libsqlite3-dev zlib1g-dev > /dev/null
+          swift --version
+          swift test --package-path Core > core.log 2>&1 || FAILED=1
+          grep -E 'error:|warning:|failed|Test run' core.log | sort -u | head -80 || true
+          test -z "$FAILED"
+
   # Only says whether the code compiles, for a commit with "[try]" in its message. No app comes out of it.
   try:
     if: ${{ contains(github.event.head_commit.message, '[try]') }}

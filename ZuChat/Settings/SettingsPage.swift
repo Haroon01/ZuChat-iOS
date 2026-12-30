@@ -266,26 +266,24 @@ struct AboutPage: View {
         Page("About", isInline: true) {
             Section {
                 VStack(spacing: 10) {
-                    Image("Logo").resizable().frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 22)).accessibilityHidden(true)
+                    Image("Logo").resizable().frame(width: 88, height: 88).accessibilityHidden(true)
                     Text("ZuChat").font(.title.bold())
                 }
                 .frame(maxWidth: .infinity)
             }
             .listRowBackground(Color.clear)
             Section {
-                let info = Bundle.main.infoDictionary
-                LabeledContent("Version", value: "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))")
+                LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 LabeledContent("System", value: "iOS \(UIDevice.current.systemVersion)")
             }
             Section {
                 link("GitHub", "github.com/Haroon01/ZuChat-iOS", "chevron.left.forwardslash.chevron.right", "https://github.com/Haroon01/ZuChat-iOS")
-                link("Based on RikkaHub", "github.com/rikkahub/rikkahub", "arrow.triangle.branch", "https://github.com/rikkahub/rikkahub")
                 link("Licence", "GNU AGPL v3", "doc.text", "https://github.com/Haroon01/ZuChat-iOS/blob/master/LICENSE")
             }
         }
     }
 
     @ViewBuilder private func link(_ title: String, _ detail: String, _ symbol: String, _ url: String) -> some View {
-        if let url = URL(string: url) { Link(destination: url) { RowLabel(title, detail, symbol: symbol) } }
+        if let url = URL(string: url) { Link(destination: url) { RowLabel(title, detail, symbol: symbol) }.tint(.primary) }
     }
 }

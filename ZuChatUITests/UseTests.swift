@@ -744,13 +744,9 @@ final class UseTests: Walk {
         picture("use 42 grey settings")
     }
 
-    /// The bar of the thinking stays under the finger when it opens and when it closes
-    /// What is above it does not move for a single frame
-    @MainActor func testThinkingOpensDownwards() { thinking() }
-    @MainActor func testTheOldFrame() { thinking("--old-frame") }
-
-    @MainActor private func thinking(_ arguments: String...) {
-        start(["--light"] + arguments)
+    /// The bar of the thinking stays under the finger when it opens and when it closes, and what is above it does not move for a single frame
+    @MainActor func testThinkingOpensDownwards() {
+        start("--light")
         openDrawer()
         tap("Everything Markdown can do")
         Thread.sleep(forTimeInterval: 1.5)
@@ -767,7 +763,7 @@ final class UseTests: Walk {
             app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: place + 20)).tap()
             // How many things were looked at, in how many frames, and the furthest that any of them moved
             let moved = (written("stay.txt") ?? "").split(separator: " ").compactMap { Double($0) }
-            print("PLACE thinking \(arguments) \(name): \(moved)")
+            print("PLACE thinking \(name): \(moved)")
             XCTAssertTrue(moved.count == 3 && moved[0] > 0 && moved[1] > 5, "\(name): nothing was measured")
             XCTAssertLessThan(moved.last ?? 999, 2, "\(name): the chat jumped")
             Thread.sleep(forTimeInterval: 1.2)

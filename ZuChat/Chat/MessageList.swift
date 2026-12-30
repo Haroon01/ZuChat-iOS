@@ -96,7 +96,7 @@ struct MessageList: View {
         .onGeometryChange(for: Double.self) { $0.size.height } action: { _ in scroll.grew() }
         // Never taller than the view it is in, which has its new height only a moment after the rows: iOS centres what is too tall, and the whole
         // chat jumped by half of what was opened
-        .frame(maxWidth: .infinity, minHeight: Self.least, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .onChange(of: nodes.count) { old, new in
             guard new > old, let sent = nodes.last(where: { $0.message.role == .user && !$0.message.isCheckpoint }) else { return }
             if engine.settings.display.scrollMode == .pin, isRunning {
@@ -123,12 +123,6 @@ struct MessageList: View {
             }
         }
     }
-
-    #if DEBUG
-    private static let least: CGFloat? = CommandLine.arguments.contains("--old-frame") ? nil : 0
-    #else
-    private static let least: CGFloat? = 0
-    #endif
 
     /// The sent message that was put at the top last
     @State private var pinned: ID?

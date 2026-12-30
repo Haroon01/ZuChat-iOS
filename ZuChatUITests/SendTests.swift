@@ -145,7 +145,7 @@ final class SendTests: Walk {
 
     /// A finger on the chat takes it from where it is, also while a message is kept at the top
     @MainActor func testAFingerOnAPinnedMessage() {
-        start("--light", "--pin")
+        start("--light", "--pin", "--long-film")
         openDrawer()
         tap("Everything Markdown can do")
         let box = app.textViews["message"]
@@ -156,9 +156,13 @@ final class SendTests: Walk {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 60)), withVelocity: 100, thenHoldForDuration: 0.3)
         let rows = film("a finger")
-        for (old, new) in zip(rows, rows.dropFirst()) where old[0] > 900 {
+        // Until the text field is down, the chat goes with it
+        guard let low = rows.last?[2], let settled = rows.firstIndex(where: { abs($0[2] - low) < 1.5 }) else { return XCTFail("The message is not in the chat") }
+        let after = rows[settled...]
+        for (old, new) in zip(after, after.dropFirst()) {
             XCTAssertLessThan(abs(new[1] - old[1]), 90, "The chat jumps at \(Int(new[0])) ms")
         }
+        XCTAssertGreaterThan(after.map { $0[1] }.max() ?? 0, rows[settled][1] + 20, "The finger did not move the chat")
         picture("pin 4 after a finger")
     }
 

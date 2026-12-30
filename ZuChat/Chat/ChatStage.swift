@@ -314,7 +314,8 @@ final class StageController: UIViewController {
         }
         filming?.cancel()
         filming = Task {
-            try? await Task.sleep(for: .seconds(6))
+            // Longer where a finger comes into it, which takes its time on a slow Mac
+            try? await Task.sleep(for: .seconds(CommandLine.arguments.contains("--long-film") ? 15 : 6))
             guard !Task.isCancelled else { return }
             camera.stop()
             try? frames.joined(separator: "\n").write(toFile: folder + "/sent.txt", atomically: true, encoding: .utf8)

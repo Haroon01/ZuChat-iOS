@@ -1,5 +1,7 @@
 # Plan for v0.2
 
+ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
+
 What is wanted for v0.2. The details are not all designed yet. Apart from the last section, none of it belongs in v0.1; that plan is [next.md](next.md).
 
 | # | Item | Notes |
@@ -28,6 +30,7 @@ What is wanted for v0.2. The details are not all designed yet. Apart from the la
 | 22 | Questions one at a time | The assistant's questions come as one card each, and the answers are sent together. See below |
 | 23 | Ask User on by default | The assistant can ask questions without the tool being turned on first. See below |
 | 24 | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |
+| 25 | First open | A short setup, or restoring a backup. See below |
 
 Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, suggested replies and tapping a time to start a timer.
 
@@ -143,7 +146,7 @@ The question tool exists, with single and multiple choice and typed answers. All
 
 ## Simple setup of an assistant (24)
 
-The instructions are built from these fields. All can be left empty. The fields are empty, without text in them. Only the last one has a line above it: "For example, films you have watched or want to watch." Elsewhere the wording names no country and no hobby.
+The instructions are built from these fields. All can be left empty. The fields are empty, without text in them. Only the last one has a line above it: "For example, movies you have watched or want to watch." Elsewhere the wording names no hobby.
 
 | Field | Wording |
 |---|---|
@@ -157,6 +160,18 @@ The instructions are built from these fields. All can be left empty. The fields 
 - An "Advanced" row holds "See What's Sent" and "Write It Myself". The second shows the raw instructions. An assistant that has instructions now starts there, and nothing of it is rewritten.
 - "See What's Sent" shows what is built before it is used.
 - A restored backup from before this, or from Android, has no filled-in fields. Its assistants open in "Write It Myself", showing the instructions exactly as they were written.
+
+## First open (25)
+
+1. Welcome: the logo, "Your assistants, on your iPhone.", "Get Started" and "Restore a Backup".
+2. "Connect OpenRouter": the key, checked at once, and "Get a key". It says when the key does not work or has no credit.
+3. "Set Up Your First Assistant": the questions and switches of 24, with "Advanced", and "Skip".
+
+Then a new chat, with a model already chosen.
+
+- Restoring goes from the first screen to the file and then into the app. After it, the folder for automatic backups (1) is chosen again.
+- No tour, and no permissions asked before they are needed.
+- The look is that of the mockup "ZuChat first open".
 
 ## For v0.1: the header is hard to read
 

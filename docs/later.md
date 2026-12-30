@@ -86,3 +86,16 @@ To take care of when it is built:
 - The credit is updated after each reply.
 - It stays as it is, credit included, while the low credit warning (12) shows.
 - To take care of: with the keyboard open there is no free space below the box, so the line is hidden.
+
+## For v0.1: the header is hard to read
+
+Not part of v0.2: it affects the app as it is now. Agreed on 30 December 2026, not yet built. It is noted here so that the v0.1 work is not disturbed; [next.md](next.md) does not have it yet.
+
+The small line under the assistant's name is grey, and the chat behind it can still be read.
+
+1. Try the top edge effect of iOS again first. It is turned off in `ChatScroll`, and `TopBlur` took its place because it did not start properly in a new chat.
+2. If the own blur stays: keep its shade nearly solid down to the bottom of the pill, and fade it out just below.
+3. The small line (`ContextLabel`) in the main text colour at 75 to 80%, medium weight. The orange near a full context stays.
+4. The size stays.
+
+To check with a long reply scrolled under the header, in light and dark mode.

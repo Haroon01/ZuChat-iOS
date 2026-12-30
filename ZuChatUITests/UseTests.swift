@@ -215,15 +215,16 @@ final class UseTests: Walk {
         swipe(chart, 80, 300)
         app.buttons["Pin"].tap()
         Thread.sleep(forTimeInterval: 2)
-        let today = app.staticTexts["Today"].firstMatch
-        XCTAssertLessThan(chart.frame.minY, today.frame.minY, "The chat was not pinned")
+        // The newest of the other chats
+        let flag = chat("Photo of a flag")
+        XCTAssertLessThan(chart.frame.minY, flag.frame.minY, "The chat was not pinned")
         swipe(laptop, 270, 900)
         Thread.sleep(forTimeInterval: 2)
-        XCTAssertLessThan(laptop.frame.minY, today.frame.minY, "The long swipe did not pin the chat")
+        XCTAssertLessThan(laptop.frame.minY, flag.frame.minY, "The long swipe did not pin the chat")
         picture("use 58 pinned by swipes")
         swipe(laptop, 270, 900)
         Thread.sleep(forTimeInterval: 2)
-        XCTAssertGreaterThan(laptop.frame.minY, today.frame.minY, "The long swipe did not unpin the chat")
+        XCTAssertGreaterThan(laptop.frame.minY, flag.frame.minY, "The long swipe did not unpin the chat")
         // An ordinary swipe still closes the list
         swipe(laptop, -250, 900)
         XCTAssertTrue(app.buttons["Conversation list"].isHittable, "The list did not close")
@@ -933,16 +934,17 @@ final class UseTests: Walk {
     }
 
     /// Pulls the message box down with the keyboard and compares the way of the finger with that of the box
-    @MainActor private func pull(from place: CGVector, _ name: String) {
+    @MainActor private func pull(from element: XCUIElement, _ name: String) {
         forget("pull.txt")
         let box = app.textViews["message"]
         box.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
         Thread.sleep(forTimeInterval: 1.5)
-        let from = box.coordinate(withNormalizedOffset: place)
+        let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 260)), withVelocity: 250, thenHoldForDuration: 0.3)
         let rows = (written("pull.txt") ?? "").split(separator: "\n").map { $0.split(separator: " ").compactMap { Double($0) } }
         print("PULL \(name): " + rows.map { "\($0)" }.joined(separator: " "))
+        print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
         guard let first = rows.first, let last = rows.last, rows.count > 20 else { return XCTFail("\(name): the pull did not start") }
         let gaps = rows.map { ($0[1] - first[1]) - ($0[0] - first[0]) }
         XCTAssertGreaterThan(last[1] - first[1], 120, "\(name): the box did not move")
@@ -955,9 +957,28 @@ final class UseTests: Walk {
         start("--light")
         openDrawer()
         tap("Everything Markdown can do")
-        pull(from: CGVector(dx: 0.5, dy: 0.5), "text")
+        pull(from: app.textViews["message"], "text")
         picture("pull 1 closed")
-        pull(from: CGVector(dx: 0.5, dy: 1.6), "buttons")
+        pull(from: modelPill, "model")
+        XCTAssertFalse(app.staticTexts["Select Model"].exists || app.buttons["XHigh"].exists, "The swipe also pressed the button")
+        pull(from: plus, "plus")
+        XCTAssertFalse(app.buttons["Compress History"].exists, "The swipe also pressed the button")
+    }
+
+    @MainActor private var modelPill: XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch }
+    @MainActor private var plus: XCUIElement { app.buttons.matching(identifier: "More options").allElementsBoundByIndex.last { $0.isHittable && $0.frame.minY > 300 } ?? app.buttons["More options"].firstMatch }
+
+    /// The box can be swiped up from its buttons as well, which do nothing then
+    @MainActor func testSwipingUpFromTheButtons() {
+        for (name, element) in [("model", { self.modelPill }), ("plus", { self.plus })] {
+            start("--light")
+            let from = element().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -200)), withVelocity: 300, thenHoldForDuration: 0.1)
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "\(name): the keyboard did not open")
+            print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
+            XCTAssertFalse(app.staticTexts["Select Model"].exists || app.buttons["XHigh"].exists || app.buttons["Compress History"].exists, "\(name): the swipe also pressed the button")
+            picture("use 18 swipe up from \(name)")
+        }
     }
 
     @MainActor func testSafeMode() {

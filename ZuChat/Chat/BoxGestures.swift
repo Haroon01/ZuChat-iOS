@@ -183,6 +183,7 @@ struct BoxGestures: UIViewRepresentable {
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard isActive(), let window = pan.view as? UIWindow, let box, box.window != nil, window.rootViewController?.presentedViewController == nil else { return false }
             began = touch.timestamp
+            button.found(touch)
             return box.convert(box.bounds, to: window).contains(touch.location(in: window))
         }
 
@@ -217,9 +218,13 @@ struct BoxGestures: UIViewRepresentable {
 
         /// Near the cursor the magnifier of iOS takes a finger at once. A swipe still moves the box; only a finger that rests moves the cursor.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-            guard isQuick, !(other is UIPanGestureRecognizer && other.view is UIScrollView), let text = (pan.view as? UIWindow)?.firstText else { return false }
+            guard isQuick else { return false }
+            if button.isHeld(by: other) { return true }
+            guard !(other is UIPanGestureRecognizer && other.view is UIScrollView), let text = (pan.view as? UIWindow)?.firstText else { return false }
             return other.view?.isDescendant(of: text) == true
         }
+
+        private let button = ButtonUnderFinger()
 
         private func takeFromCursor() {
             guard let text = (pan.view as? UIWindow)?.firstText else { return }
@@ -240,6 +245,7 @@ struct BoxGestures: UIViewRepresentable {
             case .began:
                 pan.setTranslation(.zero, in: pan.view)
                 takeFromCursor()
+                button.letGo()
                 motion.isTouched(true)
                 if !shrinks { motion.beginLift() }
                 #if DEBUG
@@ -286,6 +292,7 @@ struct BoxGestures: UIViewRepresentable {
             scrollsToTop = false
             panGestureRecognizer.maximumNumberOfTouches = 1
             panGestureRecognizer.startsAfter(Self.slack)
+            panGestureRecognizer.addTarget(self, action: #selector(started))
             for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidChangeFrameNotification] {
                 NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved), name: name, object: nil)
             }
@@ -305,6 +312,8 @@ struct BoxGestures: UIViewRepresentable {
             guard isActive(), recognizer === panGestureRecognizer, let window, let box else { return false }
             let place = touch.location(in: window), frame = box.convert(box.bounds, to: window)
             let isInside = frame.contains(place)
+            began = touch.timestamp
+            button.found(touch)
             let padding = Self.padding(from: place.y, to: keyboardTop ?? frame.maxY, isOnBox: isInside)
             var view: UIView? = self
             while let current = view {
@@ -321,6 +330,15 @@ struct BoxGestures: UIViewRepresentable {
             // Long text scrolls back to its start first
             return text.contentOffset.y <= 1
         }
+
+        private var began = 0.0
+        private let button = ButtonUnderFinger()
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            recognizer === panGestureRecognizer && ProcessInfo.processInfo.systemUptime - began < 0.3 && button.isHeld(by: other)
+        }
+
+        @objc private func started() { if panGestureRecognizer.state == .began { button.letGo() } }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
             // The list behind the box and the text in it wait until it is clear that this is no pull
@@ -353,6 +371,40 @@ struct BoxGestures: UIViewRepresentable {
             samples.append("\(Int(finger)) \(Int(top)) \(Int(keyboardTop ?? 0))")
         }
         #endif
+    }
+}
+
+/// A button with a menu takes the finger as soon as it comes down, and no swipe could begin there. A quick swipe takes it from the button;
+/// a finger that rests opens the menu.
+@MainActor private final class ButtonUnderFinger {
+    private weak var view: UIView?
+    private var holding: [UIGestureRecognizer] = []
+
+    func found(_ touch: UITouch) {
+        holding = []
+        view = touch.view
+        while let current = view, !(current is UIControl) { view = current.superview }
+        #if DEBUG
+        Diary.note("touch on \(touch.view.map { String(describing: type(of: $0)) } ?? "nothing"), button \(view.map { String(describing: type(of: $0)) } ?? "none")")
+        #endif
+    }
+
+    func isHeld(by other: UIGestureRecognizer) -> Bool {
+        #if DEBUG
+        Diary.note("beside \(type(of: other)) \(other.state.rawValue) of \(other.view.map { String(describing: type(of: $0)) } ?? "nothing")")
+        #endif
+        guard let view, !(other is UIPanGestureRecognizer), other.view?.isDescendant(of: view) == true else { return false }
+        if !holding.contains(other) { holding.append(other) }
+        return true
+    }
+
+    /// As if the finger had never been on it
+    func letGo() {
+        for other in holding where other.state == .began || other.state == .changed {
+            other.isEnabled = false
+            other.isEnabled = true
+        }
+        holding = []
     }
 }
 

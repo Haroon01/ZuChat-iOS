@@ -12,6 +12,13 @@ A running list for later releases. Nothing here is agreed or designed yet, and n
 | 6 | A tool for the location | For questions about what is nearby |
 | 7 | Image generation | Needs models that do not only write text, which v0.1 leaves out. Costs more |
 | 8 | Automatic backup | To a folder of your choice, as often as you choose. See below |
+| 9 | Say when a reply was cut off | At the model's length limit, "Reply cut off" with a Continue button. The reason is read from OpenRouter already, and nothing seems to show it |
+| 10 | Retry on a failed reply | A button where the reply should be, instead of an alert and then Regenerate |
+| 11 | Offline notice | "No connection" before sending, with the text kept until the iPhone is online again |
+| 12 | Copy a table | In one step, pasting cleanly into Numbers or Notes |
+| 13 | Remember the place in a chat | A long chat opens where it was being read, not at its end |
+| 14 | Jump between your messages | Hold the down arrow to reach the question before, in a long chat |
+| 15 | Mark unread replies | A dot in the sidebar for a reply that finished while another chat was open |
 
 Turned down: web search (too expensive) and Siri integration.
 

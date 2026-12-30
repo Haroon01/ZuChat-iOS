@@ -121,7 +121,7 @@ jobs:
           (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
           only=(); for t in testSwipesDoNotLockTheApp testPagesLeaveTheDrawerOpen testSwipingUpOpensTheKeyboard testTheChatMovesWithTheBox testBarsWhileSwipingBack testAssistantPanel testArrowAndTimes testTheBoxLeavesTheChatInPlace testTappingTheBoxKeepsThePlace testFlickingTheDrawer testOtherColours testThinkingOpensDownwards testScrollingClosesTheKeyboard testStretchingTheMessageBox testASweepStopsAtTheKeyboard testGlassAfterManySwipes testBarsOfTheDrawer testPinningWithASwipe testScreenCorners testMenuOfALongMessage testSelectingInABubble testModelFolders testTheHeaderOpensTheAssistant testSearchFiltersTheDrawer; do only+=("-only-testing:ZuChatUITests/UseTests/$t"); done; only+=(-only-testing:ZuChatUITests/SendTests)
           # "only: UseTests/testA SendTests/testB" at the end of a message runs just those
-          case "$MESSAGE" in *"only: "*) only=(); for t in $(echo "${MESSAGE##*only: }" | tr -cd 'A-Za-z/ '); do only+=("-only-testing:ZuChatUITests/$t"); done ;; esac
+          case "$MESSAGE" in *"only: "*) only=(); for t in $(echo "${MESSAGE##*only: }" | head -1 | tr -cd 'A-Za-z0-9/ '); do only+=("-only-testing:ZuChatUITests/$t"); done ;; esac
           case "$MESSAGE" in *"[video]"*) (sleep 60; until xcrun simctl listapps booted 2>/dev/null | grep -q com.hrn.zuchat.uitests; do sleep 1; done; exec xcrun simctl io booted recordVideo --codec h264 -f out/video.mp4) > /dev/null 2>&1 & ;; esac
           # What keeps the app busy, should a test take too long
           (sleep 200; for i in 1 2 3 4 5 6; do sample ZuChat 2 -file "out/sample-$i.txt" > /dev/null 2>&1; ps -axo %cpu,comm | grep '/ZuChat$' >> out/cpu.txt; sleep 45; done) &
@@ -134,6 +134,8 @@ jobs:
           (cd shots && zip -qr ../out/screenshots.zip .) || true
           rm -rf out/tests.xcresult
           grep -q 'TEST SUCCEEDED' out/build.log
+          # A test that was asked for and never ran must not count as passed
+          for t in "${only[@]}"; do t=${t#-only-testing:ZuChatUITests/}; grep -qE "Test Case '-\[ZuChatUITests\.${t/\// }[] ].*passed" out/build.log || { echo "error: $t did not run"; exit 1; }; done
       - name: Keep the results with this run
         if: always()
         uses: actions/upload-artifact@v4

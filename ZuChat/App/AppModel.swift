@@ -57,6 +57,17 @@ enum Route: Hashable {
         show(engine.newChat(folder: folder))
     }
 
+    /// Takes along what was typed in a new chat, as the ghost may be thought of only then
+    func newTemporaryChat() {
+        if editing != nil { endEditing() }
+        let old = session, new = engine.newChat(folder: folder, temporary: true)
+        if !old.isSaved {
+            (new.draft, new.attachments) = (old.draft, old.attachments)
+            (old.draft, old.attachments) = ("", [])
+        }
+        show(new)
+    }
+
     func open(_ id: ID, at message: ID? = nil, keepsDrawer: Bool = false) async {
         guard let session = await engine.open(id) else { return }
         target = message
@@ -121,12 +132,6 @@ enum Route: Hashable {
         } else { show(engine.newChat(), keepsDrawer: true) }
     }
 
-    func deleteChat(_ id: ID) {
-        let isShown = id == session.id
-        remove([id])
-        if isShown { show(session) }
-    }
-
     /// Deletes chats from a list, which stays open. For a few seconds they can come back.
     func remove(_ ids: [ID]) {
         engine.remove(ids)
@@ -169,11 +174,11 @@ enum Route: Hashable {
         session = engine.newChat()
     }
 
-    /// Keeps what was typed but not sent, in case iOS ends the app
+    /// Keeps what was typed but not sent, in case iOS ends the app. Nothing of a temporary chat.
     func saveDrafts() {
         guard editing == nil else { return }
         for other in engine.sessions.values where other.isSaved { drafts.texts[other.id] = other.draft.nonBlank }
-        drafts.new = session.isSaved ? nil : session.draft.nonBlank
+        drafts.new = session.isSaved || session.isTemporary ? nil : session.draft.nonBlank
         drafts.open = session.isSaved && session.draft.nonBlank != nil ? session.id : nil
         drafts.save()
     }

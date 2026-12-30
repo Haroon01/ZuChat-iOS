@@ -65,3 +65,13 @@ extension String {
     /// nil when blank
     public var nonBlank: String? { isBlank ? nil : self }
 }
+
+extension Character {
+    /// Shown as a picture, however many parts it has. Digits and signs such as © only count in their colourful form.
+    public var isEmoji: Bool {
+        guard let first = unicodeScalars.first, first.properties.isEmoji else { return false }
+        // Half a flag is a letter
+        if (0x1F1E6...0x1F1FF).contains(first.value) { return unicodeScalars.count == 2 }
+        return first.properties.isEmojiPresentation || unicodeScalars.dropFirst().contains { $0.value == 0xFE0F || $0.properties.isEmojiModifier }
+    }
+}

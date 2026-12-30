@@ -97,4 +97,11 @@ struct TextTests {
         #expect(MemoryFile.normalize("/../a.md") == nil)
         #expect(MemoryFile.normalize("/a.txt") == nil)
     }
+
+    @Test func emoji() {
+        for emoji in ["🙂", "🇬🇧", "👨‍👩‍👧‍👦", "👋🏽", "☝🏽", "❤️", "1️⃣", "🏳️‍🌈", "©️", "🏴󠁧󠁢󠁳󠁣󠁴󠁿"] {
+            #expect(emoji.count == 1 && emoji.last?.isEmoji == true, "\(emoji)")
+        }
+        for other in ["a", "1", "#", "©", " ", "é", "🇬", "ß"] { #expect(other.last?.isEmoji == false, "\(other)") }
+    }
 }

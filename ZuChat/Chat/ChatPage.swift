@@ -29,11 +29,16 @@ struct ChatPage: View {
         }
         ToolbarItem(placement: .principal) { who(assistant) }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button("New conversation", systemImage: "square.and.pencil") { app.newChat() }
-            Menu("More options", systemImage: "ellipsis") {
-                Button("Delete", systemImage: "trash", role: .destructive) { app.deleteChat(session.id) }
+            Button {
+                if session.isTemporary { withAnimation { engine.keep(session) } } else { app.newTemporaryChat() }
+            } label: {
+                Label {
+                    Text(session.isTemporary ? "Save Chat" : "Temporary Chat")
+                } icon: {
+                    Image(session.isTemporary ? "ghost.slash" : "ghost").contentTransition(.symbolEffect(.replace))
+                }
             }
-            .disabled(session.chat.nodes.isEmpty)
+            Button("New conversation", systemImage: "square.and.pencil") { app.newChat() }
         }
     }
 

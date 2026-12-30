@@ -214,8 +214,9 @@ struct MessageRow: View {
             },
             Entry(title: "Edit", symbol: "pencil", action: edit),
             Entry(title: "Regenerate", symbol: "arrow.clockwise", isOff: session.isRunning) { engine.regenerate(message.id, in: session) },
+        ] + (session.isTemporary ? [] : [
             Entry(title: "Create a fork", symbol: "arrow.triangle.branch") { if let fork = engine.fork(message.id, in: session) { app.show(fork) } },
-        ])]
+        ]))]
         if node.messages.count > 1 {
             result.append(Entries(title: "Version \(node.selected + 1) of \(node.messages.count)", items: [
                 Entry(title: "Previous version", symbol: "chevron.left", isOff: node.selected == 0) { withAnimation { engine.select(node.selected - 1, of: node.id, in: session) } },

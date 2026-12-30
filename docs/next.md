@@ -347,11 +347,10 @@ What is there now: an alert with a bare text field (`textPrompt` in `AvatarEdito
 
 The small line under the assistant's name is grey, and the chat behind it can still be read.
 
-1. The top edge effect of iOS is tried again first. It is turned off in `ChatScroll`, and `TopBlur` took its place because it did not start properly in a new chat.
-2. If the own blur stays, its shade is nearly solid down to the bottom of the pill, and fades out just below.
-3. The small line (`ContextLabel`) is in the main text colour at 75 to 80%, medium weight. The orange near a full context stays, and so does the size.
+- The top edge effect of iOS is back, in its hard style, which the pages of the settings have as well. It had been replaced by a blur of the app (`TopBlur`, now gone), as it did not start properly in a new chat. That works now. Compared on 30 December 2026 in a long and a new chat: with the soft style, words just below the pill could still be read.
+- The small line (`ContextLabel`) is in the main text colour at 78%, medium weight. The orange near a full context stays, and so does the size.
 
-To check with a long reply scrolled under it, in light and dark mode, and in a new chat , and over moving colours (`testTheBar…` in `UseTests`).
+Pictures: `testTheBarOverAChat` in light and dark, `testTheBarOverANewChat` and `testTheBarOverMovingColours`.
 
 ## The readme
 

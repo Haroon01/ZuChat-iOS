@@ -267,48 +267,40 @@ final class UseTests: Walk {
         picture("use 67 menu in a new chat")
     }
 
-    /// What is under the bar at the top: the app's own cover, and the two of iOS to compare it with
-    private static let covers = [("own", []), ("soft", ["--edge"]), ("hard", ["--edge", "--hard"])]
-
     /// The bar can be read above whatever is scrolled under it
-    @MainActor func testTheBarOverAChat() { looksAtTheBar("light") }
-
-    @MainActor func testTheBarOverAChatInTheDark() { looksAtTheBar("dark") }
-
-    @MainActor private func looksAtTheBar(_ scheme: String) {
-        for (name, look) in Self.covers {
-            start(["--" + scheme] + look)
+    @MainActor func testTheBarOverAChat() {
+        for scheme in ["light", "dark"] {
+            start("--" + scheme)
             openDrawer()
             tap("Everything Markdown can do")
             Thread.sleep(forTimeInterval: 1.5)
             for part in 1...2 {
-                picture("bar \(name) \(scheme) \(part)")
+                picture("bar \(scheme) \(part)")
                 app.swipeDown(velocity: .slow)
             }
             app.terminate()
         }
     }
 
-    /// The same in a new chat, which never was at its start
+    /// Also in a new chat, which never was at its start
     @MainActor func testTheBarOverANewChat() {
-        for (name, look) in Self.covers {
-            start(["--dark"] + look)
-            for text in ["First", "Second"] { send(text) }
-            picture("bar \(name) new chat")
-            app.terminate()
+        start("--dark")
+        for text in ["First", "Second"] {
+            send(text)
+            picture("bar new chat \(text)")
         }
     }
 
-    /// Colours that move behind the chat are not cut off at the bar
     @MainActor func testTheBarOverMovingColours() {
-        for (name, look) in Self.covers {
-            start(["--light"] + look)
-            openDrawer()
-            tap("Pancakes for four")
-            send("And for eight?")
-            picture("bar \(name) moving colours")
-            app.terminate()
-        }
+        start("--light")
+        openDrawer()
+        app.buttons["Default Assistant"].firstMatch.tap()
+        tap("Cook")
+        Thread.sleep(forTimeInterval: 1)
+        openDrawer()
+        tap("Pancakes for four")
+        send("And for eight?")
+        picture("bar moving colours")
     }
 
     @MainActor private func send(_ text: String) {

@@ -8,7 +8,6 @@ import ZuChatCore
 struct ChatStage: UIViewControllerRepresentable {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
-    @Environment(\.theme) private var theme
     let session: Session
     let motion: BoxMotion
 
@@ -24,8 +23,6 @@ struct ChatStage: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: StageController, context: Context) {
-        controller.veil.color = UIColor(theme.background)
-        controller.veil.isThin = engine.settings.assistant(session.chat.assistantID).gradient
         controller.isTemporary = session.isTemporary
     }
 
@@ -43,7 +40,6 @@ final class StageController: UIViewController {
     private let sign = UIStackView()
     /// The sign lies in it, and fades with it under a tall box
     private let note = UIView()
-    let veil = TopBlur()
     /// Shows its content at the same place as the chat does, but above the box
     private let sky = UIView()
     private let motion: BoxMotion
@@ -88,8 +84,7 @@ final class StageController: UIViewController {
         sky.clipsToBounds = false
         note.isUserInteractionEnabled = false
         note.addSubview(sign)
-        veil.isHidden = true
-        for part in [scroll, veil, note, carrier, sky] { view.addSubview(part) }
+        for part in [scroll, note, carrier, sky] { view.addSubview(part) }
         rows.didMove(toParent: self)
         box.didMove(toParent: self)
         scroll.onScroll = { [weak self] in self?.follow() }
@@ -115,7 +110,6 @@ final class StageController: UIViewController {
             sky.frame = bounds
             note.frame = bounds
         }
-        veil.frame = CGRect(x: 0, y: 0, width: bounds.width, height: view.safeAreaInsets.top + 18)
         scroll.settle(in: bounds, head: view.safeAreaInsets.top, cover: cover)
         follow()
         placeSign()
@@ -228,10 +222,6 @@ final class StageController: UIViewController {
 
     private func follow() {
         if sky.bounds.origin != scroll.contentOffset { sky.bounds.origin = scroll.contentOffset }
-        #if DEBUG
-        if CommandLine.arguments.contains("--edge") { return }
-        #endif
-        veil.covers(scroll.underBar)
     }
 
     // MARK: A message on its way into the chat

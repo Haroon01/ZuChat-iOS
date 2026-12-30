@@ -143,16 +143,16 @@ The question tool exists, with single and multiple choice and typed answers. All
 
 ## Simple setup of an assistant (24)
 
-The instructions are built from these fields. All can be left empty. They have no example text in them, and the wording names no country and no hobby.
+The instructions are built from these fields. All can be left empty. The fields are empty, without text in them. Only the last one has a line above it: "For example, films you have watched or want to watch." Elsewhere the wording names no country and no hobby.
 
 | Field | Wording |
 |---|---|
-| Role | "What can I help with?" |
+| Role | "What is my role?" |
 | Personality and tone | "How should I sound?" |
 | About the user | "Anything I should know about you?" |
-| Things that change with time | "Anything on the go right now?" |
+| Things that change with time | "What should I keep track of?" |
 
-- "Anything on the go right now?" holds a short list, one item to a line, with the date it was last changed. The assistant can propose a change, which is made only when approved.
+- "What should I keep track of?" holds a short list, one item to a line, with the date it was last changed. The assistant can propose a change, which is made only when approved.
 - Switches: "Follow-up Questions", "Less Praise" and "Fewer Emoji". With follow-ups off, the instructions strictly forbid offers and questions at the end of a reply. A question that is needed to do the task can still be asked with Ask User (22, 23).
 - An "Advanced" row holds "See What's Sent" and "Write It Myself". The second shows the raw instructions. An assistant that has instructions now starts there, and nothing of it is rewritten.
 - "See What's Sent" shows what is built before it is used.

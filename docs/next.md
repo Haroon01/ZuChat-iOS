@@ -197,6 +197,8 @@ Tried on 30 December 2026: `GET https://openrouter.ai/api/v1/models/<id>/endpoin
 
 On that day: 491 models, about 1 MB. For 11:
 
-- 93 of them end in `:batch`. They are for jobs that are answered later and cannot chat: `endpoints` of a model in the list says `/api/v1/batches` and not `/api/v1/chat/completions`. All without the latter are left out, which goes by that field and not by the name. No other model lacks it.
+- 93 of them end in `:batch`. They are for jobs that are answered later and cannot chat: `endpoints` of a model in the list says `/api/v1/batches` and not `/api/v1/chat/completions`. For now they are hidden everywhere, as if they did not exist: not in the sheet, the search, the favourites or the number of models. No other model lacks chat.
+- That may change, so nothing about them is thrown away. The whole list is kept as it came, each model knows what it can be used for (`canChat`, `isBatch`, read from `endpoints` and not from the name), and one single place decides what is shown. Showing them later is then a change of that one line, and sending to them a new kind of request beside `ChatCompletions`.
+- What a batch would need, should it come: `POST /api/v1/batches` with `endpoint`, `model` (without `:batch`) and `requests`, a list of `custom_id` and the usual body of a chat; one is enough. Then `GET /api/v1/batches/<id>` until it is done, within 24 hours. No streaming and no web search, and each step of a tool is a batch of its own. About half the price.
 - `:free` (14) and `:tee` (27) are left in, as they are models of their own with another price or place.
 - Some have an `expiration_date`, after which they are taken away.

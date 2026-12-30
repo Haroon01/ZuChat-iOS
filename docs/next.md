@@ -22,7 +22,7 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 16 | Apple's model on the iPhone can be chosen to write the titles of chats | An option, not the default. Not for summaries of long chats. Details below |
 | 17 | At the top right of a chat: a ghost for a temporary chat, and New Chat to the right of it. The "..." goes | Agreed, details below |
 | 18 | The small label at the top of a chat shows the assistant's own context window as the limit: "4K / 10K" and not "4K / 1M" | It follows the chat as it grows or is summarised. Details under the context window (10) |
-| 19 | On the page of an assistant, the model under the picture has its friendly name, as in the models sheet | "Gemini 3.1 (Flash Lite)" and not "Google: Gemini 3.1 Flash Lite" or the id (`AssistantsPage`, which shows `model.title`). The same in every other place that names a model: the row for the model below it (`ModelField`), the Models page, the line at the top of the menu when a reply is held (`MessageRow`) and the statistics, where they name models. One property on `Model` for it, `ModelName(model)?.title ?? model.title`, in place of the copies |
+| 19 | Everywhere in the app, a model has its friendly name, "Gemini 3.1 (Flash Lite)", and never the raw one of OpenRouter, "Google: Gemini 3.1 Flash Lite" or `google/gemini-3.1-flash-lite` | Noticed on the page of an assistant, under the picture. One place decides the name. Details below |
 | 20 | "Choose Emoji" opens a screen for picking an emoji, in place of the alert with a text field | Details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
@@ -278,6 +278,32 @@ How it is meant to work:
 - Saving writes the whole chat with its files, puts it at the top of the sidebar and gives it a title. It also works while a reply is being written. From then on it counts for memory as any other.
 - Temporary is about this iPhone: OpenRouter and the company of the model get the messages as in any chat.
 - Tests: not in the sidebar, the database or the search; gone after leaving it, with its files; still there after the sidebar was open; saved with all messages, also during a reply. Tests that use "More options" have to follow.
+
+## Friendly names of models (19)
+
+One place, set once: `Model.title` in the core gives the friendly name itself, made by `ModelName`, and the name of OpenRouter only where that cannot take it apart. A change of how models are called is then a change there and nowhere else. It is a property of the model and not a global variable, as each model has its own name.
+
+- `Model.name` and `Model.slug` are the raw ones. The interface does not use them for text any more: `slug` only for the icon, the requests and the search, `name` only to make the friendly one.
+- `ModelName(model)?.title ?? model.title` in `ModelPicker` and wherever else it was copied becomes `model.title`.
+- A second function for a model that is no longer there, from the raw name or id saved with a message or in the statistics, by the same rules. Saved data is not changed, so a later change of the names also counts for old chats.
+- The name is worked out once per model and kept, as long lists ask for it while scrolling.
+
+To go through, one by one:
+
+| Place | Now |
+|---|---|
+| Page of an assistant, under the picture (`AssistantsPage`) | `model.title`, raw |
+| Rows that choose a model (`ModelField`): assistants, Models page | `model.title`, raw |
+| Top of the menu when a reply is held (`MessageRow`) | `model.title` or `modelName`, raw |
+| Statistics, "By model" (`Statistics.swift`) | `name`, or the id if the model is gone |
+| Errors that name a model, as in `Requests.swift` | `name`, raw |
+| Pill in the text field (6), alert for an offline model (13) | New, with `title` from the start |
+| Models sheet and favourites (`ModelPicker`, `ModelFolder`) | Friendly already |
+
+- When two models in the models sheet come to the same friendly name, they keep their full names there, as now (`ModelFolder`), so that they can be told apart.
+- The search still finds a model by its raw name and id as well.
+- `{{model_name}}` in instructions is not part of the interface: it is sent to the model, and stays as it is.
+- Tests: the friendly name from a model, from a saved name and from an id alone; and one that goes through the source of the app and fails if a view shows `model.name` or `modelName` as text, so that it does not creep back.
 
 ## Choosing an emoji (20)
 

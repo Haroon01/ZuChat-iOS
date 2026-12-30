@@ -125,6 +125,8 @@ extension Double {
 struct ContextLabel: View {
     @Environment(Engine.self) private var engine
     let session: Session
+    /// Grey is too faint above a chat
+    private let quiet = AnyShapeStyle(Color.primary.opacity(0.78))
 
     var body: some View {
         let use = engine.context(of: session), tokens = use.tokens, limit = use.window.limit
@@ -132,10 +134,10 @@ struct ContextLabel: View {
         let isFilling = use.window.isMax && limit > 0 && Double(tokens) > Double(limit) * 0.8
         if tokens > 0 {
             HStack(spacing: 4) {
-                Text(limit > 0 ? "\(tokens.short) / \(limit.short)" : "\(tokens.short) tokens").foregroundStyle(isFilling ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                if let cost = engine.cost(of: session.chat) { Text("· " + cost.total.dollars).foregroundStyle(.secondary) }
+                Text(limit > 0 ? "\(tokens.short) / \(limit.short)" : "\(tokens.short) tokens").foregroundStyle(isFilling ? AnyShapeStyle(.orange) : quiet)
+                if let cost = engine.cost(of: session.chat) { Text("· " + cost.total.dollars).foregroundStyle(quiet) }
             }
-            .font(.caption)
+            .font(.caption.weight(.medium))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.8)

@@ -64,11 +64,12 @@ final class BlurView: UIVisualEffectView {
     }
 }
 
-/// What scrolls away under the bar gets out of focus and fades. The one of iOS begins only once a new chat was at its very start again.
+/// What scrolls away under the bar is covered down to the end of its buttons, and fades just below them, so that what stands in the bar can be
+/// read. The one of iOS begins only once a new chat was at its very start again.
 final class TopBlur: UIView {
     private let blur = BlurView()
-    private let shape = Ramp([.black, .black, .clear], at: [0, 0.6, 1])
-    private let tint = Ramp([], at: [0, 0.55, 1])
+    private let shape = Ramp([.black, .black, .clear])
+    private let tint = Ramp([])
 
     init() {
         super.init(frame: .zero)
@@ -83,23 +84,45 @@ final class TopBlur: UIView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     var color = UIColor.clear {
-        didSet { tint.colors = [color.withAlphaComponent(0.8), color.withAlphaComponent(0.55), color.withAlphaComponent(0)] }
+        didSet { if color != oldValue { shade() } }
+    }
+    /// Moving colours behind the chat go on behind the bar
+    var isThin = false {
+        didSet { if isThin != oldValue { shade() } }
+    }
+    /// How much of its end it fades over
+    var fade = 22.0
+
+    private func shade() {
+        let strong = color.withAlphaComponent(isThin ? 0.75 : 0.94)
+        tint.colors = [strong, strong, color.withAlphaComponent(0)]
+    }
+
+    /// Something is this far under the bar. It comes with it, as all of it at once would be seen.
+    func covers(_ distance: Double) {
+        if isHidden == (distance > 0) { isHidden.toggle() }
+        let new = min(1, max(0, distance / fade))
+        if tint.alpha != new { tint.alpha = new }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         for part in [blur, tint] { part.frame = bounds }
         shape.frame = blur.bounds
+        let end = bounds.height > 0 ? max(0, 1 - fade / bounds.height) : 0
+        for part in [shape, tint] { part.places = [0, end, 1] }
     }
 
     private final class Ramp: UIView {
         override static var layerClass: AnyClass { CAGradientLayer.self }
         var colors: [UIColor] { didSet { paint() } }
+        var places: [Double] = [] {
+            didSet { if places != oldValue { (layer as? CAGradientLayer)?.locations = places.map { NSNumber(value: $0) } } }
+        }
 
-        init(_ colors: [UIColor], at places: [Double]) {
+        init(_ colors: [UIColor]) {
             self.colors = colors
             super.init(frame: .zero)
-            (layer as? CAGradientLayer)?.locations = places.map { NSNumber(value: $0) }
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Self, _) in view.paint() }
             paint()
         }

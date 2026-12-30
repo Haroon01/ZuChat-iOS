@@ -109,6 +109,12 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         alwaysBounceVertical = true
         // The stage blurs it below the bar. The box is glass, which needs to see the chat as it is.
         topEdgeEffect.isHidden = true
+        #if DEBUG
+        if CommandLine.arguments.contains("--edge") {
+            topEdgeEffect.isHidden = false
+            topEdgeEffect.style = CommandLine.arguments.contains("--hard") ? .hard : .soft
+        }
+        #endif
         bottomEdgeEffect.isHidden = true
         // Until it is at its place
         alpha = 0
@@ -217,8 +223,8 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     private var reach: Double?
 
     private var first: Double { -head }
-    /// Something is under the bar
-    var isUnderBar: Bool { !rows.isEmpty && contentOffset.y > first + 1 }
+    /// How far the chat is under the bar
+    var underBar: Double { rows.isEmpty ? 0 : max(0, contentOffset.y - first - 1) }
     /// The most that is lifted of a long message, when its menu needs this much room
     func room(besides menu: Double) -> Double { max(150, (bounds.height - head - 34 - menu - 24) / 1.1) }
     /// Where the end of the last message lies on the box

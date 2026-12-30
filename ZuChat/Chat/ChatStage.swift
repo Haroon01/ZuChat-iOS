@@ -25,6 +25,7 @@ struct ChatStage: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: StageController, context: Context) {
         controller.veil.color = UIColor(theme.background)
+        controller.veil.isThin = engine.settings.assistant(session.chat.assistantID).gradient
         controller.isTemporary = session.isTemporary
     }
 
@@ -227,7 +228,10 @@ final class StageController: UIViewController {
 
     private func follow() {
         if sky.bounds.origin != scroll.contentOffset { sky.bounds.origin = scroll.contentOffset }
-        if veil.isHidden == scroll.isUnderBar { veil.isHidden.toggle() }
+        #if DEBUG
+        if CommandLine.arguments.contains("--edge") { return }
+        #endif
+        veil.covers(scroll.underBar)
     }
 
     // MARK: A message on its way into the chat

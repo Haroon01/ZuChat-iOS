@@ -267,6 +267,59 @@ final class UseTests: Walk {
         picture("use 67 menu in a new chat")
     }
 
+    /// What is under the bar at the top: the app's own cover, and the two of iOS to compare it with
+    private static let covers = [("own", []), ("soft", ["--edge"]), ("hard", ["--edge", "--hard"])]
+
+    /// The bar can be read above whatever is scrolled under it
+    @MainActor func testTheBarOverAChat() { looksAtTheBar("light") }
+
+    @MainActor func testTheBarOverAChatInTheDark() { looksAtTheBar("dark") }
+
+    @MainActor private func looksAtTheBar(_ scheme: String) {
+        for (name, look) in Self.covers {
+            start(["--" + scheme] + look)
+            openDrawer()
+            tap("Everything Markdown can do")
+            Thread.sleep(forTimeInterval: 1.5)
+            for part in 1...2 {
+                picture("bar \(name) \(scheme) \(part)")
+                app.swipeDown(velocity: .slow)
+            }
+            app.terminate()
+        }
+    }
+
+    /// The same in a new chat, which never was at its start
+    @MainActor func testTheBarOverANewChat() {
+        for (name, look) in Self.covers {
+            start(["--dark"] + look)
+            for text in ["First", "Second"] { send(text) }
+            picture("bar \(name) new chat")
+            app.terminate()
+        }
+    }
+
+    /// Colours that move behind the chat are not cut off at the bar
+    @MainActor func testTheBarOverMovingColours() {
+        for (name, look) in Self.covers {
+            start(["--light"] + look)
+            openDrawer()
+            tap("Pancakes for four")
+            send("And for eight?")
+            picture("bar \(name) moving colours")
+            app.terminate()
+        }
+    }
+
+    @MainActor private func send(_ text: String) {
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText(text)
+        tap("Send")
+        waitForReply()
+        Thread.sleep(forTimeInterval: 1)
+    }
+
     /// What is being read stays as it is while the reply goes on below
     @MainActor func testReadingWhileTheReplyGrows() {
         start("--light")

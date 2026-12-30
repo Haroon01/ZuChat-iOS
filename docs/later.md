@@ -107,7 +107,7 @@ When the key may not read the balance:
 ## The touches (14 to 16)
 
 - All quiet, without sound, and still when Reduce Motion is on.
-- The ghost is a small muted outline with eyebrows that show how it feels: curious, surprised, worried, bored, happy and, when the chat is closed, sad. It blinks now and then and its eyes follow the text cursor. On send it looks happy and shoots up while the message goes into the chat.
+- The ghost is a small muted outline whose face shows how it feels: curious, surprised, worried, bored, happy and, when the chat is closed, sad. It blinks now and then and its eyes follow the text cursor. On send it looks happy and shoots up while the message goes into the chat.
 
 ## For v0.1: the header is hard to read
 

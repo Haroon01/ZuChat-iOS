@@ -16,6 +16,7 @@ A running list for later releases. Nothing here is agreed or designed yet, and n
 | 10 | Default assistant at a cold start | A setting for the assistant the app opens on. A private assistant cannot be chosen |
 | 11 | Quote a reply | Hold a paragraph and tap Quote, or quote selected words. See below |
 | 12 | Low credit warning, with a link to add credits | A slim line above the message box. See below |
+| 13 | A line under the message box | Small muted text: "AI may get things wrong • Credit: $3.98". See below |
 
 Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, tools for reminders and the location, image generation and suggested replies.
 
@@ -71,3 +72,10 @@ To take care of when it is built:
 - It shows only below an amount the user sets. In dollars, as OpenRouter bills.
 - Once dismissed, it stays away until the balance has dropped much further, such as by half.
 - No alert and no notification, and it never stops a message from being sent.
+
+## The line under the message box (13)
+
+- Centred, small and muted, in the space under the message box.
+- The credit is updated after each reply.
+- To decide: while the low credit warning (12) shows, the credit is left out of this line, so that it is not said twice. After the warning is dismissed it is back, in orange.
+- To take care of: with the keyboard open there is no free space below the box, so the line is hidden.

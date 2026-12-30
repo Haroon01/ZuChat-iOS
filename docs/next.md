@@ -1,6 +1,23 @@
 # Changes to make next
 
-Collected first, then made all at once. All of it is agreed, and nothing has been started.
+Collected first, then made in one go, in seven batches. Each batch has a branch of its own and is merged into `master` once it compiles and its tests pass. One release, v0.1, comes at the end.
+
+| Batch | Changes |
+|---|---|
+| 1. Release and identity | 21, 22, 23, 24 |
+| 2. Sidebar | 1, 4 |
+| 3. Text field and keyboard | 2, 3, 5, 14, 15 |
+| 4. OpenRouter and models | 8, 11, 12, 13, 19 |
+| 5. The model's pill and thinking | 6, 7 |
+| 6. Settings and context | 9, 10, 16, 18 |
+| 7. Temporary chats and emoji | 17, 20 |
+
+Agreed on 30 December 2026, before the start:
+
+- With Apple's model for titles, "Same as above" for memory means the model of the chats, as Apple's model only writes titles.
+- A temporary chat has no "Create a fork": opening the fork would delete the chat it came from.
+- The card at the top of the settings that asks to allow notifications stays.
+- The next version is v0.1.
 
 | # | What is wanted | Notes |
 |---|---|---|

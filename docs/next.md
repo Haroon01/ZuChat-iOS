@@ -11,6 +11,8 @@ Collected first, then made all at once. Nothing here has been started.
 | 5 | Bug: after "Select and Copy", a tap on the text field leaves the message in its form for selecting | Its text then sits about 2 points higher and quotes are a little darker, also after the chat is opened again. Only a touch in the chat ends it (`ChatScroll.touched`); a tap on the text field, opening the sidebar or leaving the chat has to end it too. Not when the selected text only loses the cursor, as Look Up and Share need the message to stay. Seen in picture 62 of `testSelectingInABubble`, which does not check it yet |
 | 6 | The button for the model in the text field shows the model's friendly name beside its icon, in a small pill | The same clean name as in the models menu: `ModelName(model)?.title ?? model.title`, such as "Gemini 3.1 (Flash Lite)". One line; the plus and send buttons keep their place, so a long name ends in "...". The pill is a plain grey fill, not glass. Without a model it says "Select Model". In `Composer` |
 | 7 | The light bulb goes from the text field. The thinking strength is set in the models sheet, or by holding the pill | Agreed, details below |
+| 8 | OpenRouter is the only provider. All the code for having many goes | Wanted. Details below |
+| 9 | The settings are overwhelming, and get a new structure | A mockup was made and waits for a yes. Details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -82,3 +84,40 @@ What stays as it is:
 - Temperature and the other values stay in the settings of the assistant.
 
 This takes away the light bulb button and its sheet with the slider. The slider itself (`ReasoningPicker`) stays, as `ModelsPage` in the settings uses it too. `testSheets` takes a picture of that sheet and has to follow.
+
+## Only OpenRouter (8)
+
+- One page "OpenRouter" in the settings: the API key, whether it works, the balance, a link to openrouter.ai, and removing the key. The key is checked as soon as it is entered, in place of "Test Connection".
+- What goes from the interface: the list of providers, adding, turning off and deleting them, their name, base URL, API path, Response API, past reasoning, Vertex AI, prompt cache, and the request for the balance.
+- What goes from the core: `ClaudeMessages`, `Google` and `Responses`, `Provider.Kind`, `Provider.builtIn`, `QuotaQuery`, and everything that chooses between them. `ChatCompletions` stays, as OpenRouter speaks it. Web Search in the plus menu goes with them: it was never there for OpenRouter (`supportsBuiltInSearch`).
+- Models get their name, abilities and context length from OpenRouter. They are no longer added or edited by hand.
+- The models sheet has no headings and no buttons for providers.
+
+To take care of:
+
+- The key and the models already saved for OpenRouter have to stay (`d5734028-d39b-4d41-9841-fd648d65440e`, or any provider whose host is openrouter.ai).
+- An assistant, a chat or a default that uses a model of another provider falls back to the default model, and the app does not stop working if that is gone too.
+- Backups from Android and from older versions still open. Their other providers are left out.
+- Keys of other providers are gone from the iPhone after the update. The changelog has to say so.
+- Old chats keep their messages, costs and model names.
+
+## The settings (9)
+
+One page with eight entries, without subtitles, each with its value at the right:
+
+| Entry | In it |
+|---|---|
+| OpenRouter | As above. Without a key it says "Add a key" |
+| Models | Used for: chats, titles and summaries, memory. Models in the Menu, to add, reorder and remove. Name chats automatically, and the prompt for titles |
+| Assistants | The list, and per assistant: name and picture, instructions, model, memory, tools, tags, background, and Advanced |
+| Appearance | A preview, colours and glass, font and size, what is shown in a chat, and a page for code blocks |
+| Chats | Notifications, new chat on launch, after sending, Return, haptics, private keyboard, summaries of long chats, long text as a file |
+| Backup | Back up, restore, what to include, the reminder. No tabs |
+| Storage | Files, cleaning up, the search index, deleting all chats |
+| About | As now |
+
+- "Preferences" and the page for notifications go. No page has tabs in it.
+- The thinking strength is set in the sheet that chooses the model, everywhere: for chats, titles, memory and assistants. The slider (`ReasoningPicker`) then goes altogether, unlike what 7 says.
+- Advanced of an assistant: temperature, top P, messages sent, longest reply, streaming, private keyboard, message template, replacement rules. Everything else of "Basic Settings" and "Prompts" is on the page of the assistant or in its instructions.
+- Nothing is lost but what 8 takes away. The mockup lists where each old setting went.
+- `Route`, `SettingsTests`, `PageTests` and the names in `Walk` have to follow.

@@ -102,7 +102,9 @@ final class SendTests: Walk {
                 XCTAssertGreaterThan(step, least - 4, "\(name): the message goes up at \(Int(new[0])) ms")
                 XCTAssertLessThan(step, max(0, new[2] - old[2]) + 6, "\(name): the message jumps at \(Int(new[0])) ms")
             }
-            if name.hasPrefix("long") { XCTAssertGreaterThan(way.map { $0[1] }.min() ?? 0, first[2] - 60, "\(name): the message leaves the text field") }
+            // It begins on the text field, higher with each line more
+            let tall = 60 + 22 * Double(text.split(separator: "\n").count - 1)
+            if name.hasPrefix("long") { XCTAssertGreaterThan(way.map { $0[1] }.min() ?? 0, first[2] - tall, "\(name): the message leaves the text field") }
             waitForReply()
             picture("send 8 with the keyboard, \(name)")
         }

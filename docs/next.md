@@ -23,6 +23,7 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 17 | At the top right of a chat: a ghost for a temporary chat, and New Chat to the right of it. The "..." goes | Agreed, details below |
 | 18 | The small label at the top of a chat shows the assistant's own context window as the limit: "4K / 10K" and not "4K / 1M" | It follows the chat as it grows or is summarised. Details under the context window (10) |
 | 19 | On the page of an assistant, the model under the picture has its friendly name, as in the models sheet | "Gemini 3.1 (Flash Lite)" and not "Google: Gemini 3.1 Flash Lite" or the id (`AssistantsPage`, which shows `model.title`). The same in every other place that names a model: the row for the model below it (`ModelField`), the Models page, the line at the top of the menu when a reply is held (`MessageRow`) and the statistics, where they name models. One property on `Model` for it, `ModelName(model)?.title ?? model.title`, in place of the copies |
+| 20 | "Choose Emoji" opens a screen for picking an emoji, in place of the alert with a text field | Details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -277,3 +278,16 @@ How it is meant to work:
 - Saving writes the whole chat with its files, puts it at the top of the sidebar and gives it a title. It also works while a reply is being written. From then on it counts for memory as any other.
 - Temporary is about this iPhone: OpenRouter and the company of the model get the messages as in any chat.
 - Tests: not in the sidebar, the database or the search; gone after leaving it, with its files; still there after the sidebar was open; saved with all messages, also during a reply. Tests that use "More options" have to follow.
+
+## Choosing an emoji (20)
+
+What is there now: an alert with a bare text field (`textPrompt` in `AvatarEditor`) that shows the usual keyboard, takes any letter and only uses the first character. It looks broken. What exactly goes wrong on the iPhone was not looked at, as the alert goes.
+
+- iOS has no emoji picker that an app can show, as far as could be found on 30 December 2026. Its emoji keyboard is one, though: all emoji by category, search, those used last and skin tones, always up to date. A grid of our own would lack most of that.
+- "Choose Emoji" opens a sheet of iOS with Cancel and a tick at the top, the picture of the assistant (or of the person) large in the middle, and the emoji keyboard open below it from the start.
+- A tap on an emoji shows it in the picture at once, and the next one replaces it. There is no text field and no cursor to be seen. The tick keeps it, Cancel or a swipe down leaves the old picture.
+- The keyboard is chosen the way Apple describes it: a small responder (`UIKeyInput`, or a text field that is not seen) that redefines `textInputMode` and returns the one of `UITextInputMode.activeInputModes` whose `primaryLanguage` is "emoji". Only this name is not written down by Apple.
+- It takes emoji only: letters typed on another keyboard are ignored. An emoji of several parts, such as a flag, a family or a skin tone, counts as one. Genmoji and stickers are pictures and not emoji, and are not offered.
+- If the emoji keyboard was removed in the settings of the iPhone, the usual keyboard comes up, and a line below the picture says "Add the Emoji keyboard in Settings, General, Keyboard".
+- With VoiceOver, the picture says which emoji is chosen.
+- To be tried: an emoji found with the search of the keyboard, which has a field of its own.

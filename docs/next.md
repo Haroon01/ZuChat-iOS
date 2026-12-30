@@ -17,6 +17,7 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 11 | Every model of OpenRouter is there by itself, checked every 24 hours | Agreed, details below |
 | 12 | In the models sheet, the folders of OpenAI, Anthropic, Google, xAI and Meta come first, in this order | Agreed, details below |
 | 13 | A model that is offline cannot be chosen, found out without using tokens | Agreed, details below |
+| 14 | The stop button in the text field is red while a reply is written | The red that iOS uses for destructive buttons (`Color.red`, which is `systemRed` in light and dark) in place of the colour of the bubbles, with the white square as now. Also with green bubbles. It changes back to the send button's colour when the reply ends, in the same animation. While a message is edited, the button sends and stays as it is. `sendButton` in `Composer` |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 

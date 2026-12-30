@@ -27,6 +27,7 @@ What is wanted for v0.2. The details are not all designed yet. Apart from the la
 | 21 | Flashcards | Tap to turn a card, then go to the next. A tool |
 | 22 | Questions one at a time | The assistant's questions come as one card each, and the answers are sent together. See below |
 | 23 | Ask User on by default | The assistant can ask questions without the tool being turned on first. See below |
+| 24 | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |
 
 Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, suggested replies and tapping a time to start a timer.
 
@@ -139,6 +140,22 @@ The question tool exists, with single and multiple choice and typed answers. All
 - Ask User is on for a new assistant. To decide: whether assistants that exist already get it too.
 - The app itself tells the model to use the tool when it needs details, instead of asking in its reply.
 - A model that cannot use tools still asks in text.
+
+## Simple setup of an assistant (24)
+
+The instructions are built from these fields. All can be left empty.
+
+| Field | Wording |
+|---|---|
+| Role | "What can I help with?" |
+| Personality and tone | "How should I sound?" |
+| About the user | "Anything I should know about you?" |
+| Things that change with time | "Anything on the go right now?" |
+
+- "Right now" is a short list, such as a backlog of games, one item to a line, with the date it was last changed. The assistant can propose a change, which is made only when approved.
+- Switches: "Follow-up Questions", "Less Praise" and "Fewer Emoji". With follow-ups off, the instructions strictly forbid offers and questions at the end of a reply. A question that is needed to do the task can still be asked with Ask User (22, 23).
+- "Write It Myself", under Advanced, shows the raw instructions. An assistant that has instructions now starts there, and nothing of it is rewritten.
+- What is built can be read before it is used.
 
 ## For v0.1: the header is hard to read
 

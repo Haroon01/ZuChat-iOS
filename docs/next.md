@@ -15,6 +15,8 @@ Collected first, then made all at once. Nothing here has been started.
 | 9 | The settings are overwhelming, and get a new structure | Agreed, details below |
 | 10 | A context window per assistant; the one in the settings is only the default | Agreed, details below |
 | 11 | Every model of OpenRouter is there by itself, checked every 24 hours | Agreed, details below |
+| 12 | In the models sheet, the folders of OpenAI, Anthropic, Google, xAI and Meta come first, in this order | Agreed, details below |
+| 13 | Whether a model works at the moment, without using tokens | Asked for if it can be done, and it can. How it is shown is a proposal, details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -173,3 +175,28 @@ Each page, from top to bottom:
 - Only models that write text. Favourites stay, and models saved now keep their ids so that chats and assistants still find them.
 - The list is kept in a file of its own, not in the settings, and stays out of backups.
 - With several hundred models, the sheet has to open and search without a delay. Folders stay closed at first, as now.
+
+## The order of the companies (12)
+
+- Below Favourites: OpenAI, Anthropic, Google, xAI, Meta, and then all others by the alphabet. No heading, line or gap between the two groups. The same in every sheet that chooses a model.
+- `ModelFolder` gets a property for this, by the part of the id before the slash and not by the name: `openai`, `anthropic`, `google`, `x-ai`, `meta` and `meta-llama`.
+- OpenRouter has both `meta` and `meta-llama`, whose models are all called "Meta: ...". They stay one folder.
+- OpenRouter calls the company behind Grok "SpaceXSI" now. Its folder says "xAI" all the same.
+
+## Whether a model works (13)
+
+Tried on 30 December 2026: `GET https://openrouter.ai/api/v1/models/<id>/endpoints` answers without a key and without tokens, in about 0.1 to 0.3 seconds. For each company that runs the model it gives `status` (0 is fine, below 0 is not) and `uptime_last_5m`, `uptime_last_30m` and `uptime_last_1d` in percent, any of which can be missing.
+
+- It says how the servers are doing for everybody, not whether a request with this key would work. `GET /api/v1/key` and the balance are for that, and are free as well.
+- Working: at least one has the status 0 and was up for 90% of the last 5 minutes. Having problems: some answer, but none of them that well. Offline: none does.
+- An empty list means nothing: the names that lead to the newest model (`~...-latest`) and OpenRouter's own routers have none. Nothing is shown then, nor when the question itself fails.
+- Shown only if something is wrong: "Having problems" in orange or "Offline" in red under the model's name. The model can still be chosen.
+- Asked for the rows on screen and the chosen model while the sheet is open, a few at a time, and kept for 5 minutes. Not for the whole list.
+
+## What the list of OpenRouter holds
+
+On that day: 491 models, about 1 MB. For 11:
+
+- 93 of them end in `:batch`. They are for jobs that are answered later and have no servers for a chat. They are left out.
+- `:free` (14) and `:tee` (27) are left in, as they are models of their own with another price or place.
+- Some have an `expiration_date`, after which they are taken away.

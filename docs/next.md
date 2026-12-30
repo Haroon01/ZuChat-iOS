@@ -20,7 +20,7 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 14 | The stop button in the text field is red while a reply is written | The red that iOS uses for destructive buttons (`Color.red`, which is `systemRed` in light and dark) in place of the colour of the bubbles, with the white square as now. Also with green bubbles. It changes back to the send button's colour when the reply ends, in the same animation. While a message is edited, the button sends and stays as it is. `sendButton` in `Composer` |
 | 15 | Bug: a message sent with the keyboard open stays up, and then jumps down | It has to go down together with the keyboard and the text field, in one movement. Details below |
 | 16 | Apple's model on the iPhone can be chosen to write the titles of chats | An option, not the default. Not for summaries of long chats. Details below |
-| 17 | At the top right of a chat: a ghost for a temporary chat, and New Chat to the right of it. The "..." goes | Details below |
+| 17 | At the top right of a chat: a ghost for a temporary chat, and New Chat to the right of it. The "..." goes | Agreed, details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -248,7 +248,7 @@ Not for summaries of long chats:
 
 ## Temporary chats (17)
 
-Asked for:
+Agreed with a mockup that can be tapped through. Asked for:
 
 - The "..." with Delete goes from the top of the chat. Chats are deleted in the sidebar, by holding their row, as now.
 - Two buttons in one group of glass: the ghost at the left, New Chat at the right (`ToolbarItemGroup` in `ChatPage`, which draws the group by itself).
@@ -258,7 +258,7 @@ Asked for:
 How it is meant to work:
 
 - As far as is known, SF Symbols has no ghost, which is to be checked in the app of that name first. If not, it is drawn as a custom symbol in the asset catalogue, Apple's own way for this, so that weight, size and colour match the other button.
-- The button for saving is `square.and.arrow.down`, with the label "Save Chat". The two change with the symbol transition of iOS.
+- The button for saving is the same ghost with a slash in front of it, to say "no longer a ghost". It is drawn like the slashed symbols of iOS (`bell.slash`): from the top left to the bottom right, with a thin gap beside the line. For VoiceOver it is called "Save Chat". The two change with the symbol transition of iOS, which draws the slash on and off if the custom symbols allow it.
 - Closed means: another chat or a new one is opened, the assistant is changed, or the app is ended. Opening the sidebar or the settings, locking the iPhone or changing to another app does not close it. If iOS ends the app in the background, the chat is gone as well.
 - No question is asked before it is deleted, and a reply that is still being written is stopped.
 - An empty temporary chat shows the same ghost in the middle, about 46 pt, and "Temporary Chat" below it, in place of the "New chat" there now (`label` in `ChatStage`). Both in the same muted colour (`tertiaryLabel`) and place, and they fade out with the first message. No other text. Saving an empty one only makes it a normal new chat, so a wrong tap on the ghost is undone in the same place.

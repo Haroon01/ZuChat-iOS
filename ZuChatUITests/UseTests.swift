@@ -563,6 +563,7 @@ final class UseTests: Walk {
         let opened = title.frame.midY
         print("PLACE assistants \(last): opened \(opened), last row \(row.exists ? row.frame.maxY : -1) of \(screen)")
         XCTAssertGreaterThan(opened, screen * 0.2, "It opened over the whole screen")
+        XCTAssertLessThan(opened, screen * (arguments.contains("--crowd") ? 0.35 : 0.7), "It opened as a strip")
         picture("use 17c \(last) opened")
         func pull(_ way: Double) {
             let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -585,21 +586,6 @@ final class UseTests: Walk {
 
     @MainActor func testPullingUpAFewAssistants() { pullUpAssistants("Cook", "--dark") }
     @MainActor func testPullingUpManyAssistants() { pullUpAssistants("Helper 20", "--light", "--crowd") }
-
-    @MainActor func testMeasuringTheAssistants() {
-        for arguments in [["--crowd"], ["--crowd", "--one-height"], ["--crowd", "--no-tags"], ["--no-tags"]] {
-            forget("diary.txt")
-            start(["--light"] + arguments)
-            openDrawer()
-            app.buttons["assistant"].firstMatch.tap()
-            let title = app.navigationBars["Assistants"].staticTexts["Assistants"]
-            _ = title.waitForExistence(timeout: 5)
-            Thread.sleep(forTimeInterval: 3)
-            print("PLACE \(arguments): title at \(title.frame.midY) of \(app.frame.height)")
-            print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
-            app.terminate()
-        }
-    }
 
     @MainActor private func boxRows(_ kind: String) -> [[Int]] {
         let rows = (written("box.txt") ?? "").split(separator: "\n").filter { $0.hasPrefix(kind) }.map { $0.split(separator: " ").compactMap { Int($0) } }

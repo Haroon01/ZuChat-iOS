@@ -88,6 +88,25 @@ final class UseTests: Walk {
         XCTAssertGreaterThan(radii.first ?? 0, 30)
     }
 
+    /// The corners stay those of the screen while the main screen is held or moving, also right before its end, and go only at rest
+    @MainActor func testCornersUnderAFinger() {
+        start("--light")
+        openDrawer()
+        Thread.sleep(forTimeInterval: 1.5)
+        let radius = Int((written("corner.txt") ?? "").split(separator: " ").first.flatMap { Double($0) } ?? -1)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
+        // Closed slowly, and opened a little from the closed one and given up again
+        for (name, start, way) in [("closed", from, -app.frame.width * 0.9), ("given up", app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)), 40)] {
+            forget("corners.txt")
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: way, dy: 0)), withVelocity: 150, thenHoldForDuration: 0.5)
+            let rows = (written("corners.txt") ?? "").split(separator: " ").map { $0.split(separator: ":").compactMap { Int($0) } }.filter { $0.count == 2 }
+            print("PLACE corners \(name), \(radius): " + rows.filter { $0[0] < 20 }.map { "\($0[0]):\($0[1])" }.joined(separator: " "))
+            XCTAssertTrue(rows.contains { (1..<14).contains($0[0]) }, "\(name): nothing was seen near the end")
+            XCTAssertTrue(rows.allSatisfy { $0[0] == 0 || $0[1] == radius }, "\(name): the corners changed on the way")
+            XCTAssertEqual(rows.last, [0, 0], "\(name): not square at rest")
+        }
+    }
+
     /// Flicks the list closed and looks at every place the main screen was drawn at
     @MainActor func testFlickingTheDrawer() {
         start("--dark")

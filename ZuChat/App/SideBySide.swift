@@ -51,6 +51,8 @@ final class SheetController: UIViewController {
     /// Cuts the corners off
     private let sheet = UIView()
     private let shade = UIView()
+    /// Under a finger, or on its way without one
+    var isMoving = false { didSet { round() } }
     /// The main screen gets out of focus as it leaves
     private let blur = BlurView()
     private let clock = FrameClock()
@@ -111,7 +113,7 @@ final class SheetController: UIViewController {
         carrier.bounds = CGRect(origin: .zero, size: bounds.size)
         carrier.center = CGPoint(x: bounds.midX, y: bounds.midY)
         for part in [sheet, main.view!, blur, shade, edge] where part.frame != carrier.bounds { part.frame = carrier.bounds }
-        round(at: visible)
+        round()
         carrier.layer.shadowPath = UIBezierPath(roundedRect: carrier.bounds, cornerRadius: corner).cgPath
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -120,9 +122,10 @@ final class SheetController: UIViewController {
         CATransaction.commit()
     }
 
-    /// As it has to be where the sheet is on screen now
-    func round(at progress: Double) {
-        let new = Corner.moved(progress * width, of: corner)
+    /// The corners of the screen, for as long as the sheet is held, moving or aside. Only at rest over the whole screen it is square and leaves
+    /// them to the screen itself: the two curves never match to the last pixel, and what lies below showed through.
+    private func round() {
+        let new = isMoving || progress > 0 ? corner : 0
         guard sheet.layer.cornerRadius != new else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -143,6 +146,9 @@ final class SheetController: UIViewController {
         let part = min(max((progress - 0.74) / 0.24, 0), 1)
         blur.strength = part * part * (3 - 2 * part) * 0.12
     }
+    #if DEBUG
+    var radius: Double { sheet.layer.cornerRadius }
+    #endif
     func restFocus() { blur.rest() }
 
     func followFocus(_ on: Bool) {
@@ -151,7 +157,6 @@ final class SheetController: UIViewController {
             guard let self else { return }
             let now = min(max(visible, 0), 1)
             focus(now)
-            round(at: now)
         }
     }
 
@@ -191,7 +196,7 @@ extension UISpringTimingParameters {
         let now = sheet?.visible ?? 0
         stop()
         origin = now
-        sheet?.round(at: now)
+        sheet?.isMoving = true
         sheet?.place(now)
         sheet?.focus(now)
         #if DEBUG
@@ -202,7 +207,6 @@ extension UISpringTimingParameters {
     func move(_ distance: Double) {
         let new = min(max(origin + distance, 0), 1)
         sheet?.place(new)
-        sheet?.round(at: new)
         sheet?.focus(new)
     }
 
@@ -213,9 +217,14 @@ extension UISpringTimingParameters {
         guard let sheet else { return }
         sheet.use(list: open)
         let end = open ? 1.0 : 0
-        guard end != sheet.progress else { return }
+        guard end != sheet.progress else {
+            // Let go exactly at its end. It can also be on the way there still.
+            if animator?.state != .active { sheet.isMoving = false }
+            return
+        }
         let now = sheet.visible, distance = end - now
         stop()
+        sheet.isMoving = true
         sheet.place(now)
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(distance) > 0.001 ? speed / distance : 0))
         animator.isInterruptible = true
@@ -225,7 +234,7 @@ extension UISpringTimingParameters {
             sheet.followFocus(false)
             sheet.focus(end)
             sheet.restFocus()
-            sheet.round(at: end)
+            sheet.isMoving = false
         }
         animator.startAnimation()
         self.animator = animator
@@ -248,6 +257,8 @@ extension UISpringTimingParameters {
     #if DEBUG
     /// For the tests: where the sheet was in each frame
     private var samples: [String] = []
+    /// And its corner radius there
+    private var corners: [String] = []
     private var link: CADisplayLink?
 
     private func record() {
@@ -259,6 +270,7 @@ extension UISpringTimingParameters {
     @objc private func sample() {
         guard let sheet else { return }
         samples.append("\(Int(CACurrentMediaTime() * 1000)):\(Int(sheet.visible * sheet.width))")
+        corners.append("\(Int(sheet.visible * sheet.width)):\(Int(sheet.radius))")
     }
 
     private func write() {
@@ -266,7 +278,8 @@ extension UISpringTimingParameters {
         link?.invalidate()
         link = nil
         try? samples.joined(separator: " ").write(toFile: folder + "/slide.txt", atomically: true, encoding: .utf8)
-        samples = []
+        try? corners.joined(separator: " ").write(toFile: folder + "/corners.txt", atomically: true, encoding: .utf8)
+        (samples, corners) = ([], [])
     }
     #endif
 }

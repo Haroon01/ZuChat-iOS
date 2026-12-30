@@ -196,8 +196,9 @@ private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, U
         page.layer.maskedCorners = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
         page.layer.cornerCurve = .continuous
         page.clipsToBounds = true
+        // Until the page is at rest again, so that nobody sees them change
+        page.layer.cornerRadius = corner
         place(way)
-        page.layer.cornerRadius = Corner.moved(way, of: corner)
         if let end { settle(goes: end.goes, speed: end.speed) }
     }
 
@@ -205,19 +206,7 @@ private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, U
         self.way = max(0, way)
         guard let context, let page else { return }
         place(self.way)
-        page.layer.cornerRadius = Corner.moved(self.way, of: corner)
         context.updateInteractiveTransition(min(self.way / max(page.bounds.width, 1), 1))
-    }
-
-    private let clock = FrameClock()
-
-    /// Where the page is on screen now
-    private func round() {
-        guard let page else { return }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        page.layer.cornerRadius = Corner.moved((page.layer.presentation() ?? page.layer).affineTransform().tx, of: corner)
-        CATransaction.commit()
     }
 
     private func place(_ way: Double) {
@@ -235,7 +224,6 @@ private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, U
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(left) > 1 ? speed / left : 0))
         animator.addAnimations { self.place(target) }
         animator.addCompletion { _ in
-            self.clock.stop()
             page.transform = .identity
             below.transform = .identity
             page.layer.cornerRadius = 0
@@ -247,7 +235,6 @@ private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, U
         }
         if goes { context.finishInteractiveTransition() } else { context.cancelInteractiveTransition() }
         animator.startAnimation()
-        clock.start { [weak self] _ in self?.round() }
     }
 }
 

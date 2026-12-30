@@ -119,21 +119,27 @@ jobs:
         run: |
           mkdir -p out
           (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
+          BOOT=$!
           only=(); for t in testSwipesDoNotLockTheApp testPagesLeaveTheDrawerOpen testSwipingUpOpensTheKeyboard testTheChatMovesWithTheBox testBarsWhileSwipingBack testAssistantPanel testArrowAndTimes testTheBoxLeavesTheChatInPlace testTappingTheBoxKeepsThePlace testFlickingTheDrawer testOtherColours testThinkingOpensDownwards testScrollingClosesTheKeyboard testStretchingTheMessageBox testASweepStopsAtTheKeyboard testGlassAfterManySwipes testBarsOfTheDrawer testPinningWithASwipe testScreenCorners testMenuOfALongMessage testSelectingInABubble testModelFolders testTheHeaderOpensTheAssistant testSearchFiltersTheDrawer; do only+=("-only-testing:ZuChatUITests/UseTests/$t"); done; only+=(-only-testing:ZuChatUITests/SendTests)
           # "only: UseTests/testA SendTests/testB" at the end of a message runs just those
           case "$MESSAGE" in *"only: "*) only=(); for t in $(echo "${MESSAGE##*only: }" | tr -cd 'A-Za-z/ '); do only+=("-only-testing:ZuChatUITests/$t"); done ;; esac
           case "$MESSAGE" in *"[video]"*) (sleep 60; until xcrun simctl listapps booted 2>/dev/null | grep -q com.hrn.zuchat.uitests; do sleep 1; done; exec xcrun simctl io booted recordVideo --codec h264 -f out/video.mp4) > /dev/null 2>&1 & ;; esac
           # What keeps the app busy, should a test take too long
           (sleep 200; for i in 1 2 3 4 5 6; do sample ZuChat 2 -file "out/sample-$i.txt" > /dev/null 2>&1; ps -axo %cpu,comm | grep '/ZuChat$' >> out/cpu.txt; sleep 45; done) &
-          xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+          xcodebuild build-for-testing -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
+          grep -E 'error:|TEST BUILD' out/build.log || true
+          # The first test must not wait for the simulator
+          wait $BOOT || true
+          xcodebuild test-without-building -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -parallel-testing-enabled NO "${only[@]}" \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 \
-            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/build.log | grep --line-buffered -E 'error:|TEST|Test Case|Executed|LINK|BOX|WORK|PLACE|SLIDE|DIARY|GLASS' || true
+            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a out/build.log | grep --line-buffered -E 'error:|TEST|Test Case|Executed|LINK|BOX|WORK|PLACE|SLIDE|DIARY|GLASS' || true
           pkill -INT -f recordVideo && sleep 5 || true
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true
           (cd shots && zip -qr ../out/screenshots.zip .) || true
           rm -rf out/tests.xcresult
-          grep -q 'TEST SUCCEEDED' out/build.log
+          grep -q 'TEST EXECUTE SUCCEEDED' out/build.log
       - name: Keep the results with this run
         if: always()
         uses: actions/upload-artifact@v4
@@ -152,17 +158,23 @@ jobs:
         run: |
           mkdir -p out
           (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
-          xcodebuild test -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+          BOOT=$!
+          xcodebuild build-for-testing -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
+          grep -E 'error:|TEST BUILD' out/build.log || true
+          # The first test must not wait for the simulator
+          wait $BOOT || true
+          xcodebuild test-without-building -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -parallel-testing-enabled NO \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 360 \
-            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || true
+            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO >> out/build.log 2>&1 || true
           grep -E 'error:|TEST|Test Case|Executed' out/build.log || true
           # Also shown on the page of the run
           grep -E ' error: ' out/build.log | cut -c1-300 | head -8 | sed 's/^/::error::/' || true
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true
           (cd shots && zip -qr ../out/screenshots.zip .) || true
           rm -rf out/tests.xcresult
-          grep -q 'TEST SUCCEEDED' out/build.log
+          grep -q 'TEST EXECUTE SUCCEEDED' out/build.log
       - name: Keep the results with this run
         if: always()
         uses: actions/upload-artifact@v4

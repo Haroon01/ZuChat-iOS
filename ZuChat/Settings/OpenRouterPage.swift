@@ -33,9 +33,9 @@ struct OpenRouterPage: View {
                     LabeledContent("Status") {
                         switch status {
                         case .checking: ProgressView()
-                        case .works: Label("Works", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                        case .refused: Label("Not Accepted", systemImage: "xmark.circle.fill").foregroundStyle(.red)
-                        case .unknown: Label("Not Checked", systemImage: "questionmark.circle").foregroundStyle(.secondary)
+                        case .works: answer("Works", symbol: "checkmark.circle.fill").foregroundStyle(.green)
+                        case .refused: answer("Not Accepted", symbol: "xmark.circle.fill").foregroundStyle(.red)
+                        case .unknown: answer("Not Checked", symbol: "questionmark.circle").foregroundStyle(.secondary)
                         }
                     }
                     LabeledContent("Balance", value: balance ?? "–")
@@ -60,6 +60,11 @@ struct OpenRouterPage: View {
             showsKey = false
             engine.settings.apiKey = ""
         }
+    }
+
+    /// One text, as a row makes room for a label as if it were as narrow as a letter
+    private func answer(_ text: String, symbol: String) -> some View {
+        Text("\(Image(systemName: symbol)) \(text)").lineLimit(1).accessibilityLabel(text)
     }
 
     private func link(_ title: String, _ address: String) -> some View {
@@ -94,7 +99,8 @@ struct OpenRouterPage: View {
         } catch {
             guard !Task.isCancelled else { return }
             let answered = (error as? APIError).map { $0.status == nil || $0.status == 401 || $0.status == 403 } ?? false
-            status = answered ? .refused(error.localizedDescription) : .unknown("OpenRouter could not be asked: \(error.localizedDescription)")
+            let reason = (error as? APIError)?.status == 401 ? "OpenRouter does not know this key. Check that all of it was entered." : error.localizedDescription
+            status = answered ? .refused(reason) : .unknown("OpenRouter could not be asked: \(error.localizedDescription)")
             checked = answered ? key : nil
         }
     }

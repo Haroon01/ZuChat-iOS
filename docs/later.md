@@ -45,6 +45,10 @@ One switch on an assistant does all of this:
 - Its chat is covered in the app switcher.
 - A small padlock on its picture or in its row shows that it is private.
 
+Also an option for a private assistant, off unless turned on:
+
+- Its chats are deleted by themselves after a set time. The times to choose from are not decided. Backups made before still hold them.
+
 To take care of when it is built:
 
 - An app cannot count on being told that it was swiped away, so this is done at every cold start. That includes one after iOS itself ended the app.

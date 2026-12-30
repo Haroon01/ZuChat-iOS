@@ -176,13 +176,10 @@ Then a new chat, with a model already chosen.
 
 ## Currency (26)
 
-- All amounts in the app are shown in the chosen currency: costs, statistics, the credit left (12, 13) and the amount for the warning.
-- The iPhone's own currency is suggested. It can be changed in the settings, and a restored backup keeps it.
-- OpenRouter bills in US dollars, so other currencies need an exchange rate from a service, fetched without anything about the user. Converted amounts are close, not exact, and the setting says so. Adding credits stays in dollars.
-- Amounts are saved in dollars, so a later change of currency also counts for old chats.
-- Without a rate, amounts show in dollars.
-- To decide: which service gives the rates.
-- Dates, times and the writing of numbers follow the iPhone's settings and need no choice here.
+- For the interactive widgets (17 to 21) only, such as prices in a table.
+- Credit, costs, statistics and the low credit warning stay in US dollars, as OpenRouter bills. Nothing is converted and no exchange rates are fetched.
+- The app tells the model which currency to use, in one short line.
+- The iPhone's own currency is suggested. It is chosen at first open and can be changed in the settings.
 
 ## For v0.1: the header is hard to read
 

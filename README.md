@@ -25,7 +25,6 @@ It is written in SwiftUI and UIKit for iOS 27, with Apple's own controls and Liq
 - Edit a message, ask for another version of a reply, or fork a chat
 - Send photos, videos, audio and files
 - Folders, pinned chats and a search through every message
-- Long chats are summarised before they outgrow the model
 
 **Assistants**
 - As many as you like, each with its own instructions, model, picture and settings
@@ -59,7 +58,7 @@ A new version installs over the old one and keeps your chats, as long as you sig
 
 ## Backups
 
-ZuChat saves your chats, files and settings in one file, and restores them from it. It also opens backups made by ZuChat for Android.
+ZuChat saves your chats, files and settings in one file, and restores them from it.
 
 ## Build
 

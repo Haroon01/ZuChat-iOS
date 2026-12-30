@@ -20,6 +20,7 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 14 | The stop button in the text field is red while a reply is written | The red that iOS uses for destructive buttons (`Color.red`, which is `systemRed` in light and dark) in place of the colour of the bubbles, with the white square as now. Also with green bubbles. It changes back to the send button's colour when the reply ends, in the same animation. While a message is edited, the button sends and stays as it is. `sendButton` in `Composer` |
 | 15 | Bug: a message sent with the keyboard open stays up, and then jumps down | It has to go down together with the keyboard and the text field, in one movement. Details below |
 | 16 | Apple's model on the iPhone can be chosen to write the titles of chats | An option, not the default. Not for summaries of long chats. Details below |
+| 17 | At the top right of a chat: a ghost for a temporary chat, and New Chat to the right of it. The "..." goes | Details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -244,3 +245,28 @@ Not for summaries of long chats:
 - It takes 4,000 to 8,000 tokens at once by Apple's table, question and answer together (`contextSize` says how many). A summary is made when the chat's model is 80% full: 160,000 tokens for one with 200,000. That would be 25 to 50 pieces, summed up one by one and then again together.
 - That takes long and loses details at each step, and the summary replaces the history that the model sees from then on. Apple also advises against it for code and logical reasoning.
 - Apple's larger model, Private Cloud Compute, takes 32,000 tokens. That is still too few, it has a limit per day, and it needs an entitlement that Apple grants on request, so it is not planned.
+
+## Temporary chats (17)
+
+Asked for:
+
+- The "..." with Delete goes from the top of the chat. Chats are deleted in the sidebar, by holding their row, as now.
+- Two buttons in one group of glass: the ghost at the left, New Chat at the right (`ToolbarItemGroup` in `ChatPage`, which draws the group by itself).
+- The ghost opens a new temporary chat with the assistant in use. It is never in the sidebar, and is deleted when it is closed.
+- In a temporary chat, a button in place of the ghost turns it into a normal, saved chat. After that the ghost is back.
+
+How it is meant to work:
+
+- As far as is known, SF Symbols has no ghost, which is to be checked in the app of that name first. If not, it is drawn as a custom symbol in the asset catalogue, Apple's own way for this, so that weight, size and colour match the other button.
+- The button for saving is `square.and.arrow.down`, with the label "Save Chat". The two change with the symbol transition of iOS.
+- Closed means: another chat or a new one is opened, the assistant is changed, or the app is ended. Opening the sidebar or the settings, locking the iPhone or changing to another app does not close it. If iOS ends the app in the background, the chat is gone as well.
+- No question is asked before it is deleted, and a reply that is still being written is stopped.
+- An empty temporary chat says "Temporary Chat" with one line below it: "Not saved, and deleted when you leave it." Saving an empty one only makes it a normal new chat, so a wrong tap on the ghost is undone in the same place.
+- It is kept in memory only and never written to the database, not even now and then during a reply (`Engine.save`, `saveAll`, `Session.isSaved`), nor its draft (`saveDrafts`). So it is not in the search, in backups or in what assistants look up in past chats, and gets no title.
+- The assistant has its instructions, tools and memories as always, but nothing from the chat is added to its memory: no writing of memories, and no part in dreaming (`memory.finishedTurn`).
+- Pictures and files sent in it are deleted with it. What is left when iOS ended the app is cleared at the next launch.
+- What it cost still counts in the statistics, without anything of its content.
+- A notification for its reply says only that the reply is finished.
+- Saving writes the whole chat with its files, puts it at the top of the sidebar and gives it a title. It also works while a reply is being written. From then on it counts for memory as any other.
+- Temporary is about this iPhone: OpenRouter and the company of the model get the messages as in any chat.
+- Tests: not in the sidebar, the database or the search; gone after leaving it, with its files; still there after the sidebar was open; saved with all messages, also during a reply. Tests that use "More options" have to follow.

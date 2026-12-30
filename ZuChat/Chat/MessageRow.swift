@@ -204,7 +204,7 @@ struct MessageRow: View {
     }
 
     private func entries(_ message: Message) -> [Entries] {
-        let model = message.modelID.flatMap(engine.settings.model)?.title ?? message.modelName
+        let model = engine.model(message.modelID)?.title ?? ModelName.title(slug: message.modelSlug, name: message.modelName)
         var result = [Entries(title: [message.createdAt.formatted(date: .abbreviated, time: .shortened), message.role == .assistant ? model : nil].compactMap { $0 }.joined(separator: " · "), items: [
             Entry(title: "Copy", symbol: "doc.on.doc") { copy(message) },
             Entry(title: "Select and Copy", symbol: "character.cursor.ibeam", isOff: message.text.isBlank) {

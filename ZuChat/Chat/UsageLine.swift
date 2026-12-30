@@ -58,7 +58,7 @@ private struct UsageSheet: View {
     let modelID: ID?
 
     var body: some View {
-        let limit = modelID.flatMap(engine.settings.model).map(\.contextLength).flatMap { $0 > 0 ? $0 : nil }
+        let limit = engine.model(modelID).map(\.contextLength).flatMap { $0 > 0 ? $0 : nil }
         VStack(spacing: 0) {
             PanelTitle("Usage")
             PanelList {

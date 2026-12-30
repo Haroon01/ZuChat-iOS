@@ -37,8 +37,33 @@ struct ModelsPage: View {
                     ModelField(id: $engine.settings.memoryModelID, placeholder: "Same as fast model", clears: true)
                     ReasoningRow(level: $engine.settings.memoryReasoning)
                 }
+                OfferSection()
             }
         }
+    }
+}
+
+/// The list of OpenRouter, which the app looks at once a day
+private struct OfferSection: View {
+    @Environment(AppModel.self) private var app
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        let list = engine.models
+        Section {
+            LabeledContent("From OpenRouter", value: list.isEmpty ? "None" : "\(list.models.count)")
+            LabeledContent("Last Checked", value: list.isEmpty ? "Never" : list.checked.formatted(.relative(presentation: .named)))
+            Button {
+                Task { do { try await engine.checkModels(now: true) } catch { app.say("The models could not be checked: \(error.localizedDescription)") } }
+            } label: {
+                HStack {
+                    Text("Check Now")
+                    Spacer()
+                    if engine.isCheckingModels { ProgressView() }
+                }
+            }
+            .disabled(engine.isCheckingModels)
+        } footer: { Text("New models turn up by themselves. ZuChat checks once a day when you open it.") }
     }
 }
 
@@ -51,12 +76,15 @@ struct ModelField: View {
     @State private var picks = false
 
     var body: some View {
-        let model = engine.settings.model(id)
+        let model = engine.model(id)
         HStack {
             Button { picks = true } label: {
                 HStack(spacing: 12) {
                     if let model { ModelIcon(name: model.slug, size: 24) }
-                    Text(model?.title ?? placeholder).foregroundStyle(model == nil ? .secondary : .primary).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model?.title ?? placeholder).foregroundStyle(model == nil ? .secondary : .primary).lineLimit(1)
+                        if model?.isGone == true { Text("No longer offered by OpenRouter").font(.footnote).foregroundStyle(.secondary) }
+                    }
                     Spacer()
                     if !clears || model == nil { Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.secondary) }
                 }

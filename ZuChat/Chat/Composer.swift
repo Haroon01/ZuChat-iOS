@@ -16,9 +16,11 @@ struct Composer: View {
     @State private var attaching: AttachmentSource?
     /// Waits for the panel to be gone, as iOS shows one thing at a time
     @State private var chosen: AttachmentSource?
+    /// The model was offline a moment ago and is asked for again before the message goes out
+    @State private var isAsking = false
 
     var body: some View {
-        let model = engine.settings.model(of: session.chat)
+        let model = engine.model(of: session.chat)
         VStack(spacing: 0) {
             if !session.attachments.isEmpty { attachments }
             if app.editing != nil { editingBar }
@@ -84,6 +86,7 @@ struct Composer: View {
             if !Task.isCancelled { app.saveDrafts() }
         }
         .modifier(AttachmentPickers(source: $attaching, onPick: add))
+        .modifier(OfflineAlert(chatID: session.id) { picksModel = true })
         // The cursor is here now, and no longer in a bubble
         .onChange(of: isFocused) { if isFocused { motion.stage?.scroll.endSelection() } }
         .onChange(of: app.editing?.id) { if app.editing != nil { isFocused = true } }
@@ -168,7 +171,20 @@ struct Composer: View {
     }
 
     private func send(reply: Bool) {
-        guard !isEmpty, !session.isRunning || app.editing != nil else { return }
+        guard !isEmpty, !isAsking, !session.isRunning || app.editing != nil else { return }
+        guard app.editing == nil, reply else { return post(reply: reply) }
+        guard let model = engine.model(of: session.chat) else { return picksModel = true }
+        guard engine.uptime.wasOffline(model) else { return post(reply: true) }
+        isAsking = true
+        Task {
+            let isOffline = await engine.uptime.ask(model)
+            isAsking = false
+            // The message stays in the box
+            if isOffline { engine.reportOffline(model, session.id) } else if !isEmpty, !session.isRunning { post(reply: true) }
+        }
+    }
+
+    private func post(reply: Bool) {
         // The text goes up into the chat and becomes a bubble there
         let flies = app.editing == nil && !session.draft.isBlank
         if flies, let text = motion.text { motion.stage?.launch(text, color: UIColor(theme.bubble)) }
@@ -418,4 +434,21 @@ struct ReasoningPicker: View {
         .padding(.top, 6)
         .padding(.bottom, 28)
     }
+}
+
+/// Says that nobody runs the model of this chat at the moment
+private struct OfflineAlert: ViewModifier {
+    @Environment(Engine.self) private var engine
+    let chatID: ID
+    let onChoose: () -> Void
+
+    func body(content: Content) -> some View {
+        let failure = engine.failures.last { $0.isOffline && $0.chatID == chatID }
+        content.alert(failure?.title ?? "", isPresented: Binding { failure != nil } set: { if !$0 { dismiss() } }, presenting: failure) { _ in
+            Button("Choose Model", action: onChoose)
+            Button("OK", role: .cancel) {}
+        } message: { Text($0.message) }
+    }
+
+    private func dismiss() { engine.failures.filter { $0.isOffline && $0.chatID == chatID }.forEach(engine.dismiss) }
 }

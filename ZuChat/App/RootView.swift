@@ -23,7 +23,11 @@ struct RootView: View {
         .preferredColorScheme(Demo.scheme)
         #endif
         .autocorrectionDisabled(engine.settings.display.privateKeyboard)
-        .onChange(of: phase) { if phase == .background { app.left() } }
+        .onChange(of: phase, initial: true) {
+            if phase == .background { app.left() }
+            // Once a day. Without a connection the last list stays, and the sheet with the models says so if there is none yet.
+            if phase == .active { Task { try? await engine.checkModels() } }
+        }
     }
 }
 
@@ -57,8 +61,7 @@ private struct Destination: View {
         case .tools(let id): AssistantToolsPage(id: id)
         case .memoryFile(let bank, let path): MemoryFilePage(bank: bank, path: path)
         case .models: ModelsPage()
-        case .providers: ProvidersPage()
-        case .provider(let id): ProviderPage(id: id)
+        case .openRouter: OpenRouterPage()
         case .backup: BackupPage()
         case .files: FilesPage()
         case .about: AboutPage()

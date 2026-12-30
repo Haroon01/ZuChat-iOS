@@ -73,15 +73,14 @@ struct AttachmentPickers: ViewModifier {
     }
 
     private func copy(_ urls: [URL]) async {
-        let files = engine.store.files, provider = engine.settings.model(of: app.session.chat).flatMap(engine.settings.provider)
-        let hears = provider?.kind == .google || provider?.host == "openrouter.ai"
+        let files = engine.store.files
         let (parts, refused) = await Task.detached { () -> ([Part], [String]) in
             var parts: [Part] = [], refused: [String] = []
             for url in urls {
                 let isOpen = url.startAccessingSecurityScopedResource()
                 defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
                 let type = UTType(filenameExtension: url.pathExtension) ?? .data, name = url.lastPathComponent
-                let isImage = type.conforms(to: .image), isMedia = hears && (type.conforms(to: .audio) || type.conforms(to: .movie))
+                let isImage = type.conforms(to: .image), isMedia = type.conforms(to: .audio) || type.conforms(to: .movie)
                 guard isImage || isMedia || Self.isReadable(url, type), let saved = try? files.add(url) else {
                     refused.append(name)
                     continue

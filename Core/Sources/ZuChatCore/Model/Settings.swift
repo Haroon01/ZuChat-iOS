@@ -357,9 +357,17 @@ public struct Settings: JSONBacked {
     public var assistantID: ID {
         get { raw["assistantId", default: Assistant.defaultID] } set { raw["assistantId", default: ""] = newValue }
     }
-    public var providers: [Provider] {
-        get { raw["providers", default: []] } set { raw["providers", default: []] = newValue }
+    /// The key of OpenRouter
+    public var apiKey: String {
+        get { account["apiKey"].string ?? "" }
+        set {
+            var account = self.account
+            account.set("apiKey", .string(newValue))
+            raw.set("providers", [account])
+        }
     }
+    /// OpenRouter as the Android app saves it: the only one in its list of providers
+    private var account: JSON { raw["providers"][0] }
     public var assistants: [Assistant] {
         get { raw["assistants", default: []] } set { raw["assistants", default: []] = newValue }
     }
@@ -379,38 +387,28 @@ public struct Settings: JSONBacked {
 
     public func assistant(_ id: ID) -> Assistant { assistants.first { $0.id == id } ?? assistant }
 
-    public func model(_ id: ID?) -> Model? {
-        guard let id, !id.isEmpty else { return nil }
-        return providers.lazy.flatMap(\.models).first { $0.id == id }
-    }
-
-    public func provider(of model: Model) -> Provider? {
-        providers.first { provider in provider.models.contains { $0.id == model.id } }
-    }
-
-    public var hasModels: Bool { providers.contains { !$0.models.isEmpty } }
+    /// Models that older versions and the Android app saved have ids of their own, which chats and assistants still use
+    func savedModel(_ id: ID) -> JSON? { account["models"].array?.first { $0["id"].string == id } }
 
     public mutating func update(_ assistant: Assistant) {
         assistants = assistants.map { $0.id == assistant.id ? assistant : $0 }
     }
 
-    public mutating func update(_ provider: Provider) {
-        providers = providers.map { $0.id == provider.id ? provider : $0 }
-    }
-
-    /// Fills in what is missing and drops duplicates and references to deleted things
+    /// Fills in what is missing, and drops duplicates, references to deleted things and all providers but OpenRouter
     public func normalized() -> Settings {
         var s = self
+        s.raw.set("providers", [OpenRouter.account(among: raw["providers"].array ?? [])])
         var known = Set<ID>()
-        var providers = self.providers.filter { known.insert($0.id).inserted }
-        providers += Provider.builtIn.filter { !known.contains($0.id) }
-        s.providers = providers
-        known = []
         let assistants = self.assistants.filter { known.insert($0.id).inserted }
         s.assistants = assistants.isEmpty ? Assistant.builtIn : assistants
         if !s.assistants.contains(where: { $0.id == s.assistantID }) { s.assistantID = s.assistants[0].id }
-        let models = Set(providers.flatMap(\.models).map(\.id))
-        s.favourites = favourites.filter(models.contains)
+        // Models of other providers are gone: what used them goes back to the default
+        func isKnown(_ id: ID) -> Bool { id.contains("/") || s.savedModel(id) != nil }
+        s.favourites = favourites.filter(isKnown)
+        if !isKnown(chatModelID) { s.chatModelID = "" }
+        if !isKnown(fastModelID) { s.fastModelID = "" }
+        if let id = memoryModelID, !isKnown(id) { s.memoryModelID = nil }
+        for i in s.assistants.indices { if let id = s.assistants[i].modelID, !isKnown(id) { s.assistants[i].modelID = nil } }
         s.compressThreshold = min(max(compressThreshold, Self.compressRange.lowerBound), Self.compressRange.upperBound)
         return s
     }

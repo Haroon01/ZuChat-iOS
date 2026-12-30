@@ -35,6 +35,8 @@ public struct Failure: Identifiable, Sendable, Hashable {
     public var title: String
     public var message: String
     public var chatID: ID?
+    /// Nobody runs the chosen model at the moment, which another model solves
+    public var isOffline = false
 }
 
 /// The app without its screens: settings, open chats, and everything that can be done to them
@@ -46,7 +48,11 @@ public struct Failure: Identifiable, Sendable, Hashable {
     public private(set) var removed: Set<ID> = []
     public private(set) var failures: [Failure] = []
     public private(set) var sessions: [ID: Session] = [:]
-    private(set) var priceList = PriceList()
+    /// Everything OpenRouter offers
+    public private(set) var models = ModelList.empty
+    public private(set) var isCheckingModels = false
+    /// Whether models can be used at the moment
+    public let uptime: Uptime
 
     public let store: Store
     public let memory: MemoryKeeper
@@ -57,6 +63,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
     @ObservationIgnored public var onProgress: (Session) -> Void = { _ in }
     @ObservationIgnored public var onEnd: (Session, _ failed: Bool) -> Void = { _, _ in }
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var loading: Task<Void, Never>?
 
     public init(store: Store, device: Device = Device(), transport: any Transport = URLSessionTransport()) throws {
         self.store = store
@@ -64,24 +71,46 @@ public struct Failure: Identifiable, Sendable, Hashable {
         self.transport = transport
         let settings = try store.loadSettings()
         self.settings = settings
+        uptime = Uptime(transport)
         let box = Box()
-        memory = MemoryKeeper(Consolidator(store: store, device: device, transport: transport)) { box.engine?.settings ?? settings }
+        memory = MemoryKeeper(Consolidator(store: store, device: device, transport: transport)) { box.engine?.settings ?? settings } models: { box.engine?.models ?? .empty }
         box.engine = self
         reload()
+        // Takes a moment, which the start of the app does not wait for. Until then models go by their ids.
+        loading = Task { [weak self, file = store.modelsURL] in
+            let list = await background { try ModelList(Data(contentsOf: file), checked: file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate ?? .distantPast) }
+            // Prices used to have a file of their own
+            try? FileManager.default.removeItem(at: file.deletingLastPathComponent().appending(path: "prices.json"))
+            if let self, let list, self.models.isEmpty { self.models = list }
+        }
     }
 
     @MainActor private final class Box { weak var engine: Engine? }
 
-    /// Reads what models cost, for those who use OpenRouter
-    public func loadPrices() async {
-        guard settings.providers.contains(where: { $0.enabled && $0.host == "openrouter.ai" }) else { return }
-        let file = store.files.root.deletingLastPathComponent().appending(path: "prices.json")
-        if priceList.prices.isEmpty, let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(PriceList.self, from: data) { priceList = saved }
-        guard priceList.date.timeIntervalSinceNow < -86400, let json = try? await transport.json(HTTPRequest(PriceList.url)) else { return }
-        let new = PriceList(json: json)
-        guard !new.prices.isEmpty else { return }
-        priceList = new
-        try? JSONEncoder().encode(new).write(to: file, options: .atomic)
+    // MARK: Models
+
+    public func model(_ id: ID?) -> Model? { settings.model(id, in: models) }
+    public func model(of chat: Chat) -> Model? { settings.model(of: chat, in: models) }
+
+    /// Reads the list of OpenRouter, with what models can do and cost, when the last one is a day old or when asked to. It is free and needs no key.
+    /// A failed or empty answer never replaces what is there.
+    public func checkModels(now: Bool = false) async throws {
+        await loading?.value
+        guard !isCheckingModels, now || -models.checked.timeIntervalSinceNow > 86400 else { return }
+        isCheckingModels = true
+        defer { isCheckingModels = false }
+        var request = HTTPRequest(OpenRouter.api + "/models")
+        request.timeout = 60
+        let (data, response) = try await transport.send(request)
+        guard response.isSuccess else { throw APIError(response: response, body: data) }
+        guard let list = await background({ try ModelList(data, checked: .now) }), !list.isEmpty else { throw APIError("OpenRouter sent no models") }
+        models = list
+        try data.write(to: store.modelsURL, options: .atomic)
+    }
+
+    /// Shown as an alert in its chat
+    public func reportOffline(_ model: Model, _ chatID: ID) {
+        failures.append(Failure(title: "\(model.title) Is Offline", message: "None of the companies that run it answers at the moment. Choose another model or try again later.", chatID: chatID, isOffline: true))
     }
 
     // MARK: Settings
@@ -161,7 +190,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     private func save(_ session: Session, touch: Bool = false) {
         if touch { session.chat.updatedAt = .now }
-        settings.bind(&session.chat)
+        settings.bind(&session.chat, in: models)
         guard session.chat != session.saved else { return }
         attempt("Failed to save the chat", session.id) {
             let removed = (session.saved?.files ?? []).subtracting(session.chat.files)
@@ -233,7 +262,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
             } catch {
                 let cancelled = error is CancellationError || Task.isCancelled
                 failed = !cancelled
-                if !cancelled { report(error, session.isCompressing ? "Failed to compress the chat" : "Failed to get a reply", session.id) }
+                if !cancelled { await explain(error, session) }
             }
             if Task.isCancelled { session.chat.cancelUnfinishedTools() }
             finishMessages(session)
@@ -245,6 +274,12 @@ public struct Failure: Identifiable, Sendable, Hashable {
             if session.isSaved { save(session, touch: true) }
             onEnd(session, failed)
         }
+    }
+
+    private func explain(_ error: any Error, _ session: Session) async {
+        // A refused key or missing credit has nothing to do with the model
+        if ![401, 402].contains((error as? APIError)?.status), let model = model(of: session.chat), await uptime.ask(model) { return reportOffline(model, session.id) }
+        report(error, session.isCompressing ? "Failed to compress the chat" : "Failed to get a reply", session.id)
     }
 
     /// Closes thinking left open by an interrupted reply, and drops replies with nothing in them
@@ -261,10 +296,11 @@ public struct Failure: Identifiable, Sendable, Hashable {
     }
 
     private func runTurn(_ session: Session, regenerating nodeID: ID?) async throws {
-        settings.bind(&session.chat)
+        await loading?.value
+        settings.bind(&session.chat, in: models)
         let end = nodeID.flatMap { id in session.chat.nodes.firstIndex { $0.id == id } }
         session.chat.dropBrokenToolCalls(before: end)
-        let turn = try Turn(settings, session.chat, store, device, transport)
+        let turn = try Turn(settings, models, session.chat, store, device, transport)
         // Summaries go at the end of a chat, so a reply in the middle cannot make one
         let canCompress = nodeID == nil || session.chat.nodes.last?.id == nodeID
         var target = nodeID
@@ -320,7 +356,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
         if session.chat.title.isBlank, settings.autoTitle { Task { await makeTitle(session, reports: false) } }
         memory.finishedTurn(session.chat)
         guard canCompress, session.compressedReply != message.id,
-              let model = settings.model(of: session.chat), needsSummary(model, message.contextTokens) else { return }
+              let model = model(of: session.chat), needsSummary(model, message.contextTokens) else { return }
         session.compressedReply = message.id
         // After this turn has ended
         Task { compress(session) }
@@ -330,7 +366,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     public func makeTitle(_ session: Session, reports: Bool = true) async {
         do {
-            let title = try await Turn.title(settings, session.chat, store, device, transport)
+            let title = try await Turn.title(settings, models, session.chat, store, device, transport)
             rename(session.id, title)
         } catch { report(error, "Failed to write a title", session.id) }
     }
@@ -365,7 +401,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
         guard !nodes[(previous + 1)..<end].contains(where: { $0.message.tools.contains { $0.isPending || $0.canResume } }) else {
             throw APIError("Answer the waiting tool requests first")
         }
-        let turn = try Turn(settings, session.chat, store, device, transport)
+        let turn = try Turn(settings, models, session.chat, store, device, transport)
         let summary = try await turn.summarise(Array(session.chat.messages.prefix(end)), extra: extra, midTurn: midTurn)
         try Task.checkCancellation()
         guard session.chat.insertSummary(summary, after: nodes[end - 1].id) else { throw APIError("The chat changed while it was compressed") }
@@ -389,7 +425,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
     public func fork(_ messageID: ID, in session: Session) -> Session? {
         let titles = Set(chats.map(\.title))
         guard var chat = session.chat.fork(at: messageID, titles: titles, copyFile: store.files.duplicate) else { return nil }
-        settings.bind(&chat)
+        settings.bind(&chat, in: models)
         let fork = Session(chat)
         sessions[chat.id] = fork
         save(fork)
@@ -404,11 +440,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     public func setModel(_ id: ID, in session: Session) {
         if session.chat.config != nil {
-            let search = settings.model(id)?.tools.contains(.search) == true
-            change(session) {
-                $0.config?.modelID = id
-                $0.config?.search = search
-            }
+            change(session) { $0.config?.modelID = id }
         } else {
             var assistant = settings.assistant(session.chat.assistantID)
             assistant.modelID = id
@@ -423,17 +455,6 @@ public struct Failure: Identifiable, Sendable, Hashable {
             var assistant = settings.assistant(session.chat.assistantID)
             assistant.reasoning = level
             settings.update(assistant)
-        }
-    }
-
-    public func setSearch(_ on: Bool, in session: Session) {
-        if session.chat.config != nil {
-            change(session) { $0.config?.search = on }
-        } else if var model = settings.model(of: session.chat), var provider = settings.provider(of: model) {
-            model.tools.removeAll { $0 == .search }
-            if on { model.tools.append(.search) }
-            provider.models = provider.models.map { $0.id == model.id ? model : $0 }
-            settings.update(provider)
         }
     }
 

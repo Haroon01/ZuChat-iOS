@@ -157,7 +157,7 @@ struct AssistantPage: View {
         Page(assistant.title, isInline: true) {
             VStack(spacing: 12) {
                 AvatarEditor(name: assistant.title, avatar: engine.binding(assistant: id).avatar, size: 96, showsPencil: true)
-                if let model = engine.settings.model(assistant.modelID ?? engine.settings.chatModelID) {
+                if let model = engine.model(assistant.modelID) ?? engine.model(engine.settings.chatModelID) {
                     HStack(spacing: 6) { ModelIcon(name: model.slug, size: 16); Text(model.title) }
                         .font(.footnote.weight(.medium))
                         .padding(.horizontal, 12)

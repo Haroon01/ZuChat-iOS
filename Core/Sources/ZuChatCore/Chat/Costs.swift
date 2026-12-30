@@ -1,7 +1,7 @@
 import Foundation
 
 /// What OpenRouter asks for a token, in US dollars
-public struct Price: Codable, Sendable, Hashable {
+public struct Price: Sendable, Hashable {
     public var input: Double
     public var output: Double
     public var cached: Double
@@ -21,7 +21,7 @@ public struct Cost: Sendable, Hashable {
     public var input: Double?
     public var output: Double?
     public var total: Double
-    /// Reported by the provider, not worked out from today's prices
+    /// Reported by OpenRouter, not worked out from today's prices
     public var isExact: Bool
 
     public init?(_ usage: Usage, price: Price?) {
@@ -44,36 +44,11 @@ public struct Cost: Sendable, Hashable {
     }
 }
 
-/// The public price list of OpenRouter. Reading it is free, needs no key and is done once a day.
-struct PriceList: Codable, Sendable {
-    var prices: [String: Price] = [:]
-    var date = Date.distantPast
-
-    static let url = "https://openrouter.ai/api/v1/models"
-
-    init(prices: [String: Price] = [:], date: Date = .distantPast) {
-        self.prices = prices
-        self.date = date
-    }
-
-    init(json: JSON) {
-        date = .now
-        for model in json["data"].array ?? [] {
-            if let slug = model["id"].string, let price = Price(model["pricing"]) { prices[slug] = price }
-        }
-    }
-
-    /// `model:nitro` and the like cost the same as the model unless they are in the list themselves
-    subscript(slug: String) -> Price? { prices[slug] ?? prices[String(slug.prefix { $0 != ":" })] }
-}
-
 extension Engine {
-    /// nil when neither the provider nor the price list tells
+    /// nil when neither the reply nor the list of models tells
     public func cost(of message: Message) -> Cost? {
         guard message.role == .assistant, let usage = message.usage else { return nil }
-        let provider = message.modelID.flatMap(settings.model).flatMap(settings.provider)
-        let slug = message.modelSlug ?? message.modelID.flatMap(settings.model)?.slug ?? ""
-        return Cost(usage, price: provider == nil || provider?.host == "openrouter.ai" ? priceList[slug] : nil)
+        return Cost(usage, price: (message.modelSlug ?? model(message.modelID)?.slug).flatMap(models.price))
     }
 
     /// Every version of every reply was paid for

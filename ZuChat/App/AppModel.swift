@@ -6,7 +6,7 @@ enum Route: Hashable {
     case preferences, notifications, general, interface
     case assistants, assistant(ID), basics(ID), prompts(ID), memory(ID), tools(ID)
     case memoryFile(bank: ID, path: String?)
-    case models, providers, provider(ID)
+    case models, openRouter
     case backup, files, about
 }
 
@@ -47,10 +47,7 @@ enum Route: Hashable {
         } else if let text = drafts.new {
             session.draft = text
         } else if !newChatOnLaunch, let last = engine.chats.max(by: { $0.updatedAt < $1.updatedAt }) { Task { await open(last.id) } }
-        Task {
-            await engine.memory.resume()
-        }
-        Task { await engine.loadPrices() }
+        Task { await engine.memory.resume() }
     }
 
     var launches: Int { UserDefaults.standard.integer(forKey: "launches") }
@@ -98,7 +95,6 @@ enum Route: Hashable {
             engine.edit(editing.id, editing.edited(text: session.draft, attachments: session.attachments, reasoning: editedReasoning), in: session)
             return endEditing()
         }
-        guard engine.settings.model(of: session.chat) != nil else { return say("Select a model first") }
         let text = session.draft.nonBlank.map { [Part.text($0)] } ?? []
         let parts = text + session.attachments
         guard !parts.isEmpty else { return }
@@ -216,12 +212,8 @@ struct Drafts: Codable, Equatable {
 }
 
 extension Engine {
-    /// A binding to one assistant or provider in the settings
+    /// A binding to one assistant in the settings
     func binding(assistant id: ID) -> Binding<Assistant> {
         Binding { self.settings.assistant(id) } set: { self.settings.update($0) }
-    }
-
-    func binding(provider id: ID) -> Binding<Provider> {
-        Binding { self.settings.providers.first { $0.id == id } ?? Provider(.openai, name: "") } set: { self.settings.update($0) }
     }
 }

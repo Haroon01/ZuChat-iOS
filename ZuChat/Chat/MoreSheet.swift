@@ -12,8 +12,7 @@ struct MoreSheet: View {
     @State private var compresses = false
 
     var body: some View {
-        let settings = engine.settings
-        let model = settings.model(of: session.chat), provider = model.flatMap(settings.provider)
+        let model = engine.model(of: session.chat)
         VStack(spacing: 0) {
             if compresses {
                 CompressPage { extra, keep in
@@ -26,22 +25,13 @@ struct MoreSheet: View {
                     FlowLayout(spacing: 10) {
                         tile("Take Picture", "camera", .camera)
                         tile("Photo", "photo", .photos)
-                        if provider?.kind == .google || provider?.host == "openrouter.ai" {
-                            tile("Video", "video", .videos)
-                            tile("Audio", "waveform", .audio)
-                        }
+                        tile("Video", "video", .videos)
+                        tile("Audio", "waveform", .audio)
                         tile("Upload File", "doc", .files)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 10)
-                    if let model, provider?.supportsBuiltInSearch == true {
-                        Toggle(isOn: Binding { model.tools.contains(.search) } set: { engine.setSearch($0, in: session) }) {
-                            RowLabel("Web Search", "Use the model's own search", symbol: "globe", isPlain: true)
-                        }
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 50)
-                    }
-                    if settings.assistant(session.chat.assistantID).contextLimit <= 0 {
+                    if engine.settings.assistant(session.chat.assistantID).contextLimit <= 0 {
                         PanelRow { withAnimation(.snappy) { compresses = true } } label: { compressRow(model) }
                             .disabled(session.isRunning || session.chat.nodes.isEmpty)
                     }

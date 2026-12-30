@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// Everything without a screen: messages, providers, storage and import. Builds and tests on Linux too.
+// Everything without a screen: messages, requests, storage and import. Builds and tests on Linux too.
 var dependencies: [Target.Dependency] = [
     .product(name: "cmark-gfm", package: "swift-cmark"),
     .product(name: "cmark-gfm-extensions", package: "swift-cmark"),
@@ -15,7 +15,7 @@ dependencies += ["CSQLite", "CZlib"]
 #endif
 
 targets += [
-    .target(name: "ZuChatCore", dependencies: dependencies, resources: [.process("Resources")]),
+    .target(name: "ZuChatCore", dependencies: dependencies),
     .testTarget(name: "ZuChatCoreTests", dependencies: ["ZuChatCore"], resources: [.copy("Fixtures")]),
 ]
 

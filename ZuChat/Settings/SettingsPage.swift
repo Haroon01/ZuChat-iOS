@@ -11,11 +11,11 @@ struct SettingsPage: View {
     var body: some View {
         @Bindable var engine = engine
         Page("Settings") {
-            if !engine.settings.providers.contains(where: { $0.enabled && !$0.models.isEmpty }) {
+            if engine.settings.apiKey.isBlank {
                 Section {
                     VStack(alignment: .leading, spacing: 10) {
-                        RowLabel("Add a Provider", "ZuChat needs an API key and a model before you can chat", symbol: "exclamationmark.triangle")
-                        Button("Set Up") { app.path.append(.providers) }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).frame(maxWidth: .infinity, alignment: .trailing)
+                        RowLabel("Add a Key", "ZuChat needs a key of OpenRouter before you can chat", symbol: "key")
+                        Button("Set Up") { app.path.append(.openRouter) }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
             }
@@ -36,7 +36,7 @@ struct SettingsPage: View {
             }
             Section("Models & Services") {
                 link("Default Models", "Models and prompts for each feature", "sparkles", .models)
-                link("Providers", "Configure AI providers", "cloud", .providers)
+                link("OpenRouter", "Your key and balance", "cloud", .openRouter)
             }
             Section("Data Settings") {
                 link("Data Backup", "Back up and restore app data", "externaldrive", .backup)

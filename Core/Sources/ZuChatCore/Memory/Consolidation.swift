@@ -158,7 +158,7 @@ struct Consolidator: Sendable {
         return batches
     }
 
-    func run(bank: ID, _ settings: Settings, manual: Bool, fullReview: Bool) async throws -> ConsolidationResult? {
+    func run(bank: ID, _ settings: Settings, _ models: ModelList, manual: Bool, fullReview: Bool) async throws -> ConsolidationResult? {
         let assistants = settings.assistants.filter { $0.memory && $0.memoryID == bank }
         guard let assistant = assistants.first else { return nil }
         var batches: [ChatBatch] = []
@@ -170,23 +170,22 @@ struct Consolidator: Sendable {
         let files = try store.memories(bank)
         guard !batches.isEmpty || (fullReview && !files.isEmpty) else { return nil }
 
-        func usable(_ id: ID?) -> Model? { settings.model(id).flatMap { $0.can(.tool) ? $0 : nil } }
+        func usable(_ id: ID?) -> Model? { settings.model(id, in: models).flatMap { $0.can(.tool) ? $0 : nil } }
         var reasoning = settings.fastReasoning
         var chosen = usable(settings.memoryModelID)
         if chosen != nil { reasoning = settings.memoryReasoning }
-        chosen = chosen ?? usable(settings.fastModelID) ?? batches.first.flatMap { settings.model(of: $0.chat) }
-            ?? settings.model(assistant.modelID ?? settings.chatModelID)
-        guard var model = chosen, let provider = settings.provider(of: model) else { throw APIError("No model is available for memory") }
-        model.tools = []
+        chosen = chosen ?? usable(settings.fastModelID) ?? batches.first.flatMap { settings.model(of: $0.chat, in: models) }
+            ?? settings.model(assistant.modelID, in: models) ?? settings.model(settings.chatModelID, in: models)
+        guard let model = chosen else { throw APIError("No model is available for memory") }
 
         let ids = assistants.map(\.id)
         let tools = MemoryTools.build(store, bank: bank, canDelete: fullReview) + [MemoryTools.search(store, ids), MemoryTools.read(store, ids)]
         let agent = Agent(
-            client: Turn.client(provider, store, device, transport),
+            client: try Turn.client(settings, store, device, transport),
             parameters: Parameters(model: model, reasoning: reasoning, tools: tools, streams: false),
             maxSteps: 32,
             prepare: { [prompt = MemoryPrompts.consolidation(fullReview: fullReview)] in [.system(prompt)] + $0 },
-            record: { [store, model] in try? store.record($0, for: .memory, provider: provider.id, modelID: model.id, modelName: model.slug) },
+            record: { [store] in try? store.record($0, for: .memory, provider: OpenRouter.id, modelID: model.id, modelName: model.slug) },
             update: { _ in }
         )
         let (message, _) = try await agent.run([.user(MemoryPrompts.input(files, batches))])
@@ -219,10 +218,12 @@ struct Consolidator: Sendable {
     @ObservationIgnored private var failed: Set<ID> = []
     @ObservationIgnored private let worker: Consolidator
     @ObservationIgnored private let settings: @MainActor () -> Settings
+    @ObservationIgnored private let models: @MainActor () -> ModelList
     @ObservationIgnored var idle: Duration = .seconds(120)
 
-    init(_ worker: Consolidator, settings: @escaping @MainActor () -> Settings) {
+    init(_ worker: Consolidator, settings: @escaping @MainActor () -> Settings, models: @escaping @MainActor () -> ModelList) {
         self.worker = worker
+        self.models = models
         self.settings = settings
     }
 
@@ -276,7 +277,7 @@ struct Consolidator: Sendable {
         var fullReview = manual
         while true {
             do {
-                guard let result = try await worker.run(bank: bank, settings(), manual: manual, fullReview: fullReview) else { break }
+                guard let result = try await worker.run(bank: bank, settings(), models(), manual: manual, fullReview: fullReview) else { break }
                 total = ConsolidationResult(
                     changed: Array(Set((total?.changed ?? []) + result.changed).subtracting(result.deleted)).sorted(),
                     deleted: Array(Set((total?.deleted ?? []) + result.deleted).subtracting(result.changed)).sorted()

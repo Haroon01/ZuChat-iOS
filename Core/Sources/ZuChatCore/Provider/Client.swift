@@ -70,48 +70,25 @@ public struct Media: Sendable {
 /// Reads an attachment; nil when the file is gone
 public typealias MediaLoader = @Sendable (String) -> Media?
 
-/// Talks to one provider
+/// Talks to OpenRouter
 public struct Client: Sendable {
-    public var provider: Provider
+    var apiKey: String
     var transport: any Transport
     var media: MediaLoader
 
-    public init(_ provider: Provider, transport: any Transport, media: @escaping MediaLoader = { Media(dataURL: $0) }) {
-        self.provider = provider
+    public init(_ apiKey: String, transport: any Transport, media: @escaping MediaLoader = { Media(dataURL: $0) }) {
+        self.apiKey = apiKey
         self.transport = transport
         self.media = media
     }
 
     /// Keys may be entered as a list separated by spaces, lines or commas; one is picked for each request
-    var key: String {
-        provider.apiKey.split { $0.isWhitespace || $0 == "," }.randomElement().map(String.init) ?? ""
-    }
+    private var key: String { apiKey.split { $0.isWhitespace || $0 == "," }.randomElement().map(String.init) ?? "" }
 
     func headers(session: ID? = nil) -> [String: String] {
-        var headers: [String: String] = [:]
-        switch provider.kind {
-        case .claude:
-            headers["x-api-key"] = key
-            headers["anthropic-version"] = "2023-06-01"
-        case .google: if !provider.vertex { headers["x-goog-api-key"] = key }
-        default: headers["Authorization"] = "Bearer \(key)"
-        }
-        if provider.host == "openrouter.ai" { headers["X-Title"] = "ZuChat" }
-        if let session { headers["X-Session-ID"] = session }
+        var headers = ["Authorization": "Bearer \(key)", "X-Title": "ZuChat"]
+        headers["X-Session-ID"] = session
         return headers
-    }
-
-    /// Sends the messages; `update` is called with the reply so far. Returns the finished reply.
-    public func reply(
-        to messages: [Message], _ parameters: Parameters, update: (Reply) async -> Void = { _ in }
-    ) async throws -> Reply {
-        switch provider.kind {
-        case .openai where provider.usesResponses: try await responses(messages, parameters, update)
-        case .openai: try await chatCompletions(messages, parameters, update)
-        case .claude: try await claude(messages, parameters, update)
-        case .google: try await google(messages, parameters, update)
-        case .account: throw APIError("\(provider.name) needs an account sign-in, which this app does not support")
-        }
     }
 
     /// Runs a stream through a decoder. `decode` returns true at the end of the reply.
@@ -137,7 +114,7 @@ public struct Client: Sendable {
         let body = Data(other.joined(separator: "\n").utf8)
         guard response.isSuccess else { throw APIError(response: response, body: body) }
         if let event = parser.flush() { _ = try decode(event, &reply) }
-        // Some gateways answer 200 with an error as plain JSON
+        // An error can come with a 200 with an error as plain JSON
         if reply.parts.isEmpty, let json = try? JSON(parsing: body), !json["error"].isNull { throw APIError(json: json) }
         reply.finish()
         await update(reply)
@@ -166,7 +143,7 @@ enum PartGroup {
 }
 
 extension Message {
-    /// Has something a provider accepts
+    /// Has something a model accepts
     var isSendable: Bool {
         parts.contains { part in
             if case .reasoning(let r) = part.kind { return !r.text.isBlank || part.metadata != nil }

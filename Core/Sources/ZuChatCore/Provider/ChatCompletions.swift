@@ -1,12 +1,13 @@
 import Foundation
 
-/// OpenAI Chat Completions, used by OpenRouter and most other providers
+/// Chat Completions, as OpenRouter speaks it
 extension Client {
-    func chatCompletions(
-        _ messages: [Message], _ parameters: Parameters, _ update: (Reply) async -> Void
+    /// Sends the messages; `update` is called with the reply so far. Returns the finished reply.
+    public func reply(
+        to messages: [Message], _ parameters: Parameters, update: (Reply) async -> Void = { _ in }
     ) async throws -> Reply {
         let request = HTTPRequest(
-            provider.baseURL + provider.chatPath,
+            OpenRouter.api + "/chat/completions",
             headers: headers(session: parameters.sessionID),
             body: chatBody(messages, parameters)
         )
@@ -27,18 +28,16 @@ extension Client {
             "model": .string(model.slug),
             "messages": .array(messages.filter(\.isSendable).flatMap { chatMessages($0, model) }),
             "stream": .bool(p.streams),
+            "session_id": .string(p.sessionID),
         ]
         if model.allowsSampling {
             body["temperature"] = p.temperature.map(JSON.double)
             body["top_p"] = p.topP.map(JSON.double)
         }
         body["max_tokens"] = p.maxTokens.map(JSON.int)
-        if p.streams, provider.host != "api.mistral.ai" { body["stream_options"] = ["include_usage": true] }
-        if provider.host == "openrouter.ai" {
-            body["session_id"] = .string(p.sessionID)
-            if model.output.contains(.image) { body["modalities"] = ["image", "text"] }
-        }
-        if model.can(.reasoning) { body.merge(reasoningFields(p.reasoning, model)) { $1 } }
+        if p.streams { body["stream_options"] = ["include_usage": true] }
+        if model.output.contains(.image) { body["modalities"] = ["image", "text"] }
+        if model.can(.reasoning) { body["reasoning"] = p.reasoning == .auto ? ["enabled": true] : ["effort": .string(p.reasoning.effort)] }
         if !p.usableTools.isEmpty {
             body["tools"] = .array(p.usableTools.map { tool in
                 ["type": "function", "function": [
@@ -47,26 +46,6 @@ extension Client {
             })
         }
         return .object(body)
-    }
-
-    /// Every provider has its own way to set how much a model thinks
-    private func reasoningFields(_ level: ReasoningLevel, _ model: Model) -> [String: JSON] {
-        let effort = JSON.string(level.effort)
-        let onOff: JSON = ["type": level == .off ? "disabled" : "enabled"]
-        switch provider.host {
-        case "openrouter.ai":
-            return ["reasoning": level == .auto ? ["enabled": true] : ["effort": effort]]
-        case "api.mistral.ai": return [:]
-        case "ark.cn-beijing.volces.com", "open.bigmodel.cn", "api.xiaomimimo.com", "token-plan-cn.xiaomimimo.com",
-            "api.moonshot.cn":
-            return ["thinking": onOff]
-        case "aiping.cn", "api.siliconflow.cn": return level == .auto ? [:] : ["enable_thinking": .bool(level != .off)]
-        case "api.deepseek.com":
-            if level == .off || level == .auto { return ["thinking": onOff] }
-            let mapped: JSON = level == .medium || level == .high ? "high" : effort
-            return ["thinking": onOff, "reasoning_effort": mapped]
-        default: return level == .auto ? [:] : ["reasoning_effort": effort]
-        }
     }
 
     private func chatMessages(_ message: Message, _ model: Model) -> [JSON] {
@@ -83,7 +62,7 @@ extension Client {
         for group in PartGroup.split(message.parts) {
             switch group {
             case .content(let parts):
-                if provider.sendsPastReasoning, let r = parts.first(where: { $0.reasoning != nil }) { reasoning = r }
+                if let r = parts.first(where: { $0.reasoning != nil }) { reasoning = r }
                 content += parts.filter { $0.text != nil || $0.imageURL != nil }
             case .tools(let parts):
                 let tools = parts.compactMap(\.tool)
@@ -101,8 +80,7 @@ extension Client {
     }
 
     private func chatAssistant(_ content: [Part], _ reasoning: Part?, _ tools: [ToolCall]) -> JSON? {
-        let isOpenRouter = provider.host == "openrouter.ai"
-        let details = isOpenRouter ? reasoning?.metadata?["openrouter_reasoning_details"]?.array ?? [] : []
+        let details = reasoning?.metadata?["openrouter_reasoning_details"]?.array ?? []
         let thinking = reasoning?.reasoning?.text ?? ""
         let content = content.filter(\.isUserContent)
         guard !content.isEmpty || !tools.isEmpty || !thinking.isBlank || !details.isEmpty else { return nil }
@@ -111,13 +89,7 @@ extension Client {
         if !details.isEmpty {
             message["reasoning_details"] = .array(details)
         } else if !thinking.isBlank {
-            if provider.host == "api.mistral.ai" {
-                let block: JSON = ["type": "thinking", "thinking": [["type": "text", "text": .string(thinking)]]]
-                let rest = chatContent(content)
-                message["content"] = .array([block] + (rest.array ?? [["type": "text", "text": rest]]))
-            } else {
-                message["reasoning_content"] = .string(thinking)
-            }
+            message["reasoning_content"] = .string(thinking)
         }
         if !tools.isEmpty {
             message["tool_calls"] = .array(tools.map { tool in
@@ -180,7 +152,7 @@ struct ChatDecoder {
     mutating func accept(_ data: String, _ reply: inout Reply) throws -> Bool {
         if data.trimmed == "[DONE]" { return true }
         for line in data.split(separator: "\n") where !line.isBlank {
-            // Some gateways mix lines such as `data: null` into the stream
+            // Lines such as `data: null` can be in the stream
             let json = try JSON(parsing: String(line))
             if json.object != nil { try accept(json, &reply) }
         }
@@ -192,15 +164,13 @@ struct ChatDecoder {
         let choice = json["choices"][0]
         if !choice["error"].isNull { throw APIError(json: choice["error"]) }
         let message = choice["delta"].object != nil ? choice["delta"] : choice["message"]
-        let content = Self.content(message["content"])
-
-        let thinking = message["reasoning_content"].string ?? message["reasoning"].string ?? content.thinking
+        let thinking = message["reasoning"].string ?? message["reasoning_content"].string ?? ""
         let metadata = merge(message["reasoning_details"].array)
         if !thinking.isEmpty || metadata != nil { reply.addReasoning(thinking, metadata: metadata) }
-        if !content.text.isEmpty { reply.addText(content.text) }
+        if let text = message["content"].string, !text.isEmpty { reply.addText(text) }
 
         for image in message["images"].array ?? [] {
-            if let url = image["image_url"]["url"].string { reply.setImage(url) }
+            if let url = image["image_url"]["url"].string { reply.addImage(url) }
         }
         reply.cite((message["annotations"].array ?? []).compactMap {
             guard $0["type"].string == "url_citation", let url = $0["url_citation"]["url"].string else { return nil }
@@ -212,7 +182,7 @@ struct ChatDecoder {
             let id = call["id"].string?.nonBlank ?? toolIDs[index] ?? "\(json["id"].string ?? "reply"):tool-\(index)"
             toolIDs[index] = id
             let known = !isNew && reply.tools.contains { $0.id == id && !$0.name.isEmpty }
-            // The name comes once; some gateways repeat it with every piece
+            // The name counts once, also when it comes with every piece
             reply.addTool(id, name: known ? "" : call["function"]["name"].string ?? "",
                           input: call["function"]["arguments"].string ?? "")
         }
@@ -222,25 +192,10 @@ struct ChatDecoder {
             reply.update(Usage(
                 prompt: usage["prompt_tokens"].int ?? 0,
                 completion: usage["completion_tokens"].int ?? 0,
-                cached: usage["prompt_tokens_details"]["cached_tokens"].int ?? usage["cached_tokens"].int
-                    ?? usage["prompt_cache_hit_tokens"].int ?? 0,
+                cached: usage["prompt_tokens_details"]["cached_tokens"].int ?? 0,
                 cost: usage["cost"].double
             ))
         }
-    }
-
-    /// Text, or Mistral's list of blocks with thinking in between
-    private static func content(_ json: JSON) -> (text: String, thinking: String) {
-        if let text = json.string { return (text, "") }
-        var text = "", thinking = ""
-        for block in json.array ?? [] {
-            switch block["type"].string {
-            case "text": text += block["text"].string ?? ""
-            case "thinking": thinking += (block["thinking"].array ?? []).compactMap { $0["text"].string }.joined()
-            default: break
-            }
-        }
-        return (text, thinking)
     }
 
     /// OpenRouter's reasoning details come in pieces by index and must be sent back whole

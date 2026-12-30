@@ -5,7 +5,7 @@ import Testing
 @MainActor struct ChatTests {
     @Test func sendingAndSaving() async throws {
         let transport = FakeTransport([say("Hello", " you")])
-        let engine = try testEngine(transport)
+        let engine = try await testEngine(transport)
         let session = engine.newChat()
         #expect(engine.chats.isEmpty)
         engine.send([.text("Hi")], in: session)
@@ -20,14 +20,14 @@ import Testing
         #expect(saved.messages[1].usage == Usage(prompt: 10, completion: 5, cached: 4))
         #expect(saved.messages[1].modelName == "Test Model")
         #expect(saved.config?.modelID == engine.settings.chatModelID)
-        let usage = try engine.store.usage(.week, settings: engine.settings)
+        let usage = try engine.store.usage(.week, settings: engine.settings, models: engine.models)
         #expect(usage.total.total == 15)
         #expect(usage.points.count == 7)
         #expect(usage.models.map(\.name) == ["Test Model"])
     }
 
     @Test func removedChatsCanComeBack() async throws {
-        let engine = try testEngine(FakeTransport([say("Hello"), say("Hello")]))
+        let engine = try await testEngine(FakeTransport([say("Hello"), say("Hello")]))
         let first = engine.newChat(), second = engine.newChat()
         for session in [first, second] {
             engine.send([.text("Hi")], in: session)
@@ -52,8 +52,8 @@ import Testing
         #expect(real.total == 0.0063 && real.isExact && abs((real.input ?? 0) - 0.0033) < 1e-9)
         #expect(Cost(Usage(prompt: 5), price: nil) == nil)
         #expect(Price(["prompt": "-1", "completion": "-1"]) == nil)
-        let list = PriceList(json: ["data": [["id": "a/b", "pricing": ["prompt": "1", "completion": "2"]]]])
-        #expect(list["a/b:nitro"]?.output == 2 && list["a/c"] == nil)
+        let list = try ModelList(js(["data": [entry("a/b", "A: B")]]).data, checked: .now)
+        #expect(list.price(of: "a/b:nitro")?.output == 0.000015 && list.price(of: "a/c") == nil)
         // The cost survives being saved, and adds up over steps
         let sum = Usage(prompt: 1, cost: 0.5) + Usage(prompt: 1, cost: 0.25)
         #expect(sum.cost == 0.75 && Usage(json: sum.json) == sum)
@@ -71,7 +71,7 @@ import Testing
 
     @Test func versions() async throws {
         let transport = FakeTransport([say("One"), say("Two"), say("Three")])
-        let engine = try testEngine(transport)
+        let engine = try await testEngine(transport)
         let session = engine.newChat()
         engine.send([.text("Hi")], in: session)
         await finish(session)
@@ -92,7 +92,7 @@ import Testing
     }
 
     @Test func forking() async throws {
-        let engine = try testEngine(FakeTransport([say("A"), say("B"), say("C")]))
+        let engine = try await testEngine(FakeTransport([say("A"), say("B"), say("C")]))
         let session = engine.newChat()
         let file = try engine.store.files.save(Data("pixels".utf8), extension: "png")
         engine.send([.text("1"), .image(file)], in: session)
@@ -128,7 +128,7 @@ import Testing
         settings.update(assistant)
         var device = Device()
         device.javaScript = { ["result": .string("ran \($0)")] }
-        let engine = try testEngine(transport, settings, device: device)
+        let engine = try await testEngine(transport, settings, device: device)
         let session = engine.newChat()
         engine.send([.text("Sum")], in: session)
         await finish(session)
@@ -150,7 +150,7 @@ import Testing
     }
 
     @Test func stoppingKeepsWhatArrived() async throws {
-        let engine = try testEngine(FakeTransport([.hang]))
+        let engine = try await testEngine(FakeTransport([.hang]))
         let session = engine.newChat()
         engine.send([.text("Hi")], in: session)
         while session.chat.messages.last?.text != "Half" { try await Task.sleep(for: .milliseconds(5)) }
@@ -163,7 +163,7 @@ import Testing
 
     @Test func networkFailuresAreRetried() async throws {
         let transport = FakeTransport([.failure(URLError(.networkConnectionLost)), say("Back")])
-        let engine = try testEngine(transport)
+        let engine = try await testEngine(transport)
         let session = engine.newChat()
         engine.send([.text("Hi")], in: session)
         await finish(session)
@@ -180,15 +180,13 @@ import Testing
     }
 
     @Test func compressing() async throws {
-        var model = testModel()
-        model.contextLength = 1000
-        var settings = testSettings(model)
+        var settings = testSettings()
         settings.autoCompress = true
         settings.compressThreshold = 0.8
         let transport = FakeTransport([say("Long", prompt: 900, completion: 10), .json([
             "choices": [["message": ["content": "<think>x</think>Summary"], "finish_reason": "stop"]],
         ]), say("Next")])
-        let engine = try testEngine(transport, settings)
+        let engine = try await testEngine(transport, settings, models: [entry("test/model", "Test Model", context: 1000)])
         let session = engine.newChat()
         engine.send([.text("Hi")], in: session)
         await finish(session)
@@ -208,7 +206,7 @@ import Testing
     @Test func titles() async throws {
         var settings = testSettings()
         settings.autoTitle = true
-        let engine = try testEngine(FakeTransport([say("Hello"), .json(["choices": [["message": ["content": " Greetings "]]]])]), settings)
+        let engine = try await testEngine(FakeTransport([say("Hello"), .json(["choices": [["message": ["content": " Greetings "]]]])]), settings)
         let session = engine.newChat()
         engine.send([.text("Hi")], in: session)
         await finish(session)
@@ -217,7 +215,7 @@ import Testing
     }
 
     @Test func foldersAndMoves() async throws {
-        let engine = try testEngine(FakeTransport([say("A")]))
+        let engine = try await testEngine(FakeTransport([say("A")]))
         engine.addFolder("Work")
         let folder = try #require(engine.folders.first)
         let session = engine.newChat(folder: folder.id)
@@ -237,7 +235,7 @@ import Testing
     }
 
     @Test func searching() async throws {
-        let engine = try testEngine(FakeTransport([say("The capital is Lisbon, by the sea")]))
+        let engine = try await testEngine(FakeTransport([say("The capital is Lisbon, by the sea")]))
         let session = engine.newChat()
         engine.send([.text("Portugal?")], in: session)
         await finish(session)
@@ -250,21 +248,19 @@ import Testing
     }
 
     @Test func choicesStayOnStartedChats() async throws {
-        let second = testModel("test/second")
-        var settings = testSettings()
-        settings.providers[0].models.append(second)
-        let engine = try testEngine(FakeTransport([say("A")]), settings)
+        let second = "test/second"
+        let engine = try await testEngine(FakeTransport([say("A")]))
         let session = engine.newChat()
         engine.send([.text("Hi")], in: session)
         await finish(session)
-        engine.setModel(second.id, in: session)
+        engine.setModel(second, in: session)
         engine.setReasoning(.high, in: session)
-        #expect(engine.settings.model(of: session.chat)?.slug == "test/second")
+        #expect(engine.model(of: session.chat)?.slug == "test/second")
         #expect(engine.settings.assistant.modelID == nil)
         #expect(engine.settings.assistant.reasoning != .high)
         let fresh = engine.newChat()
-        #expect(engine.settings.model(of: fresh.chat)?.slug == "test/model")
-        engine.setModel(second.id, in: fresh)
-        #expect(engine.settings.assistant.modelID == second.id)
+        #expect(engine.model(of: fresh.chat)?.slug == "test/model")
+        engine.setModel(second, in: fresh)
+        #expect(engine.settings.assistant.modelID == second)
     }
 }

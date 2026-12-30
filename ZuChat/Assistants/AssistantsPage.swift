@@ -203,8 +203,7 @@ struct AssistantBasicsPage: View {
             }
             Section {
                 RowLabel("Chat Model")
-                ModelField(id: assistant.modelID, clears: true)
-                ReasoningRow(level: assistant.reasoning)
+                ModelField(id: assistant.modelID, clears: true, thinking: assistant.reasoning, fallback: engine.settings.chatModelID)
                 SwitchRow("Stream Output", isOn: assistant.streams)
             } footer: { Text("Without a model of its own, the assistant uses the default one. Streamed replies appear while they are written.") }
             Section {

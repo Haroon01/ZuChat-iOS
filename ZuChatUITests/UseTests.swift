@@ -324,6 +324,30 @@ final class UseTests: Walk {
         XCTAssertTrue(app.buttons["Chat Model: GPT 5"].waitForExistence(timeout: 5), "The model was not chosen")
     }
 
+    /// Set in the sheet with the models as well, but not for a model that cannot think
+    @MainActor func testThinkingInTheSheet() {
+        start("--light")
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch
+        button.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Thinking'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "There is no row for thinking")
+        row.tap()
+        app.buttons["Low"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 68 thinking in the sheet")
+        // The strength stays, whichever model is chosen
+        app.buttons["Google"].firstMatch.tap()
+        app.staticTexts["Gemini (Pro)"].firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Chat Model: Gemini (Pro)' AND value CONTAINS 'Low'")).firstMatch.waitForExistence(timeout: 5))
+        button.tap()
+        tap("Cohere")
+        tap("Command A")
+        XCTAssertTrue(app.buttons["Chat Model: Command A"].waitForExistence(timeout: 5))
+        button.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Not for this model' OR value CONTAINS 'Not for this model'")).firstMatch.waitForExistence(timeout: 5))
+        picture("use 69 a model that cannot think")
+    }
+
     /// Grey in the sheet, and an alert in place of a message that nobody would answer
     @MainActor func testAnOfflineModel() {
         start("--light", "--offline")

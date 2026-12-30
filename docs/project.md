@@ -39,6 +39,8 @@ So are the assistants (`AssistantsSheet`), as tall as their list up to three qua
 `ModelName` in the core takes a model's name apart, and `ModelFolder` sorts by company. Neither knows any models; they go by OpenRouter's
 own names and by the ids. Names that make no sense to them stay as they are. The interface only ever shows `Model.title`, or `ModelName.title` for a name
 saved with a message; a test goes through its source for that.
+The model's pill in the text field is a `Menu` with a primary action: a tap opens the models, holding it the menu for thinking. The strength belongs to the assistant or the chat,
+not to the model, and is also set in the sheet with the models.
 The search field filters the list in place by titles and by the index of all messages.
 
 Deleted chats wait a few seconds in `Engine.removed` and can come back. Unsent text is kept in `drafts.json`. Notifications and the
@@ -73,7 +75,7 @@ split that into input and output, and give an estimate for replies without a rep
 
 ## Building
 
-A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. GitHub builds every other push with Xcode 27, without
+A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. With `only: UseTests/testA SendTests/testB` at the end of the first line it runs just those, each with its class, and fails if one of them did not run. GitHub builds every other push with Xcode 27, without
 releasing it. Logs and test pictures stay with the run on GitHub's Actions page for three days.
 `swift test --package-path Core` tests the core on a Mac or on Linux.
 

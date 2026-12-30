@@ -6,6 +6,8 @@ struct ModelPicker: View {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     let selected: ID?
+    /// Without one there is no row for it
+    let thinking: Binding<ReasoningLevel>?
     let onSelect: (Model) -> Void
     @State private var query = ""
     /// The folders that are open. Each time the panel opens they are all closed.
@@ -24,6 +26,16 @@ struct ModelPicker: View {
                     .buttonStyle(.plain)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
+            }
+            if query.isBlank, let thinking {
+                Group {
+                    if chosen?.can(.reasoning) == false {
+                        LabeledContent("Thinking", value: "Not for this model").foregroundStyle(.secondary)
+                    } else { ThinkingPicker(level: thinking).pickerStyle(.menu).tint(.secondary) }
+                }
+                .frame(minHeight: 40)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             if !favourites.isEmpty, query.isBlank {
                 Group {

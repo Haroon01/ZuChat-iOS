@@ -91,6 +91,12 @@ swift test --package-path Core
 | `ZuChatUITests/` | Tests that walk through every page |
 | `docs/` | [How the app is put together](docs/project.md) |
 
+## About
+
+ZuChat is an AI chat app for iPhone. It is a personal project, and open source.
+
+The primary motivation was to play around with agentic tools such as Claude Code. It has grown into an app I use daily.
+
 ## Contributing
 
 This is a personal, opinionated app. Pull requests and feature requests are unlikely to be accepted. [Bug reports](https://github.com/Haroon01/ZuChat-iOS/issues) are welcome.

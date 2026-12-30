@@ -8,6 +8,7 @@ Collected first, then made all at once. Nothing here has been started.
 | 2 | One swipe from the bottom no longer opens the expanded text field; that takes a second swipe | Agreed, details below |
 | 3 | A small line at the top of the text field, as a handle | Agreed, details below |
 | 4 | The assistants open in a plain sheet of iOS instead of the one that grows out of its button | Agreed, details below |
+| 5 | Bug: after "Select and Copy", a tap on the text field leaves the message in its form for selecting | Its text then sits about 2 points higher and quotes are a little darker, also after the chat is opened again. Only a touch in the chat ends it (`ChatScroll.touched`); a tap on the text field, opening the sidebar or leaving the chat has to end it too. Not when the selected text only loses the cursor, as Look Up and Share need the message to stay. Seen in picture 62 of `testSelectingInABubble`, which does not check it yet |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 

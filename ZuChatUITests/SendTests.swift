@@ -108,6 +108,39 @@ final class SendTests: Walk {
         }
     }
 
+    /// A message that is kept at the top goes there in one go and never comes down again, also when the keyboard closes late
+    @MainActor private func pinning(_ arguments: String...) {
+        for (name, chat, text) in [("new", nil, "Hello there"), ("short", "Fixing a dripping tap", "Hello there"), ("long", "Everything Markdown can do", "Hello there"),
+                                   ("long again", nil, "First line\nSecond line\nThird line")] {
+            if name == "new" { arguments.isEmpty ? start("--light", "--pin") : start("--light", "--pin", arguments[0]) }
+            if let chat {
+                openDrawer()
+                tap(chat)
+                Thread.sleep(forTimeInterval: 1.5)
+            }
+            let box = app.textViews["message"]
+            box.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
+            box.typeText(text)
+            Thread.sleep(forTimeInterval: 1)
+            forget("sent.txt")
+            tap("Send")
+            let rows = film("pinned, \(name) \(arguments)")
+            guard let last = rows.last else {
+                XCTFail("\(name): the message is not in the chat")
+                continue
+            }
+            for (old, new) in zip(rows, rows.dropFirst()) { XCTAssertLessThan(new[1] - old[1], 4, "\(name): the message comes down at \(Int(new[0])) ms") }
+            XCTAssertEqual(last[1], 130, accuracy: 10, "\(name): the message is not at the top")
+            XCTAssertGreaterThan(last[2], 700, "\(name): the text field did not go down")
+            waitForReply()
+            picture("pin 5 \(name) \(arguments)")
+        }
+    }
+
+    @MainActor func testPinningWithTheKeyboardOpen() { pinning() }
+    @MainActor func testPinningWithALateKeyboard() { pinning("--late") }
+
     /// A finger on the chat takes it from where it is, also while a message is kept at the top
     @MainActor func testAFingerOnAPinnedMessage() {
         start("--light", "--pin")

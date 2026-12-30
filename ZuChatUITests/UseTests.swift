@@ -298,7 +298,9 @@ final class UseTests: Walk {
         Thread.sleep(forTimeInterval: 1)
         picture("use 63 model folders")
         // The best known companies first, then the alphabet
-        let companies = ["OpenAI", "Anthropic", "Google", "xAI", "Meta", "Cohere", "DeepSeek"], places = companies.map { app.buttons[$0].firstMatch.frame.minY }
+        let companies = ["OpenAI", "Anthropic", "Google", "xAI", "Meta", "Cohere", "DeepSeek"], places = companies.map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY)
+        // The list only makes the rows near the screen
+        XCTAssertGreaterThan(places.count, 4)
         XCTAssertEqual(places, places.sorted(), "The companies are in the wrong order")
         XCTAssertFalse(app.staticTexts["Gemini (Pro)"].exists, "A folder is open")
         google.tap()
@@ -338,8 +340,8 @@ final class UseTests: Walk {
         app.staticTexts["Gemini (Pro)"].firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Chat Model: Gemini (Pro)' AND value CONTAINS 'Low'")).firstMatch.waitForExistence(timeout: 5))
         button.tap()
-        app.buttons["Cohere"].firstMatch.tap()
-        app.staticTexts["Command A"].firstMatch.tap()
+        tap("Cohere")
+        tap("Command A")
         XCTAssertTrue(app.buttons["Chat Model: Command A"].waitForExistence(timeout: 5))
         button.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Not for this model' OR value CONTAINS 'Not for this model'")).firstMatch.waitForExistence(timeout: 5))

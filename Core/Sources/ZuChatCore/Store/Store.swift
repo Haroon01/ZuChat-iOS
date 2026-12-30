@@ -69,6 +69,19 @@ public final class Store: Sendable {
     /// The list of OpenRouter as it came. It can be asked for again, so it is no part of backups.
     var modelsURL: URL { folder.appending(path: "models.json") }
 
+    /// The files of temporary chats, so that they can go even when iOS ends the app before the chat is closed. Nothing else about such a chat is written down.
+    private var leftoversURL: URL { folder.appending(path: "temporary.json") }
+
+    func track(_ files: Set<String>) throws {
+        if files.isEmpty { try? FileManager.default.removeItem(at: leftoversURL) } else { try JSONEncoder().encode(files.sorted()).write(to: leftoversURL, options: .atomic) }
+    }
+
+    func deleteLeftovers() throws {
+        guard let data = try? Data(contentsOf: leftoversURL) else { return }
+        try deleteUnused(Set(JSONDecoder().decode([String].self, from: data)))
+        try track([])
+    }
+
     // MARK: Chats
 
     private static let summary = "id, assistant_id, title, preview, is_pinned, create_at, update_at, folder_id"

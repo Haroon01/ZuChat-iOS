@@ -24,18 +24,19 @@ struct Turn: Sendable {
         client = try Self.client(settings, store, device, transport)
         window = settings.contextWindow(of: chat, model)
         instructions = Self.instructions(assistant, chat, assistant.memory ? try store.memories(assistant.memoryID) : [])
-        tools = Self.tools(assistant, model, store, device)
+        tools = Self.tools(assistant, chat, model, store, device)
     }
 
     static func instructions(_ assistant: Assistant, _ chat: Chat, _ memories: [MemoryFile]) -> String {
         let text = assistant.allowsChatPrompt ? chat.systemPrompt?.nonBlank ?? assistant.systemPrompt : assistant.systemPrompt
-        return assistant.memory ? text + "\n" + MemoryPrompts.chat(memories) : text
+        guard assistant.memory else { return text }
+        return text + "\n" + MemoryPrompts.chat(memories) + (chat.isTemporary ? "\n" + Prompts.temporary + "\n" : "")
     }
 
-    static func tools(_ assistant: Assistant, _ model: Model?, _ store: Store, _ device: Device) -> [Tool] {
+    static func tools(_ assistant: Assistant, _ chat: Chat, _ model: Model?, _ store: Store, _ device: Device) -> [Tool] {
         guard model?.can(.tool) == true else { return [] }
         var tools = LocalTools.build(assistant.localTools, on: device)
-        if assistant.memory { tools += MemoryTools.build(store, bank: assistant.memoryID) }
+        if assistant.memory { tools += MemoryTools.build(store, bank: assistant.memoryID).filter { !chat.isTemporary || !MemoryTools.writes.contains($0.name) } }
         if assistant.recentChats { tools += [MemoryTools.recentChats(store, assistant.id), MemoryTools.search(store, [assistant.id])] }
         return tools
     }
@@ -136,7 +137,7 @@ struct Turn: Sendable {
     func record(_ usage: Usage?, for source: UsageSource) {
         guard let usage else { return }
         try? store.record(usage, for: source, provider: OpenRouter.id, modelID: model.id, modelName: model.slug,
-                          assistantID: assistant.id, chatID: chat.id)
+                          assistantID: assistant.id, chatID: chat.isTemporary ? nil : chat.id)
     }
 
     /// A short title from the last messages, written by Apple's model if that is chosen, or else by the fast model

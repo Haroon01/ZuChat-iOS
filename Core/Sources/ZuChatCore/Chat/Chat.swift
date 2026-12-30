@@ -42,6 +42,8 @@ public struct Chat: Sendable, Hashable, Identifiable {
     public var systemPrompt: String?
     public var folderID: ID?
     public var config: ChatConfig?
+    /// Only in memory: never in the database, the list or the search, and gone when it is closed
+    public internal(set) var isTemporary = false
 
     public init(id: ID = newID(), assistantID: ID, title: String = "", nodes: [Node] = [], folderID: ID? = nil) {
         self.id = id

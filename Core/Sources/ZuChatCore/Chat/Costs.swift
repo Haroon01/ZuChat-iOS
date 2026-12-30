@@ -62,22 +62,3 @@ extension Engine {
         return sum
     }
 }
-
-extension Chat {
-    /// How much of the context the next request fills: what the last reply reported, and a guess for the text since then
-    public func estimatedContext(draft: String = "") -> Int {
-        var known = 0, letters = draft.utf8.count
-        for message in messages.reversed() {
-            if message.role == .assistant, let tokens = message.contextTokens {
-                known = tokens
-                break
-            }
-            for part in message.parts {
-                if let text = part.text { letters += text.utf8.count } else if let reasoning = part.reasoning { letters += reasoning.text.utf8.count }
-            }
-            // Nothing before a summary is sent
-            if message.isCheckpoint { break }
-        }
-        return known + letters / 4
-    }
-}

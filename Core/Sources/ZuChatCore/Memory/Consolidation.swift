@@ -171,10 +171,11 @@ struct Consolidator: Sendable {
         guard !batches.isEmpty || (fullReview && !files.isEmpty) else { return nil }
 
         func usable(_ id: ID?) -> Model? { settings.model(id, in: models).flatMap { $0.can(.tool) ? $0 : nil } }
-        var reasoning = settings.fastReasoning
+        // Without its own, it uses the model for titles, and with Apple's for those the one of the chats
+        var reasoning = settings.titlesOnDevice ? .auto : settings.fastReasoning
         var chosen = usable(settings.memoryModelID)
         if chosen != nil { reasoning = settings.memoryReasoning }
-        chosen = chosen ?? usable(settings.fastModelID) ?? batches.first.flatMap { settings.model(of: $0.chat, in: models) }
+        chosen = chosen ?? (settings.titlesOnDevice ? usable(settings.chatModelID) : usable(settings.fastModelID)) ?? batches.first.flatMap { settings.model(of: $0.chat, in: models) }
             ?? settings.model(assistant.modelID, in: models) ?? settings.model(settings.chatModelID, in: models)
         guard let model = chosen else { throw APIError("No model is available for memory") }
 
@@ -184,7 +185,7 @@ struct Consolidator: Sendable {
             client: try Turn.client(settings, store, device, transport),
             parameters: Parameters(model: model, reasoning: reasoning, tools: tools, streams: false),
             maxSteps: 32,
-            prepare: { [prompt = MemoryPrompts.consolidation(fullReview: fullReview)] in [.system(prompt)] + $0 },
+            prepare: { [prompt = MemoryPrompts.consolidation(fullReview: fullReview)] in ([.system(prompt)] + $0, nil) },
             record: { [store] in try? store.record($0, for: .memory, provider: OpenRouter.id, modelID: model.id, modelName: model.slug) },
             update: { _ in }
         )

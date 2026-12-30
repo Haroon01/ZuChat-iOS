@@ -8,7 +8,8 @@ struct Turn: Sendable {
     var model: Model
     var client: Client
     var tools: [Tool]
-    var memories: [MemoryFile]
+    var instructions: String
+    var window: ContextWindow
     var store: Store
     var device: Device
 
@@ -21,13 +22,26 @@ struct Turn: Sendable {
         self.store = store
         self.device = device
         client = try Self.client(settings, store, device, transport)
-        memories = assistant.memory ? try store.memories(assistant.memoryID) : []
-        tools = []
-        guard model.can(.tool) else { return }
-        tools = LocalTools.build(assistant.localTools, on: device)
+        window = settings.contextWindow(of: chat, model)
+        instructions = Self.instructions(assistant, chat, assistant.memory ? try store.memories(assistant.memoryID) : [])
+        tools = Self.tools(assistant, model, store, device)
+    }
+
+    static func instructions(_ assistant: Assistant, _ chat: Chat, _ memories: [MemoryFile]) -> String {
+        let text = assistant.allowsChatPrompt ? chat.systemPrompt?.nonBlank ?? assistant.systemPrompt : assistant.systemPrompt
+        return assistant.memory ? text + "\n" + MemoryPrompts.chat(memories) : text
+    }
+
+    static func tools(_ assistant: Assistant, _ model: Model?, _ store: Store, _ device: Device) -> [Tool] {
+        guard model?.can(.tool) == true else { return [] }
+        var tools = LocalTools.build(assistant.localTools, on: device)
         if assistant.memory { tools += MemoryTools.build(store, bank: assistant.memoryID) }
         if assistant.recentChats { tools += [MemoryTools.recentChats(store, assistant.id), MemoryTools.search(store, [assistant.id])] }
+        return tools
     }
+
+    /// What every request holds beside the messages, in tokens
+    static func overhead(_ instructions: String, _ tools: [Tool]) -> Int { tools.reduce(instructions.utf8.count / 4) { $0 + $1.guess } }
 
     static func client(_ settings: Settings, _ store: Store, _ device: Device, _ transport: any Transport) throws -> Client {
         guard !settings.apiKey.isBlank else { throw APIError("Add your OpenRouter key in Settings first") }
@@ -44,12 +58,18 @@ struct Turn: Sendable {
     }
 
     /// The messages as sent. Chats and summaries of them must start the same, or the prompt cache is missed.
-    func request(_ messages: [Message]) -> [Message] {
-        var system = assistant.allowsChatPrompt ? chat.systemPrompt?.nonBlank ?? assistant.systemPrompt : assistant.systemPrompt
-        if assistant.memory { system += "\n" + MemoryPrompts.chat(memories) }
-        var history = messages.limited(to: assistant.contextLimit).withContinuationHint()
+    func request(_ messages: [Message]) -> ([Message], Message.Request?) {
+        Documents.measure(messages, files: store.files, device: device)
+        let share = messages.share(of: window, overhead: Self.overhead(instructions, tools))
+        // A summary that stands in front says nothing about where the messages start
+        let first = share.messages.first { !$0.isCheckpoint } ?? share.messages.first
+        return (expanded(share.messages), first.map { Message.Request(first: $0.id, window: window.limit, estimate: share.estimate) })
+    }
+
+    private func expanded(_ messages: [Message]) -> [Message] {
+        var history = messages.withContinuationHint()
         if assistant.timeReminder { history = history.withTimeReminders(minutes: assistant.timeReminderMinutes) }
-        if !system.isBlank { history.insert(.system(system), at: 0) }
+        if !instructions.isBlank { history.insert(.system(instructions), at: 0) }
 
         let nickname = settings.display.nickname
         return history.map { message in
@@ -101,7 +121,7 @@ struct Turn: Sendable {
         // The assistant's limit is meant for replies and would cut a long summary off
         parameters.maxTokens = nil
         parameters.streams = false
-        let request = request(messages) + [.user(prompt)]
+        let request = request(messages).0 + [.user(prompt)]
         let reply = try await Retry.run { try await client.reply(to: request, parameters) }
         record(reply.usage, for: .compression)
         guard reply.tools.isEmpty else { throw APIError("The model called a tool instead of writing a summary. Try again.") }
@@ -119,20 +139,23 @@ struct Turn: Sendable {
                           assistantID: assistant.id, chatID: chat.id)
     }
 
-    /// A short title from the last messages, written by the fast model
+    /// A short title from the last messages, written by Apple's model if that is chosen, or else by the fast model
     static func title(
         _ settings: Settings, _ models: ModelList, _ chat: Chat, _ store: Store, _ device: Device, _ transport: any Transport
     ) async throws -> String {
-        guard let model = settings.model(settings.fastModelID, in: models) ?? settings.model(of: chat, in: models) else {
-            throw APIError("There is no model to write the title. Choose one in Settings, Default Models.")
-        }
         let content = chat.messages.suffix(4).map { message in
             "[\(message.role.rawValue.uppercased())]: \(message.text.prefix(500))"
         }.joined(separator: "\n\n")
+        if settings.titlesOnDevice, let title = (try? await device.title(content)).flatMap(tidy) { return title }
+        try Task.checkCancellation()
+        // Where Apple's model refuses or is not there, the chat's own one takes its place
+        guard let model = settings.model(settings.titlesOnDevice ? nil : settings.fastModelID, in: models) ?? settings.model(of: chat, in: models) else {
+            throw APIError("There is no model to write the title. Choose one in Settings, Models.")
+        }
         let prompt = settings.titlePrompt.replacingOccurrences(of: "{locale}", with: Placeholders.locale)
             .replacingOccurrences(of: "{content}", with: content)
         let client = try client(settings, store, device, transport)
-        let parameters = Parameters(model: model, reasoning: settings.fastReasoning, sessionID: chat.id, streams: false)
+        let parameters = Parameters(model: model, reasoning: settings.titlesOnDevice ? .auto : settings.fastReasoning, sessionID: chat.id, streams: false)
         let reply = try await Retry.run { try await client.reply(to: [.user(prompt)], parameters) }
         if let usage = reply.usage {
             try? store.record(usage, for: .title, provider: OpenRouter.id, modelID: model.id, modelName: model.slug,
@@ -144,6 +167,14 @@ struct Turn: Sendable {
             throw APIError("The model returned an empty title")
         }
         return String(title.prefix(200))
+    }
+
+    /// Small models like to add quotes, a full stop or an explanation
+    static func tidy(_ answer: String) -> String? {
+        guard var line = answer.split(whereSeparator: \.isNewline).map({ String($0).trimmed }).first(where: { !$0.isEmpty }) else { return nil }
+        line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”„‘’«»*#` "))
+        if line.hasSuffix("."), !line.hasSuffix("...") { line.removeLast() }
+        return line.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”„«»*` ")).nonBlank.map { String($0.prefix(200)) }
     }
 }
 

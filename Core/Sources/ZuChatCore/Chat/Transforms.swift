@@ -120,20 +120,6 @@ extension [Part] {
 }
 
 extension [Message] {
-    /// Starts at the last summary, then keeps to the assistant's message limit. The start moves in steps of half
-    /// the limit, not one by one, because providers only cache requests that begin the same way as the one before.
-    func limited(to limit: Int) -> [Message] {
-        let first = lastIndex(where: \.isCheckpoint) ?? 0
-        let recent = Array(self[Swift.min(first, count)...])
-        guard limit > 0, recent.count > limit else { return recent }
-        let keep = Swift.min(Swift.max(Int((Double(limit) * 0.5).rounded()), 1), limit)
-        let stride = Swift.max(limit - keep, 1)
-        var start = Swift.min(((recent.count - limit) / stride + 1) * stride, recent.count - 1)
-        while start > 0, recent[start].role == .assistant, recent[start - 1].role == .assistant { start -= 1 }
-        let kept = Array(recent[start...])
-        return start > 0 && recent[0].isCheckpoint ? [recent[0]] + kept : kept
-    }
-
     private static let continuation = """
         The conversation history before this point was replaced by the summary above. \
         If a task was in progress, continue it from where it left off: do not reply to the summary itself, \

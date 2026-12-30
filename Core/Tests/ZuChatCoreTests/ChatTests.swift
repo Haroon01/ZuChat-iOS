@@ -60,15 +60,6 @@ import Testing
         #expect((Usage(prompt: 1) + Usage(prompt: 1)).cost == nil)
     }
 
-    @Test func contextSize() {
-        var chat = Chat(assistantID: "a")
-        #expect(chat.estimatedContext() == 0)
-        var reply = Message(role: .assistant, parts: [.text("Yes")])
-        reply.lastUsage = Usage(prompt: 900, completion: 100)
-        chat.nodes = [Node(Message(role: .user, parts: [.text("Hi")])), Node(reply), Node(Message(role: .user, parts: [.text(String(repeating: "a", count: 400))]))]
-        #expect(chat.estimatedContext(draft: String(repeating: "b", count: 40)) == 1110)
-    }
-
     @Test func versions() async throws {
         let transport = FakeTransport([say("One"), say("Two"), say("Three")])
         let engine = try await testEngine(transport)
@@ -262,5 +253,36 @@ import Testing
         #expect(engine.model(of: fresh.chat)?.slug == "test/model")
         engine.setModel(second, in: fresh)
         #expect(engine.settings.assistant.modelID == second)
+    }
+}
+
+/// Apple's model on the iPhone is a made-up one here
+@MainActor struct DeviceTitleTests {
+    private func chat(_ title: @escaping @Sendable (String) async throws -> String, _ answers: FakeTransport.Answer...) async throws -> (Session, FakeTransport) {
+        var settings = testSettings()
+        settings.autoTitle = true
+        settings.titlesOnDevice = true
+        settings.fastModelID = "test/second"
+        var device = Device()
+        device.title = title
+        let transport = FakeTransport(answers)
+        let engine = try await testEngine(transport, settings, device: device)
+        let session = engine.newChat()
+        engine.send([.text("What is yeast?")], in: session)
+        await finish(session)
+        for _ in 0..<400 where session.chat.title.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        return (session, transport)
+    }
+
+    @Test func writtenOnTheDevice() async throws {
+        let (session, transport) = try await chat({ $0.contains("[USER]: What is yeast?") ? "\n\"All About Yeast.\"\nIt is a title." : "Wrong" }, say("A fungus"))
+        #expect(session.chat.title == "All About Yeast")
+        #expect(transport.requests.count == 1)
+    }
+
+    @Test func theModelOfTheChatTakesItsPlace() async throws {
+        let (session, transport) = try await chat({ _ in throw APIError("Refused") }, say("A fungus"), .json(["choices": [["message": ["content": "Yeast"]]]]))
+        #expect(session.chat.title == "Yeast")
+        #expect(transport.requests.last?.body?["model"].string == "test/model")
     }
 }

@@ -31,6 +31,7 @@ It is written in SwiftUI and UIKit for iOS 27, with Apple's own controls and Liq
 
 **Assistants**
 - As many as you like, each with its own instructions, model, picture and settings
+- A context window you set in tokens, from 500 up to all the model can take
 - A memory that carries over from one chat to the next, which you can read and edit
 - Tools for the calendar, the clipboard, date and time, JavaScript, charts and asking you questions
 
@@ -40,6 +41,7 @@ It is written in SwiftUI and UIKit for iOS 27, with Apple's own controls and Liq
 
 **Costs**
 - What each reply and each chat has cost
+- Titles of chats by the model of Apple Intelligence on your iPhone, for free, if you like
 - Statistics by model and over time
 
 ## Install

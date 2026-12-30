@@ -3,11 +3,11 @@ import ZuChatCore
 
 enum Route: Hashable {
     case statistics, settings
-    case preferences, notifications, general, interface
-    case assistants, assistant(ID), basics(ID), prompts(ID), memory(ID), tools(ID)
+    case openRouter, models, titlePrompt
+    case assistants, assistant(ID), instructions(ID), memory(ID), tools(ID), advanced(ID)
     case memoryFile(bank: ID, path: String?)
-    case models, openRouter
-    case backup, files, about
+    case appearance, codeBlocks, chats
+    case backup, storage, files, about
 }
 
 /// What is on screen

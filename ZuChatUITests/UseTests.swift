@@ -112,7 +112,7 @@ final class UseTests: Walk {
         start("--light")
         openDrawer()
         tap("Settings")
-        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5) || app.staticTexts["Preferences"].exists)
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
         left.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)), withVelocity: 200, thenHoldForDuration: 0.4)
         Thread.sleep(forTimeInterval: 1)
@@ -413,7 +413,7 @@ final class UseTests: Walk {
     @MainActor func testTheHeaderOpensTheAssistant() {
         start("--light")
         app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Default Assistant'")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Basic Settings"].waitForExistence(timeout: 5) || app.buttons["Basic Settings"].exists, "The settings did not open")
+        XCTAssertTrue(app.staticTexts["Instructions"].waitForExistence(timeout: 5), "The settings did not open")
         picture("use 55 assistant from the header")
         back()
         Thread.sleep(forTimeInterval: 1)
@@ -556,7 +556,7 @@ final class UseTests: Walk {
         start("--light")
         openDrawer()
         tap("Settings")
-        for (page, isDeep) in [("Settings", false), ("Preferences", true)] {
+        for (page, isDeep) in [("Settings", false), ("Appearance", true)] {
             if isDeep { tap(page) }
             XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5))
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.6))
@@ -639,8 +639,7 @@ final class UseTests: Walk {
         picture("use 41 grey chat")
         openDrawer()
         tap("Settings")
-        tap("Preferences")
-        tap("UI Preferences")
+        tap("Appearance")
         picture("use 42 grey settings")
     }
 

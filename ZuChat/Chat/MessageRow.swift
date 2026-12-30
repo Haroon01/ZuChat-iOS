@@ -57,7 +57,7 @@ struct MessageRow: View {
                 .padding(isUser ? .leading : .trailing, isUser ? 56 : display.replyBubble ? 24 : 0)
                 if !message.citations.isEmpty { Citations(citations: message.citations) }
                 if display.showsTokens, !isWriting, let usage = message.usage, !isUser {
-                    UsageLine(message: message, usage: usage, cost: engine.cost(of: message)).transition(.opacity)
+                    UsageLine(message: message, usage: usage, cost: engine.cost(of: message), session: session).transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)

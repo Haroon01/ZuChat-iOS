@@ -67,6 +67,8 @@ public struct Device: Sendable {
         return Media(mime: Files.mime(url.pathExtension), base64: data.base64EncodedString())
     }
     public var pdfText: @Sendable (URL) -> String? = { _ in nil }
+    /// Writes a title for the text of a chat without OpenRouter. Throws where that is not possible.
+    public var title: @Sendable (String) async throws -> String = { _ in throw APIError("Not available on this device") }
     public init() {}
 }
 

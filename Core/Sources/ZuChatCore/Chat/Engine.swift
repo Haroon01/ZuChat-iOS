@@ -20,6 +20,8 @@ import Observation
     @ObservationIgnored var saved: Chat?
     @ObservationIgnored var lastSave = Date.distantPast
     @ObservationIgnored var compressedReply: ID?
+    /// The size of the instructions and tools, and what it was worked out for
+    @ObservationIgnored var overhead: (assistant: Assistant, modelID: ID?, prompt: String?, tokens: Int)?
 
     init(_ chat: Chat, saved: Chat? = nil) {
         id = chat.id
@@ -64,6 +66,9 @@ public struct Failure: Identifiable, Sendable, Hashable {
     @ObservationIgnored public var onEnd: (Session, _ failed: Bool) -> Void = { _, _ in }
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
+    /// Counts up when the size of a document becomes known
+    var measured = 0
+    @ObservationIgnored var isMeasuring = false
 
     public init(store: Store, device: Device = Device(), transport: any Transport = URLSessionTransport()) throws {
         self.store = store
@@ -254,6 +259,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
     private func begin(_ session: Session, _ work: @escaping @MainActor () async throws -> Void) {
         session.startedAt = .now
         session.replyID = nil
+        session.overhead = nil
         onStart(session)
         session.task = Task {
             var failed = false
@@ -271,6 +277,8 @@ public struct Failure: Identifiable, Sendable, Hashable {
             session.replyID = nil
             session.isCompressing = false
             session.task = nil
+            // Memories may have changed
+            session.overhead = nil
             if session.isSaved { save(session, touch: true) }
             onEnd(session, failed)
         }
@@ -323,7 +331,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
             agent.status = { text in await MainActor.run { if session.status != text { session.status = text } } }
             let fresh = justCompressed
             agent.shouldPause = { message in
-                await self.needsSummary(turn.model, message.contextTokens) && canCompress
+                await self.needsSummary(turn.window, message.contextTokens) && canCompress
                     // A summary that did not free enough room will not do so the second time either
                     && !(fresh && (message.stepCount ?? 0) <= 1)
             }
@@ -356,7 +364,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
         if session.chat.title.isBlank, settings.autoTitle { Task { await makeTitle(session, reports: false) } }
         memory.finishedTurn(session.chat)
         guard canCompress, session.compressedReply != message.id,
-              let model = model(of: session.chat), needsSummary(model, message.contextTokens) else { return }
+              needsSummary(settings.contextWindow(of: session.chat, model(of: session.chat)), message.contextTokens) else { return }
         session.compressedReply = message.id
         // After this turn has ended
         Task { compress(session) }
@@ -368,7 +376,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
         do {
             let title = try await Turn.title(settings, models, session.chat, store, device, transport)
             rename(session.id, title)
-        } catch { report(error, "Failed to write a title", session.id) }
+        } catch { if reports { report(error, "Failed to write a title", session.id) } }
     }
 
     public func makeTitle(_ id: ID) async {
@@ -377,9 +385,10 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     // MARK: Compression
 
-    private func needsSummary(_ model: Model, _ tokens: Int?) -> Bool {
-        guard settings.autoCompress, let tokens, model.contextLength > 0 else { return false }
-        return Double(tokens) >= Double(model.contextLength) * settings.compressThreshold
+    /// With a small window, old messages are left out instead: every message would make a new summary
+    private func needsSummary(_ window: ContextWindow, _ tokens: Int?) -> Bool {
+        guard settings.autoCompress, let tokens, window.isMax, window.limit > 0 else { return false }
+        return Double(tokens) >= Double(window.limit) * settings.compressThreshold
     }
 
     public func compress(_ session: Session, extra: String = "", keep: Int = 0) {

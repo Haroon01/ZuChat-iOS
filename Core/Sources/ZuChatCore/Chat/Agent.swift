@@ -52,8 +52,8 @@ struct Agent: Sendable {
     var client: Client
     var parameters: Parameters
     var maxSteps = 256
-    /// Messages as sent for one step, from the messages of the chat
-    var prepare: @Sendable ([Message]) async throws -> [Message] = { $0 }
+    /// Messages as sent for one step, from the messages of the chat, and how that request begins
+    var prepare: @Sendable ([Message]) async throws -> ([Message], Message.Request?) = { ($0, nil) }
     /// Changes to newly received parts; true once they are complete
     var polish: @Sendable ([Part], Bool) async -> [Part] = { parts, _ in parts }
     var record: @Sendable (Usage) async -> Void = { _ in }
@@ -96,7 +96,7 @@ struct Agent: Sendable {
 
     private func step(_ base: Message, _ earlier: [Message]) async throws -> Message {
         let start = Date.now
-        let request = try await prepare(base.parts.isEmpty ? earlier : earlier + [base])
+        let (request, beginning) = try await prepare(base.parts.isEmpty ? earlier : earlier + [base])
         let reply = try await Retry.run(status) {
             // A retry starts again from the message as it was before this step
             var shownAt = ContinuousClock.now - .seconds(1)
@@ -121,6 +121,7 @@ struct Agent: Sendable {
         if let usage = reply.usage {
             message.usage = (message.usage ?? Usage()) + usage
             message.lastUsage = usage
+            message.request = beginning
             await record(usage)
         }
         guard !message.isEmpty else { throw APIError("The model returned an empty reply") }

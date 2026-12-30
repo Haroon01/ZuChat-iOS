@@ -308,8 +308,19 @@ public struct Message: Sendable, Hashable, Identifiable, JSONConvertible {
     public var lastUsage: Usage?
     public var generationMillis: Int?
     public var stepCount: Int?
+    /// How the last request began, for the next one to begin the same way
+    public var request: Request?
     /// Summarises everything before it; requests start from the last one
     public var isCheckpoint = false
+
+    public struct Request: Sendable, Hashable {
+        /// The first message in it
+        public var first: ID
+        /// The context window at that time
+        public var window: Int
+        /// The size that was guessed, in tokens; `lastUsage` has the real one
+        public var estimate: Int
+    }
 
     public init(id: ID = newID(), role: Role, parts: [Part], createdAt: Date = .now, modelID: ID? = nil) {
         self.id = id
@@ -340,6 +351,10 @@ public struct Message: Sendable, Hashable, Identifiable, JSONConvertible {
         generationMillis = json["generationTimeMs"].int
         stepCount = json["stepCount"].int
         isCheckpoint = json["isContextCheckpoint"].bool ?? false
+        let request = json["iosRequest"]
+        if let first = request["first"].string, let window = request["window"].int, let estimate = request["estimate"].int {
+            self.request = Request(first: first, window: window, estimate: estimate)
+        }
     }
 
     public var json: JSON {
@@ -353,6 +368,7 @@ public struct Message: Sendable, Hashable, Identifiable, JSONConvertible {
             "usage": usage?.json, "lastUsage": lastUsage?.json,
             "generationTimeMs": generationMillis.json, "stepCount": stepCount.json,
             "isContextCheckpoint": .bool(isCheckpoint),
+            "iosRequest": request.map { ["first": .string($0.first), "window": .int($0.window), "estimate": .int($0.estimate)] },
         ])
     }
 

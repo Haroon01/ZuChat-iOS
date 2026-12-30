@@ -7,6 +7,7 @@ struct UsageLine: View {
     let message: Message
     let usage: Usage
     let cost: Cost?
+    let session: Session
     @State private var showsDetails = false
 
     private var last: Usage { message.lastUsage ?? usage }
@@ -43,7 +44,7 @@ struct UsageLine: View {
         HStack(spacing: 3) { Image(systemName: symbol); Text(text) }
     }
 
-    private var details: some View { UsageSheet(last: last, total: usage, steps: steps, speed: speed, seconds: seconds, cost: cost, modelID: message.modelID) }
+    private var details: some View { UsageSheet(last: last, total: usage, steps: steps, speed: speed, seconds: seconds, cost: cost, session: session, modelID: message.modelID) }
 }
 
 private struct UsageSheet: View {
@@ -55,10 +56,11 @@ private struct UsageSheet: View {
     let speed: String?
     let seconds: Double?
     let cost: Cost?
+    let session: Session
     let modelID: ID?
 
     var body: some View {
-        let limit = engine.model(modelID).map(\.contextLength).flatMap { $0 > 0 ? $0 : nil }
+        let window = engine.settings.contextWindow(of: session.chat, engine.model(modelID)), limit = window.limit > 0 ? window.limit : nil
         VStack(spacing: 0) {
             PanelTitle("Usage")
             PanelList {
@@ -119,18 +121,18 @@ extension Double {
     }
 }
 
-/// Keeps an eye on the size of the context and on what the chat has cost
+/// How much of the context window the next request takes, and what the chat has cost
 struct ContextLabel: View {
     @Environment(Engine.self) private var engine
     let session: Session
-    let limit: Int
 
     var body: some View {
-        let tokens = session.chat.estimatedContext(draft: session.draft)
-        let ratio = limit > 0 ? Double(tokens) / Double(limit) : 0
+        let use = engine.context(of: session), tokens = use.tokens, limit = use.window.limit
+        // With a smaller window, being nearly full is normal
+        let isFilling = use.window.isMax && limit > 0 && Double(tokens) > Double(limit) * 0.8
         if tokens > 0 {
             HStack(spacing: 4) {
-                Text(limit > 0 ? "\(tokens.short) / \(limit.short)" : "\(tokens.short) tokens").foregroundStyle(ratio > 0.8 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                Text(limit > 0 ? "\(tokens.short) / \(limit.short)" : "\(tokens.short) tokens").foregroundStyle(isFilling ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 if let cost = engine.cost(of: session.chat) { Text("· " + cost.total.dollars).foregroundStyle(.secondary) }
             }
             .font(.caption)

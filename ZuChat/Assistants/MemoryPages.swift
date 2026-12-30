@@ -6,7 +6,6 @@ struct AssistantMemoryPage: View {
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
     let id: ID
-    @State private var showsSettings = false
     @State private var files: [MemoryFile] = []
     @State private var deleted: MemoryFile?
     @State private var asksDelete = false
@@ -14,21 +13,14 @@ struct AssistantMemoryPage: View {
     var body: some View {
         let assistant = engine.binding(assistant: id), value = assistant.wrappedValue, bank = value.memoryID
         Page("Memory") {
-            Picker("Page", selection: $showsSettings.animation()) {
-                Text("Manage Memory").tag(false)
-                Text("Settings").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            if showsSettings { settings(assistant) } else {
-                if value.memory { Section { DreamingCard(bank: bank) } }
+            settings(assistant)
+            if value.memory { Section { DreamingCard(bank: bank) } }
+            if value.memory || !files.isEmpty {
                 if files.isEmpty {
                     VStack(spacing: 6) {
-                        Text("No memories yet").font(.headline)
-                        Text(value.memory ? "The assistant will remember what you tell it as you chat. You can also tap + to add one" : "Memory is off for this assistant. Turn it on to let it remember what you tell it")
+                        Text("No Memories Yet").font(.headline)
+                        Text("The assistant remembers what you tell it as you chat. You can also add something with the plus.")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        if !value.memory { Button("Settings") { withAnimation { showsSettings = true } }.buttonStyle(.bordered).buttonBorderShape(.capsule).padding(.top, 4) }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
@@ -61,7 +53,7 @@ struct AssistantMemoryPage: View {
                 }
             }
         }
-        .toolbar { if !showsSettings { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { app.path.append(.memoryFile(bank: bank, path: nil)) } } } }
+        .toolbar { if value.memory || !files.isEmpty { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { app.path.append(.memoryFile(bank: bank, path: nil)) } } } }
         .confirmation("Delete “\(deleted?.title ?? "")”?", isPresented: $asksDelete, message: "This memory cannot be brought back.") {
             guard let deleted else { return }
             _ = try? engine.store.deleteMemory(bank, deleted.path)
@@ -88,20 +80,20 @@ struct AssistantMemoryPage: View {
     @ViewBuilder private func settings(_ assistant: Binding<Assistant>) -> some View {
         let value = assistant.wrappedValue
         Section {
-            SwitchRow("Memory", isOn: assistant.memory)
+            SwitchRow("Memory", isOn: assistant.memory.animation())
             if value.memory {
-                SwitchRow("Global Memory", isOn: assistant.sharedMemory)
-                SwitchRow("Dream Automatically", isOn: assistant.autoMemory)
+                SwitchRow("Share with All Assistants", isOn: assistant.sharedMemory)
+                SwitchRow("Tidy Up Automatically", isOn: assistant.autoMemory)
             }
         } footer: {
-            Text("The assistant remembers what you tell it and uses it in later chats. The model has to support tool calls." + (value.memory ? " Global Memory is shared by all assistants that have it on. Dreaming turns chats into memories once they pause, while the app is open; when it is not automatic, tap Dream Now." : ""))
+            Text("The assistant remembers what you tell it and uses it in later chats. The model has to support tool calls." + (value.memory ? " Shared memories are the same for all assistants that share them. Tidying up turns chats into memories once they pause, while the app is open. When that is not automatic, tap Dream Now." : ""))
         }
-        Section { SwitchRow("Reference Recent Chats", isOn: assistant.recentChats) } footer: { Text("Lets the assistant search your past chats.") }
+        Section { SwitchRow("Look Things Up in Past Chats", isOn: assistant.recentChats) } footer: { Text("Lets the assistant search your past chats.") }
         Section {
-            SwitchRow("Time Reminder", isOn: assistant.timeReminder)
+            SwitchRow("Tell It the Time", isOn: assistant.timeReminder)
             if value.timeReminder {
                 HStack {
-                    RowLabel("After a Gap of")
+                    Text("After a Gap of")
                     Spacer()
                     TextField("60", text: .number(Binding { value.timeReminderMinutes } set: { if let minutes = $0, minutes > 0 { assistant.wrappedValue.timeReminderMinutes = minutes } }))
                         .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 54)

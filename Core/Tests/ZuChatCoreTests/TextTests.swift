@@ -33,18 +33,6 @@ struct TextTests {
         #expect(parts[0].reasoning?.finishedAt == nil)
     }
 
-    @Test func contextLimitMovesInSteps() {
-        let messages = (0..<30).map { $0 % 2 == 0 ? Message.user("\($0)") : .assistant("\($0)") }
-        #expect(messages.limited(to: 0).count == 30)
-        let a = Array(messages.prefix(12)).limited(to: 10)
-        let b = Array(messages.prefix(14)).limited(to: 10)
-        #expect(a.first?.text == b.first?.text)
-        #expect(a.count <= 10)
-        var summary = messages
-        summary[20].isCheckpoint = true
-        #expect(summary.limited(to: 0).count == 10)
-    }
-
     @Test func previewsHaveNoMarkdown() {
         #expect(Chat.previewLine("## Title\n**bold** and `code` [link](https://x.y)\n> quote") == "Title bold and code link quote")
     }

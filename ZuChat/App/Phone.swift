@@ -21,6 +21,7 @@ extension Device {
         device.addEvent = { try await Calendars.add($0) }
         device.media = { Pictures.media($0) }
         device.pdfText = { url in PDFDocument(url: url)?.string }
+        device.title = { try await AppleModel.title($0) }
         return device
     }
 }

@@ -197,6 +197,6 @@ Tried on 30 December 2026: `GET https://openrouter.ai/api/v1/models/<id>/endpoin
 
 On that day: 491 models, about 1 MB. For 11:
 
-- 93 of them end in `:batch`. They are for jobs that are answered later and have no servers for a chat. They are left out.
+- 93 of them end in `:batch`. They are for jobs that are answered later and cannot chat: `endpoints` of a model in the list says `/api/v1/batches` and not `/api/v1/chat/completions`. All without the latter are left out, which goes by that field and not by the name. No other model lacks it.
 - `:free` (14) and `:tee` (27) are left in, as they are models of their own with another price or place.
 - Some have an `expiration_date`, after which they are taken away.

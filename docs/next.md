@@ -21,6 +21,7 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 15 | Bug: a message sent with the keyboard open stays up, and then jumps down | It has to go down together with the keyboard and the text field, in one movement. Details below |
 | 16 | Apple's model on the iPhone can be chosen to write the titles of chats | An option, not the default. Not for summaries of long chats. Details below |
 | 17 | At the top right of a chat: a ghost for a temporary chat, and New Chat to the right of it. The "..." goes | Agreed, details below |
+| 18 | The small label at the top of a chat shows the assistant's own context window as the limit: "4K / 10K" and not "4K / 1M" | It follows the chat as it grows or is summarised. Details under the context window (10) |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -166,7 +167,12 @@ Each page, from top to bottom:
 - The app has no tokenizer of its own. It goes by the counts that OpenRouter reports with each reply, and estimates the rest, so the limit is not exact to the token.
 - A reply with its tool calls stays together, as `limited(to:)` does it now. Messages are left out in larger steps, as the prompt cache of the provider starts anew each time.
 - "Summarise Long Chats" and Compress History only work with Max, as now without a limit on messages. With a small window every message would make a new summary.
-- The header, the plus menu and the line under a reply show this window as the limit.
+- The label at the top of the chat (`ContextLabel`), the plus menu (`MoreSheet`) and the line under a reply show this window as the limit (18), read from one place in the core that they share with the requests:
+  - The limit is the "Tokens" of the assistant if its Context Window is on, or else the default under Chats. With Max, or a number above what the model can take, it is the model's own. It changes at once with the slider, the model or the assistant.
+  - The number before it is what the next request would send, with instructions, tools and memories, and not the whole chat. So it grows with each message, what is being typed and the reply while it is written, and never stands above the limit, but for a single message that is too long by itself.
+  - When old messages are left out, it goes down by them. After a summary or Compress History it goes down at once to the size of the summary, without waiting for the next reply. It also follows deleted and edited messages and another version of a reply.
+  - `estimatedContext` works it out now. It has to leave out the same messages as the request does.
+  - It turns orange above 80% only with Max, where a summary comes next. With a small window, being nearly full is normal.
 - An assistant that has a limit on messages now starts with the default after the update.
 
 ## All models of OpenRouter (11)

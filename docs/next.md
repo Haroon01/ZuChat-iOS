@@ -1,6 +1,6 @@
-# Changes to make next
+# Changes made for v0.1
 
-Collected first, then made in one go, in seven batches. Each batch has a branch of its own and is merged into `master` once it compiles and its tests pass. One release, v0.1, comes at the end.
+All of these are in v0.1. They were collected first, then made in one go, in eight batches, each on a branch of its own. The notes below are the plan as it was agreed.
 
 | Batch | Changes |
 |---|---|

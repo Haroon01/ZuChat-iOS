@@ -296,6 +296,9 @@ struct BoxGestures: UIViewRepresentable {
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
+        /// A pull can start on the buttons of the box too. iOS says no to that by itself.
+        override func touchesShouldCancel(in view: UIView) -> Bool { true }
+
         @objc private func keyboardMoved(_ note: Notification) {
             guard let window, let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             keyboardTop = window.convert(frame, from: window.screen.coordinateSpace).minY

@@ -11,5 +11,22 @@ A running list for later releases. Nothing here is agreed or designed yet, and n
 | 5 | A tool for reminders | Close to the calendar tool |
 | 6 | A tool for the location | For questions about what is nearby |
 | 7 | Image generation | Needs models that do not only write text, which v0.1 leaves out. Costs more |
+| 8 | Automatic backup | To a folder of your choice, as often as you choose. See below |
 
 Turned down: web search (too expensive) and Siri integration.
+
+## Automatic backup (8)
+
+Asked for:
+
+- The user chooses where the backups are stored.
+- How often: every 12 hours, every 24 hours, weekly or monthly.
+- Rolling backups can be turned on, with a slider from 1 to 50 for how many are kept. Turned off, every backup is kept.
+
+To take care of when it is built:
+
+- iOS does not let an app count on running at a set time. A backup that is due is made when the app is next open, and perhaps sometimes in the background.
+- A rolling backup only deletes backups that the app made itself, never another file in the folder, and only after the new one is written.
+- A backup contains the API key, also in iCloud Drive. The page has to say so.
+- With every backup kept, the folder grows without end, above all with files included.
+- A backup that fails, as when the folder is gone, has to be shown and not fail in silence.

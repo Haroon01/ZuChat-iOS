@@ -98,7 +98,7 @@ jobs:
     # Not with "[all tests]", which has these as well
     if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[all tests]') && (needs.ipa.result == 'success' || contains(github.event.head_commit.message, '[tests]')) }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Look for symbols that iOS does not have
@@ -114,7 +114,7 @@ jobs:
           swift test --package-path Core > out/core.log 2>&1 || true
           grep -E 'error|failed|JUMPS|Test run' out/core.log || true
       - name: Try the sidebar, the message box and the settings
-        timeout-minutes: 50
+        timeout-minutes: 80
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |

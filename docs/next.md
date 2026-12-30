@@ -16,7 +16,7 @@ Collected first, then made all at once. Nothing here has been started.
 | 10 | A context window per assistant; the one in the settings is only the default | Agreed, details below |
 | 11 | Every model of OpenRouter is there by itself, checked every 24 hours | Agreed, details below |
 | 12 | In the models sheet, the folders of OpenAI, Anthropic, Google, xAI and Meta come first, in this order | Agreed, details below |
-| 13 | Whether a model works at the moment, without using tokens | Asked for if it can be done, and it can. How it is shown is a proposal, details below |
+| 13 | A model that is offline cannot be chosen, found out without using tokens | Agreed, details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -188,10 +188,14 @@ Each page, from top to bottom:
 Tried on 30 December 2026: `GET https://openrouter.ai/api/v1/models/<id>/endpoints` answers without a key and without tokens, in about 0.1 to 0.3 seconds. For each company that runs the model it gives `status` (0 is fine, below 0 is not) and `uptime_last_5m`, `uptime_last_30m` and `uptime_last_1d` in percent, any of which can be missing.
 
 - It says how the servers are doing for everybody, not whether a request with this key would work. `GET /api/v1/key` and the balance are for that, and are free as well.
-- Working: at least one has the status 0 and was up for 90% of the last 5 minutes. Having problems: some answer, but none of them that well. Offline: none does.
-- An empty list means nothing: the names that lead to the newest model (`~...-latest`) and OpenRouter's own routers have none. Nothing is shown then, nor when the question itself fails.
-- Shown only if something is wrong: "Having problems" in orange or "Offline" in red under the model's name. The model can still be chosen.
-- Proposed as well, and shown in the mockup: an assistant whose own model has a problem says so under its name in the assistants sheet, such as "Gemini 4 (Neon): having problems".
+- Only "offline" counts: every company that runs the model was up for 0% of the last 5 minutes (`uptime_last_5m`), or of the last 30 where the 5 are missing. Anything better counts as working, and nothing is said about it.
+- `status` must not be used for this. On that day 9 of 398 models had a status below 0 at all of their servers, and yet answered most or all requests. It only says that OpenRouter prefers others. None of the 398 was offline by the rule above.
+- An empty list or a missing number does not mean offline: the names that lead to the newest model (`~...-latest`), OpenRouter's own routers and a few models with restricted access have none. Such a model can be chosen, and so can any when the question itself fails.
+- In the models sheet, an offline model is grey, says "Offline" under its name and cannot be chosen, also in Favourites and in the search. As soon as it works again, it is as before.
+- Nowhere else: not in the assistants sheet, in the pill or in the settings.
+- Assistants, chats and defaults keep a model that is offline. Sending with it shows an alert of iOS, "Grok 4.6 Is Offline", with OK and Choose Model, and the message stays in the text field.
+- A message is sent at once, without asking first, unless the model was found offline in the last 5 minutes; then it is asked again before the alert. When a request fails, it is asked as well, and the alert says so if the model is offline. Otherwise the error is shown as now.
+- Titles, summaries and memory in the background show no alert. They are tried again later, as after any other error.
 - Asked for the rows on screen and the chosen model while the sheet is open, a few at a time, and kept for 5 minutes. Not for the whole list.
 
 ## What the list of OpenRouter holds

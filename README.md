@@ -15,6 +15,12 @@ A native iPhone app for chatting with AI models, using your own API key.
 
 </div>
 
+## About
+
+ZuChat is a personal, open-source AI chat app for iPhone.
+
+It began as a way to experiment with agentic tools such as Claude Code, and has since grown into an app used daily.
+
 ## What it is
 
 ZuChat connects your iPhone straight to [OpenRouter](https://openrouter.ai), which gives you the models of OpenAI, Anthropic, Google and many others with a single key. You pay OpenRouter for what you use. ZuChat has no account, no subscription and no server of its own.
@@ -90,12 +96,6 @@ swift test --package-path Core
 | `ZuChat/` | The app |
 | `ZuChatUITests/` | Tests that walk through every page |
 | `docs/` | [How the app is put together](docs/project.md) |
-
-## About
-
-ZuChat is an AI chat app for iPhone. It is a personal project, and open source.
-
-The primary motivation was to play around with agentic tools such as Claude Code. It has grown into an app I use daily.
 
 ## Contributing
 

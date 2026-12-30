@@ -91,6 +91,12 @@ swift test --package-path Core
 | `ZuChatUITests/` | Tests that walk through every page |
 | `docs/` | [How the app is put together](docs/project.md) |
 
+## Pull requests and feature requests
+
+ZuChat is an app I make for myself and nobody else. It is open source because why not.
+
+It is opinionated, so pull requests and feature requests are unlikely to be accepted. Bug reports are welcome: please [open an issue](https://github.com/Haroon01/ZuChat-iOS/issues).
+
 ## Credits
 
 ZuChat is based on [RikkaHub](https://github.com/rikkahub/rikkahub), an Android app. It uses [cmark-gfm](https://github.com/swiftlang/swift-cmark) for Markdown and [Mermaid](https://github.com/mermaid-js/mermaid) for diagrams.

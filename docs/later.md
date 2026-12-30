@@ -1,4 +1,4 @@
-# Plan for v0.2 to v0.4
+# Plan for v0.2 and v0.3
 
 ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
 
@@ -8,17 +8,14 @@ What is wanted after v0.1. The details are not all designed yet. Apart from the 
 
 | Release | Theme | Items |
 |---|---|---|
-| v0.2 | Private and safe | 1, 2, 3, 4, 9, 10, 16, 22, 23 |
-| v0.3 | Setup and everyday use | 5, 6, 7, 8, 11, 12, 13, 24, 25 |
-| v0.4 | Interactive and playful | 14, 15, 17, 18, 19, 20, 21, 26 |
-| v1.0 | When the app is considered finished | After v0.4 has been used for a while without serious problems |
-
-The currency row of the first open (25) comes with the currency (26) in v0.4.
+| v0.2 | Private and safe | 1, 2, 3, 4, 9, 10, 16, 17, 18 |
+| v0.3 | Setup and everyday use | 5, 6, 7, 8, 11, 12, 13, 14, 15, 19, 20 |
+| v1.0 | When the app is considered finished | After v0.3 has been used for a while without serious problems |
 
 ## How a release is made
 
 - One agent takes one release from start to end. Releases are made one after another, not side by side.
-- One release has one theme and about 8 to 10 items.
+- One release has one theme and about 8 to 11 items.
 - The work goes in small batches, each with a branch of its own, merged only when it builds and its tests pass.
 - The owner tries the risky batches on the iPhone: private mode, backups, gestures and animation.
 - A release is made when every item is in, the tests pass, a backup restores properly and the version number is agreed. Nothing is released because time has passed.
@@ -47,18 +44,12 @@ The currency row of the first open (25) comes with the currency (26) in v0.4.
 | 14 | A lively ghost | In an empty temporary chat the ghost blinks, watches where you type and flies off when you send. See below |
 | 15 | Ghost that fades | Closing a temporary chat, its messages drift up and vanish |
 | 16 | Lock click | Opening a private assistant, the padlock snaps open with one tap that can be felt |
-| 17 | Tick lists | Boxes in a reply can be tapped. See below |
-| 18 | Sortable tables | A tap on a column heading sorts by it |
-| 19 | Recipe servings | + and − rescale the ingredients. A tool |
-| 20 | Quiz | Tap an answer and see whether it is right. A tool |
-| 21 | Flashcards | Tap to turn a card, then go to the next. A tool |
-| 22 | Questions one at a time | The assistant's questions come as one card each, and the answers are sent together. See below |
-| 23 | Ask User on by default | The assistant can ask questions without the tool being turned on first. See below |
-| 24 | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |
-| 25 | First open | A short setup, or restoring a backup. See below |
-| 26 | Choice of currency | Set at first open and in settings. See below |
+| 17 | Questions one at a time | The assistant's questions come as one card each, and the answers are sent together. See below |
+| 18 | Ask User on by default | The assistant can ask questions without the tool being turned on first. See below |
+| 19 | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |
+| 20 | First open | A short setup, or restoring a backup. See below |
 
-Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, suggested replies and tapping a time to start a timer.
+Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, interactive widgets (tick lists, sortable tables, recipe servings, quiz, flashcards) and their choice of currency, suggested replies and tapping a time to start a timer.
 
 ## Automatic backup (1)
 
@@ -149,14 +140,7 @@ When the key may not read the balance:
 - When the temporary chat is closed (15), it looks sad as it floats away.
 - The look and movement agreed are those of the mockup "ZuChat touches playground".
 
-## Interactive chats (17 to 21)
-
-- Ticks are saved in the message, so the model sees them when it is asked what is left.
-- Tick lists and sorting work from ordinary Markdown, with no extra tokens, also in old chats.
-- Each tool (19 to 21) can be turned on per assistant, as its description is sent with every request. It needs a model that can use tools.
-- The look is that of the mockup "ZuChat interactive widgets".
-
-## Questions (22 and 23)
+## Questions (17 and 18)
 
 The question tool exists, with single and multiple choice and typed answers. All questions are shown in one block now.
 
@@ -170,7 +154,7 @@ The question tool exists, with single and multiple choice and typed answers. All
 - The app itself tells the model to use the tool when it needs details, instead of asking in its reply.
 - A model that cannot use tools still asks in text.
 
-## Simple setup of an assistant (24)
+## Simple setup of an assistant (19)
 
 The instructions are built from these fields. All can be left empty. The fields are empty, without text in them. Only the last one has a line above it: "For example, movies you have watched or want to watch." Elsewhere the wording names no hobby.
 
@@ -182,15 +166,15 @@ The instructions are built from these fields. All can be left empty. The fields 
 | Things that change with time | "What should I keep track of?" |
 
 - "What should I keep track of?" holds a short list, one item to a line, with the date it was last changed. The assistant can propose a change, which is made only when approved.
-- Switches: "Follow-up Questions", "Less Praise" and "Fewer Emoji". With follow-ups off, the instructions strictly forbid offers and questions at the end of a reply. A question that is needed to do the task can still be asked with Ask User (22, 23).
+- Switches: "Follow-up Questions", "Less Praise" and "Fewer Emoji". With follow-ups off, the instructions strictly forbid offers and questions at the end of a reply. A question that is needed to do the task can still be asked with Ask User (17, 18).
 - An "Advanced" row holds "See What's Sent" and "Write It Myself". The second shows the raw instructions. An assistant that has instructions now starts there, and nothing of it is rewritten.
 - "See What's Sent" shows what is built before it is used.
 - A restored backup from before this, or from Android, has no filled-in fields. Its assistants open in "Write It Myself", showing the instructions exactly as they were written.
 
-## First open (25)
+## First open (20)
 
 1. Welcome: the logo, "Your assistants, on your iPhone.", "Get Started" and "Restore a Backup".
-2. "Connect OpenRouter": the key, checked at once, "Get a key" and the currency (26). It says when the key does not work or has no credit.
+2. "Connect OpenRouter": the key, checked at once, "Get a key". It says when the key does not work or has no credit.
 3. "Set Up Your First Assistant": the questions and switches of 24, with "Advanced", and "Skip".
 
 Then a new chat, with a model already chosen.
@@ -198,13 +182,6 @@ Then a new chat, with a model already chosen.
 - Restoring goes from the first screen to the file and then into the app. After it, the folder for automatic backups (1) is chosen again.
 - No tour, and no permissions asked before they are needed.
 - The look is that of the mockup "ZuChat first open".
-
-## Currency (26)
-
-- For the interactive widgets (17 to 21) only, such as prices in a table.
-- Credit, costs, statistics and the low credit warning stay in US dollars, as OpenRouter bills. Nothing is converted and no exchange rates are fetched.
-- The app tells the model which currency to use, in one short line.
-- The iPhone's own currency is suggested. It is chosen at first open and can be changed in the settings.
 
 ## For v0.1: the header is hard to read
 

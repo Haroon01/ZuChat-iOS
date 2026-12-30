@@ -1,8 +1,8 @@
-# Ideas for after v0.1
+# Plan for v0.2
 
-A running list for later releases. Nothing here is agreed or designed yet, and none of it belongs in v0.1; that plan is [next.md](next.md).
+What is wanted for v0.2. The details are not all designed yet. Apart from the last section, none of it belongs in v0.1; that plan is [next.md](next.md).
 
-| # | Idea | Notes |
+| # | Item | Notes |
 |---|---|---|
 | 1 | Automatic backup | To a folder of your choice, as often as you choose. See below |
 | 2 | Say when a reply was cut off | At the model's length limit, "Reply cut off" with a Continue button. The reason is read from OpenRouter already, and nothing seems to show it |
@@ -57,6 +57,12 @@ To take care of when it is built:
 - An app cannot count on being told that it was swiped away, so this is done at every cold start. That includes one after iOS itself ended the app.
 - Face ID is also needed on other ways in, such as a notification or a search of this assistant's chats.
 - Memories that were shared before the switch was turned on are already in the shared memory and have to be dealt with.
+- Face ID is also needed to open the assistant's settings and memory, and to turn the switch off.
+
+To decide:
+
+- Whether private chats are in automatic backups (1). If they are, they can be read in the folder, also in iCloud Drive.
+- Whether Face ID is asked again after the app was left for a while. Without that, the chat is there for whoever picks up the unlocked iPhone.
 
 ## Quote a reply (11)
 
@@ -69,7 +75,7 @@ To take care of when it is built:
 
 - A direct link to the page of openrouter.ai for adding credits, not only to its front page. The warning uses it.
 - One line above the message box: what is left, "Add Credits" and an x.
-- It shows only below an amount the user sets. In dollars, as OpenRouter bills.
+- It shows only below an amount the user sets, and can be turned off. In dollars, as OpenRouter bills.
 - Below that amount it shows:
   - at once when the balance first drops below it,
   - in every new chat,
@@ -79,6 +85,7 @@ To take care of when it is built:
 - The two times are suggestions, to be tried on the iPhone.
 - It goes by itself once the balance is above the amount again.
 - No alert and no notification, and it never stops a message from being sent.
+- v0.1 has the address of the credits page and reads the balance already, on the branch `openrouter`. To check: OpenRouter's documentation says the balance needs a management key or the key of an owner or admin. Without a balance, neither this nor 13 can show it.
 
 ## The line under the message box (13)
 

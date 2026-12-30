@@ -18,6 +18,7 @@ Collected first, then made all at once. All of it is agreed, and nothing has bee
 | 12 | In the models sheet, the folders of OpenAI, Anthropic, Google, xAI and Meta come first, in this order | Agreed, details below |
 | 13 | A model that is offline cannot be chosen, found out without using tokens | Agreed, details below |
 | 14 | The stop button in the text field is red while a reply is written | The red that iOS uses for destructive buttons (`Color.red`, which is `systemRed` in light and dark) in place of the colour of the bubbles, with the white square as now. Also with green bubbles. It changes back to the send button's colour when the reply ends, in the same animation. While a message is edited, the button sends and stays as it is. `sendButton` in `Composer` |
+| 15 | Bug: a message sent with the keyboard open stays up, and then jumps down | It has to go down together with the keyboard and the text field, in one movement. Details below |
 
 For all of these: only what iOS brings itself, used as Apple means it. No parts built by hand to look like iOS, and no workarounds to make iOS do something else.
 
@@ -208,3 +209,14 @@ On that day: 491 models, about 1 MB. For 11:
 - What a batch would need, should it come: `POST /api/v1/batches` with `endpoint`, `model` (without `:batch`) and `requests`, a list of `custom_id` and the usual body of a chat; one is enough. Then `GET /api/v1/batches/<id>` until it is done, within 24 hours. No streaming and no web search, and each step of a tool is a batch of its own. About half the price.
 - `:free` (14) and `:tee` (27) are left in, as they are models of their own with another price or place.
 - Some have an `expiration_date`, after which they are taken away.
+
+## A message sent with the keyboard open (15)
+
+What was seen: the keyboard and the text field go down, but the message stays at the height it had above them and then jumps to its place at once.
+
+What is wanted: the message, the rest of the chat, the text field and the keyboard go down as one, with the same start, the same curve and the same end. The message goes from the text field straight to its place in the chat, without a stop on the way and without a correction at the end.
+
+- It has to be right in a new chat, in a short one that does not fill the screen and in a long one, with one line and with several, from a small and from an expanded field, and with "Pin My Message" as well as "Follow the Reply".
+- The cause is not known yet. To be looked at first, with a video of each of these cases: three things move the chat at that moment. `StageController.glide` lowers it with the box (`ChatScroll.ride`), `ChatScroll.sent` stops it and sets a new goal, and `ChatScroll.step` moves it to that goal frame by frame, without the animation of the other. The flight of the message (`land`) is worked out from where the chat is on screen when it lands, and the goal can change after that.
+- Best is one goal, known before anything moves: where the chat ends once the keyboard is gone and the message is in it. `glide` then goes there, and `step` only takes over after it.
+- A test that sends with the keyboard open and reads where the message is in each frame: it may only go one way, and no step may be larger than the ones beside it. The simulator is slow, so a video of a real iPhone decides.

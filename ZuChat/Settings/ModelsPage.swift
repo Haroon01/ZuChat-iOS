@@ -28,14 +28,13 @@ struct ModelsPage: View {
                 }
                 Section {
                     RowLabel("Fast Model", "Model used for titles, compression and other fast or background tasks", symbol: "bolt")
-                    ModelField(id: Binding { engine.settings.fastModelID } set: { engine.settings.fastModelID = $0 ?? "" })
-                    ReasoningRow(level: $engine.settings.fastReasoning)
+                    ModelField(id: Binding { engine.settings.fastModelID } set: { engine.settings.fastModelID = $0 ?? "" }, thinking: $engine.settings.fastReasoning)
                     SwitchRow("Name Chats Automatically", isOn: $engine.settings.autoTitle)
                 }
                 Section {
                     RowLabel("Memory Consolidation Model", "Model used to organise conversations into long-term memory; uses the fast model when not set", symbol: "brain")
-                    ModelField(id: $engine.settings.memoryModelID, placeholder: "Same as fast model", clears: true)
-                    ReasoningRow(level: $engine.settings.memoryReasoning)
+                    // The fast model thinks as it is told above
+                    ModelField(id: $engine.settings.memoryModelID, placeholder: "Same as fast model", clears: true, thinking: engine.settings.memoryModelID == nil ? nil : $engine.settings.memoryReasoning)
                 }
                 OfferSection()
             }
@@ -73,6 +72,10 @@ struct ModelField: View {
     @Binding var id: ID?
     var placeholder = "Select Model"
     var clears = false
+    /// How hard it thinks, which is chosen in the same sheet
+    var thinking: Binding<ReasoningLevel>?
+    /// The one in use while none is chosen here
+    var fallback: ID?
     @State private var picks = false
 
     var body: some View {
@@ -86,6 +89,7 @@ struct ModelField: View {
                         if model?.isGone == true { Text("No longer offered by OpenRouter").font(.footnote).foregroundStyle(.secondary) }
                     }
                     Spacer()
+                    if let thinking = thinking?.wrappedValue, thinking != .auto, (model ?? engine.model(fallback))?.can(.reasoning) == true { Text(thinking.title).foregroundStyle(.secondary) }
                     if !clears || model == nil { Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.secondary) }
                 }
                 .contentShape(.rect)
@@ -95,25 +99,6 @@ struct ModelField: View {
                 Button("Clear", systemImage: "xmark.circle.fill") { id = nil }.iconInRow().foregroundStyle(.secondary)
             }
         }
-        .listPanel(isPresented: $picks) { ModelPicker(selected: id) { id = $0.id } }
-    }
-}
-
-struct ReasoningRow: View {
-    @Binding var level: ReasoningLevel
-    @State private var picks = false
-
-    var body: some View {
-        Button { picks = true } label: {
-            HStack {
-                RowLabel("Thinking Budget")
-                Spacer()
-                HStack(spacing: 6) { Image(systemName: level.symbol); Text(level.title) }.foregroundStyle(.secondary)
-            }
-            .contentShape(.rect)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-        }
-        .buttonStyle(.plain)
-        .glassPanel(isPresented: $picks) { ReasoningPicker(level: level) { level = $0 } }
+        .listPanel(isPresented: $picks) { ModelPicker(selected: id ?? fallback, thinking: thinking) { id = $0.id } }
     }
 }

@@ -10,7 +10,6 @@ struct Composer: View {
     @State private var isFocused = false
     @State private var editsReasoning = false
     @State private var picksModel = false
-    @State private var picksReasoning = false
     @State private var showsMore = false
     let motion: BoxMotion
     @State private var attaching: AttachmentSource?
@@ -32,28 +31,8 @@ struct Composer: View {
                     .modifier(Stretched(motion: motion))
             }
             HStack(alignment: .bottom, spacing: 0) {
-                Button { picksModel = true } label: {
-                    Group {
-                        if let model { ModelIcon(name: model.slug, size: 24) } else { Image(systemName: "sparkles") }
-                    }
-                    .frame(width: 44, height: 44)
-                    .contentShape(.circle)
-                }
-                .accessibilityLabel(model.map { "Chat Model: \($0.title)" } ?? "Select Model")
-                .listPanel(isPresented: $picksModel) { ModelPicker(selected: model?.id) { engine.setModel($0.id, in: session) } }
-                if model?.can(.reasoning) == true {
-                    let level = engine.settings.assistant(of: session.chat).reasoning
-                    Button { picksReasoning = true } label: {
-                        Image(systemName: level.symbol)
-                            .foregroundStyle(level == .off ? AnyShapeStyle(.secondary) : AnyShapeStyle(theme.accent))
-                            .frame(width: 38, height: 38)
-                            .background(level == .off ? AnyShapeStyle(.clear) : AnyShapeStyle(theme.onGlass), in: .circle)
-                            .frame(width: 44, height: 44)
-                            .contentShape(.circle)
-                    }
-                    .accessibilityLabel("Reasoning: \(level.title)")
-                    .glassPanel(isPresented: $picksReasoning) { ReasoningPicker(level: level) { engine.setReasoning($0, in: session) } }
-                }
+                ModelPill(model: model, thinking: thinking) { picksModel = true }
+                    .listPanel(isPresented: $picksModel) { ModelPicker(selected: model?.id, thinking: thinking) { engine.setModel($0.id, in: session) } }
                 Spacer()
                 icon("More options", "plus") { showsMore = true }.font(.title3)
                     .glassPanel(isPresented: $showsMore, onClosed: {
@@ -92,6 +71,10 @@ struct Composer: View {
         .onChange(of: app.editing?.id) { if app.editing != nil { isFocused = true } }
         .onChange(of: session.isRunning, initial: true) { UIApplication.shared.isIdleTimerDisabled = session.isRunning }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    private var thinking: Binding<ReasoningLevel> {
+        Binding { engine.settings.assistant(of: session.chat).reasoning } set: { engine.setReasoning($0, in: session) }
     }
 
     private func icon(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
@@ -385,50 +368,57 @@ extension ReasoningLevel {
         case .max: "Max"
         }
     }
+}
 
-    var symbol: String {
-        switch self {
-        case .off: "lightbulb.slash"
-        case .auto: "lightbulb"
-        case .low: "gauge.with.dots.needle.0percent"
-        case .medium: "gauge.with.dots.needle.33percent"
-        case .high: "gauge.with.dots.needle.67percent"
-        case .xhigh, .max: "gauge.with.dots.needle.100percent"
+/// The model that answers, and how hard it thinks. Held, it opens the menu for that.
+private struct ModelPill: View {
+    @Environment(\.theme) private var theme
+    let model: Model?
+    @Binding var thinking: ReasoningLevel
+    let action: () -> Void
+
+    var body: some View {
+        Group {
+            if model?.can(.reasoning) == true {
+                Menu { ThinkingPicker(level: $thinking).pickerStyle(.inline) } label: { label } primaryAction: { action() }.menuOrder(.fixed)
+            } else { Button(action: action) { label } }
         }
+        .buttonStyle(Sinking())
+        .accessibilityLabel(model.map { "Chat Model: \($0.title)" } ?? "Select Model")
+        .accessibilityValue(strength.map { "Thinking: \($0)" } ?? "")
+    }
+
+    /// Only when it is not left to the model
+    private var strength: String? { model?.can(.reasoning) == true && thinking != .auto ? thinking.title : nil }
+
+    private var label: some View {
+        HStack(spacing: 7) {
+            if let model { ModelIcon(name: model.slug, size: 20) } else { Image(systemName: "sparkles") }
+            Text(model?.title ?? "Select Model").truncationMode(.tail)
+            // Not cut off, however long the name is
+            if let strength { Text(strength).foregroundStyle(.secondary).fixedSize() }
+        }
+        .lineLimit(1)
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(.primary)
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
+        .frame(height: 32)
+        .background(theme.onGlass, in: .capsule)
+        .padding(.leading, 6)
+        .frame(height: 44)
+        .contentShape(.rect)
     }
 }
 
-struct ReasoningPicker: View {
-    @Environment(\.theme) private var theme
-    @State var level: ReasoningLevel
-    let onChange: (ReasoningLevel) -> Void
+/// How hard a model thinks, for a menu
+struct ThinkingPicker: View {
+    @Binding var level: ReasoningLevel
 
     var body: some View {
-        let levels = ReasoningLevel.allCases
-        VStack(spacing: 18) {
-            Text("Adjust Thinking Depth").font(.headline)
-            Text(level.title).font(.largeTitle.bold()).contentTransition(.numericText()).animation(.snappy, value: level)
-            Image(systemName: level.symbol)
-                .font(.system(size: 40, weight: .medium))
-                .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(level == .off ? .secondary : theme.onAccent)
-                .frame(width: 96, height: 96)
-                .background(level == .off ? AnyShapeStyle(.quaternary) : AnyShapeStyle(theme.accent.opacity(0.55 + 0.45 * Double(levels.firstIndex(of: level)!) / 6)), in: .circle)
-            Slider(value: Binding { Double(levels.firstIndex(of: level)!) } set: { value in
-                let new = levels[Int(value.rounded())]
-                if new != level {
-                    level = new
-                    onChange(new)
-                }
-            }, in: 0...Double(levels.count - 1), step: 1) { Text("Thinking depth") }
-                .sensoryFeedback(.selection, trigger: level)
-                .accessibilityValue(level.title)
-            Text("Not all models support depth adjustment. Refer to the model and provider documentation.")
-                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        Picker("Thinking", selection: $level) {
+            ForEach(ReasoningLevel.allCases, id: \.self) { Text($0.title).tag($0) }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 6)
-        .padding(.bottom, 28)
     }
 }
 

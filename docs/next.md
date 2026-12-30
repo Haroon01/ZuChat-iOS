@@ -120,19 +120,23 @@ One page with eight entries, without subtitles, each with its value at the right
 
 - "Preferences" and the page for notifications go. No page has tabs in it.
 - The thinking strength is set in the sheet that chooses the model, everywhere: for chats, titles, memory and assistants. The slider (`ReasoningPicker`) then goes altogether, unlike what 7 says.
-- Advanced of an assistant: temperature, top P, messages sent, longest reply, streaming, private keyboard, message template, replacement rules. Everything else of "Basic Settings" and "Prompts" is on the page of the assistant or in its instructions.
+- Advanced of an assistant: temperature, top P, longest reply, streaming, private keyboard, message template, replacement rules. Everything else of "Basic Settings" and "Prompts" is on the page of the assistant or in its instructions.
 - Nothing is lost but what 8 takes away. The mockup lists where each old setting went.
 - `Route`, `SettingsTests`, `PageTests` and the names in `Walk` have to follow.
 
 ## The context window (10)
 
-- "Context Window" under Chats in the settings: Full, 32K, 64K, 128K, 200K, 500K or a number of one's own, in tokens. Full is as much as the model can take, and what it starts with.
-- The same row on the page of an assistant, with "Default" on top, which it starts with. Its own value counts before the one in the settings.
-- Never more than the model can take, whatever is chosen.
-- It is what the header, the plus menu and the line under a reply show as the limit, and what "Summarise Long Chats" counts its percentage of (`Engine`, where it uses `model.contextLength` now).
-- With summaries off, the oldest messages are no longer sent once the window is full. They stay in the chat.
-- "Messages Sent" in Advanced stays: that is a number of messages, not of tokens.
-- The switch and the percentage for summaries stay the same for all assistants.
+- A number of tokens, in place of "Context Message Limit", which counts messages and goes (`contextLimit`).
+- A slider of iOS with ten stops, from left to right: Unlimited, 500, 1,000, 2,000, 5,000, 10,000, 20,000, 50,000, 100,000, Max. The chosen value stands above it at the right. Max says how much that is for the model in use, such as "Max (200,000)".
+- Under Chats in the settings is the default. It starts with Max.
+- On the page of an assistant is a switch "Own Context Window". Off, the default counts. On, the same slider is below it and its value counts.
+- Unlimited: the whole chat is always sent, and the model's error is shown should it be too long. Max: as much as the model can take, and the oldest messages are left out before it gets too long.
+- With a number, the oldest messages are left out once the instructions, tools, memories and messages come to more than that. The newest message is always sent. What is left out stays in the chat. A number above what the model can take counts as Max.
+- The app has no tokenizer of its own. It goes by the counts that OpenRouter reports with each reply, and estimates the rest, so the limit is not exact to the token.
+- A reply with its tool calls stays together, as `limited(to:)` does it now. Messages are left out in larger steps, as the prompt cache of the provider starts anew each time.
+- "Summarise Long Chats" and Compress History only work with Unlimited or Max, as now without a limit on messages. With a small window every message would make a new summary.
+- The header, the plus menu and the line under a reply show this window as the limit; with Unlimited, that of the model.
+- An assistant that has a limit on messages now starts with the default after the update.
 
 ## All models of OpenRouter (11)
 

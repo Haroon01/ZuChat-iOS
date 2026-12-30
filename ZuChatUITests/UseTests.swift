@@ -532,6 +532,41 @@ final class UseTests: Walk {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings cannot be tapped after the choice")
     }
 
+    /// Pulled up, the sheet fills the screen, with a short list and with one that is longer than the screen
+    @MainActor private func pullUpAssistants(_ last: String, _ arguments: String...) {
+        start(arguments)
+        openDrawer()
+        app.buttons["assistant"].firstMatch.tap()
+        let title = app.navigationBars["Assistants"].staticTexts["Assistants"], screen = app.frame.height
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "The sheet did not open")
+        Thread.sleep(forTimeInterval: 1)
+        let row = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", last)).firstMatch
+        let opened = title.frame.midY
+        print("PLACE assistants \(last): opened \(opened), last row \(row.exists ? row.frame.maxY : -1) of \(screen)")
+        XCTAssertGreaterThan(opened, screen * 0.2, "It opened over the whole screen")
+        picture("use 17c \(last) opened")
+        func pull(_ way: Double) {
+            let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 600, thenHoldForDuration: 0.3)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        pull(90 - opened)
+        print("PLACE assistants \(last): pulled up \(title.frame.midY)")
+        XCTAssertLessThan(title.frame.midY, 130, "It does not fill the screen")
+        picture("use 17d \(last) pulled up")
+        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        XCTAssertTrue(row.isHittable, "\(last) cannot be reached")
+        XCTAssertLessThan(row.frame.maxY, screen - 20, "\(last) is cut off")
+        // And back to the height it had
+        pull(opened - title.frame.midY)
+        print("PLACE assistants \(last): back at \(title.exists ? title.frame.midY : -1)")
+        XCTAssertTrue(title.exists, "It closed instead of going back")
+        XCTAssertEqual(title.frame.midY, opened, accuracy: 4, "It did not go back to its height")
+    }
+
+    @MainActor func testPullingUpAFewAssistants() { pullUpAssistants("Cook", "--dark") }
+    @MainActor func testPullingUpManyAssistants() { pullUpAssistants("Helper 20", "--light", "--crowd") }
+
     @MainActor private func boxRows(_ kind: String) -> [[Int]] {
         let rows = (written("box.txt") ?? "").split(separator: "\n").filter { $0.hasPrefix(kind) }.map { $0.split(separator: " ").compactMap { Int($0) } }
         print("BOX \(kind): \(rows)")

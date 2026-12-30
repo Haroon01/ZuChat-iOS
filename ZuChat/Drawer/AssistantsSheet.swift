@@ -1,11 +1,11 @@
 import SwiftUI
 import ZuChatCore
 
-/// The assistants to choose from, in a sheet of iOS as tall as its list
+/// The assistants to choose from, in a sheet of iOS as tall as its list. Pulled up it fills the screen, as sheets do.
 struct AssistantsSheet: View {
     @Environment(Engine.self) private var engine
     let selected: ID
-    /// The height of the screen. A longer list scrolls.
+    /// The height of the screen. A longer list opens at three quarters of it.
     let room: Double
     let onSelect: (ID) -> Void
     let onEdit: (ID) -> Void
@@ -13,9 +13,12 @@ struct AssistantsSheet: View {
     @State private var tags: Set<ID> = []
     /// Of the list with the bar above it, as iOS has laid it out
     @State private var height: Double?
+    @State private var isFull = false
 
     var body: some View {
         let shown = engine.settings.assistants.filter { tags.isEmpty || !tags.isDisjoint(with: $0.tags) }
+        // Until it is laid out, about what it will be
+        let fitted = PresentationDetent.height(min(height ?? Double(shown.count) * 60 + 76, room * 0.75))
         NavigationStack {
             List {
                 Group {
@@ -34,8 +37,7 @@ struct AssistantsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("New Assistant", systemImage: "plus", action: onAdd) } }
         }
-        // Until it is laid out, about what it will be
-        .presentationDetents([.height(min(height ?? Double(shown.count) * 60 + 76, room * 0.75))])
+        .presentationDetents([fitted, .large], selection: Binding { isFull ? .large : fitted } set: { isFull = $0 == .large })
         .presentationDragIndicator(.visible)
     }
 

@@ -35,7 +35,7 @@ iOS sometimes draws a view with the old value in the middle of a change and then
 Only the box opens the keyboard; the chat just scrolls and bounces.
 The chats are a plain `List` of iOS, whose titles stop below the search and the folders, a `safeAreaBar`. The bar at the bottom keeps its size.
 Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS.
-So are the assistants (`AssistantsSheet`), as tall as their list up to three quarters of the screen.
+So are the assistants (`AssistantsSheet`), as tall as their list up to three quarters of the screen, and pulled up they fill it.
 `ModelName` in the core takes a model's name apart, and `ModelFolder` sorts by company. Neither knows any models; they go by OpenRouter's
 own names and by the ids. Names that make no sense to them stay as they are. The interface only ever shows `Model.title`, or `ModelName.title` for a name
 saved with a message; a test goes through its source for that.

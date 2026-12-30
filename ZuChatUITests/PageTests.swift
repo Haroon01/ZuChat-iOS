@@ -36,6 +36,19 @@ final class PageTests: Walk {
         }
     }
 
+    /// The same as on the release, such as "v0.1.1"
+    @MainActor func testTheVersionInAbout() {
+        start("--light")
+        openDrawer()
+        tap("Settings")
+        tap("About")
+        XCTAssertTrue(app.navigationBars["About"].waitForExistence(timeout: 5), "About did not open")
+        let version = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "(Version, )?v[0-9]+([.][0-9]+)+")).firstMatch
+        XCTAssertTrue(version.exists, "The version has no v")
+        print("PLACE version: \(version.exists ? version.label : "none")")
+        picture("page version")
+    }
+
     @MainActor func testPagesInLight() { pages("--light") }
     @MainActor func testPagesInDark() { pages("--dark") }
 }

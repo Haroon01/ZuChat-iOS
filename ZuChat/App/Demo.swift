@@ -68,6 +68,8 @@ enum Demo {
         cook.memory = true
         cook.gradient = true
         settings.assistants.append(cook)
+        // More than fit on a screen
+        if CommandLine.arguments.contains("--crowd") { settings.assistants += (1...20).map { Assistant(name: "Helper \($0)") } }
         var main = settings.assistants[0]
         main.memory = true
         main.localTools = [.time, .chart, .askUser, .javascript]

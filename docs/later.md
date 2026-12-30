@@ -41,6 +41,7 @@ To take care of when it is built:
 One switch on an assistant does all of this:
 
 - Opening the assistant asks for Face ID.
+- After a few minutes away from the app, Face ID is asked again. 5 minutes is the suggestion.
 - After the app was closed (swiped away, not only left), it does not open on this assistant again. It opens on the default assistant (10).
 - Its chats are left out of searches across all assistants.
 - Text copied from it stays on this iPhone and does not reach other Apple devices.
@@ -60,10 +61,6 @@ To take care of when it is built:
 - Face ID is also needed on other ways in, such as a notification or a search of this assistant's chats.
 - Memories that were shared before the switch was turned on are already in the shared memory and have to be dealt with.
 - Face ID is also needed to open the assistant's settings and memory, and to turn the switch off.
-
-To decide:
-
-- Whether Face ID is asked again after the app was left for a while. Without that, the chat is there for whoever picks up the unlocked iPhone.
 
 ## Quote a reply (11)
 

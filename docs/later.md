@@ -16,7 +16,7 @@ A running list for later releases. Nothing here is agreed or designed yet, and n
 | 10 | Default assistant at a cold start | A setting for the assistant the app opens on. A private assistant cannot be chosen |
 | 11 | Quote a reply | Hold a paragraph and tap Quote, or quote selected words. See below |
 | 12 | Low credit warning, with a link to add credits | A slim line above the message box. See below |
-| 13 | A line under the message box | Small muted text: "AI may get things wrong • Credit: $3.98". See below |
+| 13 | A line under the message box | Small muted text: "AI can make mistakes · $3.98 left". See below |
 
 Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, tools for reminders and the location, image generation and suggested replies.
 

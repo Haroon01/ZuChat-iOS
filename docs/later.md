@@ -31,6 +31,7 @@ What is wanted for v0.2. The details are not all designed yet. Apart from the la
 | 23 | Ask User on by default | The assistant can ask questions without the tool being turned on first. See below |
 | 24 | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |
 | 25 | First open | A short setup, or restoring a backup. See below |
+| 26 | Choice of currency | Set at first open and in settings. See below |
 
 Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, suggested replies and tapping a time to start a timer.
 
@@ -164,7 +165,7 @@ The instructions are built from these fields. All can be left empty. The fields 
 ## First open (25)
 
 1. Welcome: the logo, "Your assistants, on your iPhone.", "Get Started" and "Restore a Backup".
-2. "Connect OpenRouter": the key, checked at once, and "Get a key". It says when the key does not work or has no credit.
+2. "Connect OpenRouter": the key, checked at once, "Get a key" and the currency (26). It says when the key does not work or has no credit.
 3. "Set Up Your First Assistant": the questions and switches of 24, with "Advanced", and "Skip".
 
 Then a new chat, with a model already chosen.
@@ -172,6 +173,16 @@ Then a new chat, with a model already chosen.
 - Restoring goes from the first screen to the file and then into the app. After it, the folder for automatic backups (1) is chosen again.
 - No tour, and no permissions asked before they are needed.
 - The look is that of the mockup "ZuChat first open".
+
+## Currency (26)
+
+- All amounts in the app are shown in the chosen currency: costs, statistics, the credit left (12, 13) and the amount for the warning.
+- The iPhone's own currency is suggested. It can be changed in the settings, and a restored backup keeps it.
+- OpenRouter bills in US dollars, so other currencies need an exchange rate from a service, fetched without anything about the user. Converted amounts are close, not exact, and the setting says so. Adding credits stays in dollars.
+- Amounts are saved in dollars, so a later change of currency also counts for old chats.
+- Without a rate, amounts show in dollars.
+- To decide: which service gives the rates.
+- Dates, times and the writing of numbers follow the iPhone's settings and need no choice here.
 
 ## For v0.1: the header is hard to read
 

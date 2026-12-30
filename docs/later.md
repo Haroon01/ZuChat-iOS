@@ -103,7 +103,7 @@ When the key may not read the balance:
 
 ## For v0.1: the header is hard to read
 
-Not part of v0.2: it affects the app as it is now. Agreed on 30 December 2026, not yet built. It is noted here so that the v0.1 work is not disturbed; [next.md](next.md) does not have it yet.
+Not part of v0.2: it affects the app as it is now. Agreed on 30 December 2026, not yet built. Sent to the session building v0.1 on 30 December 2026, to add to [next.md](next.md).
 
 The small line under the assistant's name is grey, and the chat behind it can still be read.
 

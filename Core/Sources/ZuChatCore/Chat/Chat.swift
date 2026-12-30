@@ -29,9 +29,6 @@ public struct ChatConfig: JSONBacked {
     public var reasoning: ReasoningLevel {
         get { raw["reasoningLevel", default: .auto] } set { raw["reasoningLevel", default: .auto] = newValue }
     }
-    public var search: Bool {
-        get { raw["builtInSearch", default: false] } set { raw["builtInSearch", default: false] = newValue }
-    }
 }
 
 public struct Chat: Sendable, Hashable, Identifiable {
@@ -252,30 +249,5 @@ extension Settings {
             assistant.reasoning = config.reasoning
         }
         return assistant
-    }
-
-    public func model(of chat: Chat) -> Model? {
-        let usual = model(assistant(chat.assistantID).modelID ?? chatModelID)
-        guard let config = chat.config, var model = model(config.modelID) else { return usual }
-        model.tools.removeAll { $0 == .search }
-        if config.search { model.tools.append(.search) }
-        return model
-    }
-
-    /// Fixes the current choices on a chat when it starts, so later changes to the assistant leave it alone
-    func bind(_ chat: inout Chat) {
-        let model = model(of: chat)
-        if var config = chat.config {
-            guard let model, model.id != config.modelID else { return }
-            config.modelID = model.id
-            config.search = model.tools.contains(.search)
-            chat.config = config
-            return
-        }
-        var config = ChatConfig()
-        config.modelID = model?.id
-        config.reasoning = assistant(chat.assistantID).reasoning
-        config.search = model?.tools.contains(.search) == true
-        chat.config = config
     }
 }

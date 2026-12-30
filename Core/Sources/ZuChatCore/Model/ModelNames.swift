@@ -10,7 +10,12 @@ public struct ModelName: Sendable, Hashable {
     let official: String?
     public let title: String
 
-    public init?(_ model: Model) { self.init(slug: model.slug, name: model.name) }
+    /// For a model that is no longer there, from the id or name saved with a message or in the statistics
+    public static func title(slug: String?, name: String? = nil) -> String? {
+        guard let name = name?.nonBlank ?? slug?.nonBlank else { return nil }
+        let id = slug?.nonBlank ?? (name.contains(where: \.isWhitespace) ? "model" : name)
+        return ModelName(slug: id.contains("/") ? id : "-/" + id, name: name)?.title ?? name
+    }
 
     public init?(slug: String, name: String) {
         guard let cut = slug.firstIndex(of: "/") else { return nil }
@@ -162,6 +167,11 @@ public struct ModelName: Sendable, Hashable {
         "x-ai": "xAI", "z-ai": "Z.ai", "mistralai": "Mistral", "moonshotai": "Moonshot AI", "meta-llama": "Meta", "ibm-granite": "IBM", "bytedance-seed": "ByteDance", "rekaai": "Reka AI",
     ]
 
+    /// Names that OpenRouter gives differently
+    fileprivate static let fixed = ["x-ai": "xAI"]
+    /// These come first, in this order
+    fileprivate static let first = ["openai", "anthropic", "google", "x-ai", "meta", "meta-llama"]
+
     static func company(_ key: String) -> String { companies[key] ?? key.split(separator: "-").map { capital($0) }.joined(separator: " ") }
 }
 
@@ -170,11 +180,16 @@ public struct ModelFolder: Identifiable, Sendable {
     public struct Item: Identifiable, Sendable {
         public let model: Model
         public let title: String
+        /// Everything it can be found by
+        private let words: String
         public var id: ID { model.id }
-        public init(model: Model, title: String) {
+        public init(model: Model, title: String? = nil) {
             self.model = model
-            self.title = title
+            self.title = title ?? model.title
+            words = "\(model.slug)\n\(model.name)\n\(self.title)".lowercased()
         }
+
+        func has(_ word: String) -> Bool { words.contains(word) }
     }
 
     public let name: String
@@ -182,35 +197,34 @@ public struct ModelFolder: Identifiable, Sendable {
     public let key: String
     public var items: [Item]
     public var id: String { name.lowercased() }
+    /// Its place among the folders; the same for all that go by the alphabet
+    var rank: Int { ModelName.first.firstIndex(of: key) ?? ModelName.first.count }
 
-    /// The folders in alphabetical order, and the models whose names say no company. Models keep their order.
+    /// The folders, the best known companies first and then by the alphabet, and the models whose names say no company. Models keep their order.
     public static func sort(_ models: [Model]) -> (folders: [ModelFolder], others: [Item]) {
-        let names = models.map(ModelName.init)
         var votes: [String: [String: Int]] = [:]
-        for name in names { if let name, let official = name.official { votes[name.key, default: [:]][official, default: 0] += 1 } }
-        let companies = votes.compactMapValues { $0.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key }
+        for name in models.lazy.compactMap(\.parts) { if let official = name.official { votes[name.key, default: [:]][official, default: 0] += 1 } }
+        let companies = votes.compactMapValues { $0.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key }.merging(ModelName.fixed) { $1 }
         var folders: [String: ModelFolder] = [:], others: [Item] = []
-        for (model, name) in zip(models, names) {
-            guard let name else {
-                others.append(Item(model: model, title: model.title))
+        for model in models {
+            guard let key = model.parts?.key else {
+                others.append(Item(model: model))
                 continue
             }
-            let company = companies[name.key] ?? ModelName.company(name.key)
-            folders[company.lowercased(), default: ModelFolder(name: company, key: name.key, items: [])].items.append(Item(model: model, title: name.title))
+            let company = companies[key] ?? ModelName.company(key)
+            folders[company.lowercased(), default: ModelFolder(name: company, key: key, items: [])].items.append(Item(model: model))
         }
         let sorted = folders.values.map { folder in
             // Two that would look the same keep the names they came with
             let counts = Dictionary(grouping: folder.items, by: \.title).mapValues(\.count)
-            return ModelFolder(name: folder.name, key: folder.key, items: folder.items.map { counts[$0.title] == 1 ? $0 : Item(model: $0.model, title: $0.model.title) })
+            return ModelFolder(name: folder.name, key: folder.key, items: folder.items.map { counts[$0.title] == 1 ? $0 : Item(model: $0.model, title: $0.model.name) })
         }
-        return (sorted.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }, others)
+        return (sorted.sorted { $0.rank == $1.rank ? $0.name.localizedStandardCompare($1.name) == .orderedAscending : $0.rank < $1.rank }, others)
     }
 
     /// Every word must be in the id, in one of the names or in the company
     public static func matching(_ query: String, _ items: [Item], in folder: String = "") -> [Item] {
-        let words = query.split(separator: " ")
-        return items.filter { item in
-            words.allSatisfy { word in [item.model.slug, item.model.name, item.title, folder].contains { $0.range(of: word, options: .caseInsensitive) != nil } }
-        }
+        let folder = folder.lowercased(), words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init).filter { !folder.contains($0) }
+        return words.isEmpty ? items : items.filter { item in words.allSatisfy(item.has) }
     }
 }

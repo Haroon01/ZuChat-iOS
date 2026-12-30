@@ -66,6 +66,9 @@ public final class Store: Sendable {
 
     public func save(_ settings: Settings) throws { try settings.raw.data.write(to: settingsURL, options: .atomic) }
 
+    /// The list of OpenRouter as it came. It can be asked for again, so it is no part of backups.
+    var modelsURL: URL { folder.appending(path: "models.json") }
+
     // MARK: Chats
 
     private static let summary = "id, assistant_id, title, preview, is_pinned, create_at, update_at, folder_id"

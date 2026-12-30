@@ -36,7 +36,7 @@ enum Retry {
 
     private static func reason(_ error: any Error) -> String {
         switch (error as? URLError)?.code {
-        case nil: "Provider is busy"
+        case nil: "OpenRouter is busy"
         case .cannotFindHost, .dnsLookupFailed: "Server not found"
         case .timedOut: "Connection timed out"
         case .notConnectedToInternet, .cannotConnectToHost: "No connection"

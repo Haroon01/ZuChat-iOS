@@ -49,7 +49,7 @@ extension Store {
         ) { ($0.string(0), $0.int(1)) }) { $1 }
     }
 
-    public func usage(_ range: UsageRange, settings: Settings, today: Date = .now) throws -> UsageStatistics {
+    public func usage(_ range: UsageRange, settings: Settings, models list: ModelList = .empty, today: Date = .now) throws -> UsageStatistics {
         let calendar = Calendar(identifier: .gregorian)
         let end = calendar.startOfDay(for: today)
         let start = range == .all ? Date(millis: 0) : calendar.date(byAdding: .day, value: 1 - range.rawValue, to: end) ?? end
@@ -70,12 +70,15 @@ extension Store {
             points.append(.init(date: date, usage: buckets[String(DateText.local(date).prefix(10))] ?? Usage()))
             date = calendar.date(byAdding: range == .all ? .month : .day, value: 1, to: date) ?? .distantFuture
         }
-        let models = try database.rows(
+        let used = try database.rows(
             """
             SELECT model_id, MAX(model_name), SUM(prompt_tokens + completion_tokens) AS tokens
-            FROM usage_record WHERE created_at >= ? GROUP BY COALESCE(model_id, model_name) ORDER BY tokens DESC
+            FROM usage_record WHERE created_at >= ? GROUP BY COALESCE(model_id, model_name)
             """, [since]
-        ) { UsageStatistics.Share(name: settings.model($0.text(0))?.name.nonBlank ?? $0.text(1), tokens: $0.int(2)) }
+        ) { (settings.model($0.text(0), in: list)?.title ?? ModelName.title(slug: $0.text(1)), $0.int(2)) }
+        // The same model can have been saved under two ids
+        let models = Dictionary(used, uniquingKeysWith: +).map { UsageStatistics.Share(name: $0.key, tokens: $0.value) }
+            .sorted { ($0.tokens, $1.id) > ($1.tokens, $0.id) }
         let sources = try database.rows(
             """
             SELECT source, SUM(prompt_tokens + completion_tokens) AS tokens

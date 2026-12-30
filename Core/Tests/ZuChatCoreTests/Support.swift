@@ -69,37 +69,44 @@ func call(_ name: String, _ input: JSON, id: String = "call-1") -> FakeTransport
     )
 }
 
-func events(_ items: [JSON]) -> FakeTransport.Answer {
-    .lines(items.flatMap { ["event: \($0["type"].string ?? "message")", "data: \($0.text)", ""] })
-}
-
 func temporaryFolder() -> URL { FileManager.default.temporaryDirectory.appending(path: "zuchat-test-\(newID())") }
 
-func testModel(_ slug: String = "test/model", abilities: [Ability] = [.tool, .reasoning]) -> Model {
-    var model = Model(slug: slug, name: "Test Model")
+func testModel(_ slug: String = "test/model", _ name: String = "Test Model", abilities: [Ability] = [.tool, .reasoning]) -> Model {
+    var model = Model(slug: slug, name: name)
     model.abilities = abilities
     model.input = [.text, .image]
     return model
 }
 
-/// Settings with OpenRouter ready to use
-func testSettings(_ model: Model = testModel()) -> Settings {
+/// An entry of OpenRouter's list
+func entry(_ slug: String, _ name: String, context: Int = 200_000, output: [JSON] = ["text"], endpoints: [JSON] = ["/api/v1/chat/completions"]) -> JSON {
+    [
+        "id": .string(slug), "name": .string(name), "context_length": .int(context), "endpoints": .array(endpoints),
+        "architecture": ["input_modalities": ["text", "image"], "output_modalities": .array(output)],
+        "supported_parameters": ["tools", "reasoning"], "pricing": ["prompt": "0.000003", "completion": "0.000015"],
+    ]
+}
+
+/// Settings with a key and a model
+func testSettings(_ model: ID = "test/model") -> Settings {
     var settings = Settings()
-    var provider = settings.providers[0]
-    provider.apiKey = "test-key"
-    provider.enabled = true
-    provider.models = [model]
-    settings.update(provider)
-    settings.chatModelID = model.id
-    settings.fastModelID = model.id
+    settings.apiKey = "test-key"
+    settings.chatModelID = model
+    settings.fastModelID = model
     settings.autoTitle = false
     return settings
 }
 
-@MainActor func testEngine(_ transport: FakeTransport, _ settings: Settings = testSettings(), device: Device = Device()) throws -> Engine {
+@MainActor func testEngine(
+    _ transport: FakeTransport, _ settings: Settings = testSettings(), device: Device = Device(), models: [JSON] = [entry("test/model", "Test Model"), entry("test/second", "Second")]
+) async throws -> Engine {
     let store = try Store(temporaryFolder())
     try store.save(settings)
-    return try Engine(store: store, device: device, transport: transport)
+    try JSON.object(["data": .array(models)]).data.write(to: store.modelsURL)
+    let engine = try Engine(store: store, device: device, transport: transport)
+    // Reads the list and does not ask for it, as it is new
+    try await engine.checkModels()
+    return engine
 }
 
 @MainActor func finish(_ session: Session) async { await session.task?.value }

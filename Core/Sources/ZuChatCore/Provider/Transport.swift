@@ -8,6 +8,8 @@ public struct HTTPRequest: Sendable {
     public var method = "GET"
     public var headers: [String: String] = [:]
     public var body: JSON?
+    /// In seconds. Models that think can be silent for minutes.
+    public var timeout = 600.0
 
     public init(_ url: String, headers: [String: String] = [:], body: JSON? = nil) {
         self.url = url
@@ -49,7 +51,7 @@ public struct APIError: LocalizedError, Sendable, Equatable {
     }
     public var errorDescription: String? { message }
 
-    /// The readable message inside an error object, wherever the provider put it
+    /// The readable message inside an error object, wherever it is
     public init(json: JSON) {
         switch json {
         case .object(let object):
@@ -86,7 +88,7 @@ extension HTTPRequest {
     var urlRequest: URLRequest {
         get throws {
             guard let url = URL(string: url.trimmed), url.host() != nil else { throw APIError("Invalid address: \(url)") }
-            var request = URLRequest(url: url, timeoutInterval: 600)
+            var request = URLRequest(url: url, timeoutInterval: timeout)
             request.httpMethod = method
             for (name, value) in headers where !name.isBlank { request.setValue(value, forHTTPHeaderField: name) }
             if let body {
@@ -191,7 +193,7 @@ struct ServerEventParser {
 }
 
 extension Transport {
-    /// Reads a JSON reply, or throws the error the provider describes
+    /// Reads a JSON reply, or throws the error it describes
     func json(_ request: HTTPRequest) async throws -> JSON {
         let (data, response) = try await send(request)
         guard response.isSuccess else { throw APIError(response: response, body: data) }

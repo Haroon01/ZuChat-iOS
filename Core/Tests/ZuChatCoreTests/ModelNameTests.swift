@@ -38,14 +38,47 @@ struct ModelNameTests {
         #expect(folder.items.map(\.title) == ["Lab: One 1", "Lab: One 1"])
     }
 
+    /// The best known companies come first, whatever OpenRouter calls them, and then the alphabet
+    @Test func order() {
+        let models = [("zeta/z-1", "Zeta: Z 1"), ("meta-llama/llama-4", "Meta: Llama 4"), ("x-ai/grok-4.6", "SpaceXSI: Grok 4.6"), ("alpha/a-1", "Alpha: A 1"), ("google/gemini-5", "Google: Gemini 5"),
+                      ("anthropic/claude-6", "Anthropic: Claude 6"), ("meta/muse-1", "Meta: Muse 1"), ("openai/gpt-5", "OpenAI: GPT-5"), ("beta/b-1", "Beta: B 1")].map { Model(slug: $0.0, name: $0.1) }
+        let folders = ModelFolder.sort(models).folders
+        #expect(folders.map(\.name) == ["OpenAI", "Anthropic", "Google", "xAI", "Meta", "Alpha", "Beta", "Zeta"])
+        #expect(folders[4].items.count == 2)
+        // Found by the raw name and the id as well
+        #expect(ModelFolder.matching("spacexsi", folders[3].items, in: "xAI").count == 1 && ModelFolder.matching("x-ai/grok", folders[3].items).count == 1)
+    }
+
+    @Test func friendlyNames() {
+        #expect(Model(slug: "openai/gpt-5.2-pro", name: "OpenAI: GPT-5.2 Pro").title == "GPT 5.2 (Pro)")
+        #expect(Model(slug: "openai/gpt-5.2-pro").title == "GPT 5.2 (Pro)")
+        #expect(ModelName.title(slug: "openai/gpt-5.2", name: "OpenAI: GPT-5.2") == "GPT 5.2")
+        #expect(ModelName.title(slug: "openai/gpt-5.2") == "GPT 5.2")
+        #expect(ModelName.title(slug: nil, name: "OpenAI: GPT-5.2") == "GPT 5.2")
+        // Other services had ids without a company
+        #expect(ModelName.title(slug: "gpt-4o-mini", name: "gpt-4o-mini") == "GPT 4o (Mini)")
+        #expect(ModelName.title(slug: nil) == nil && ModelName.title(slug: "") == nil)
+    }
+
+    /// The interface only shows `title`. This goes through its source, so that raw names do not creep back.
+    @Test func viewsShowFriendlyNames() throws {
+        let app = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../ZuChat").standardizedFileURL
+        let files = try #require(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" && $0.lastPathComponent != "Demo.swift" }
+        #expect(files.count > 30)
+        for file in files {
+            for (number, line) in try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false).enumerated() where !line.contains("ModelName.title(") {
+                #expect(line.firstMatch(of: /[mM]odel\??\.name\b|\bmodelName\b/) == nil, "\(file.lastPathComponent):\(number + 1) shows the raw name of a model")
+            }
+        }
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["MODELS"] != nil)) func live() throws {
-        let json = try JSON(parsing: Data(contentsOf: URL(filePath: ProcessInfo.processInfo.environment["MODELS"]!)))
-        let models = (json["data"].array ?? []).map { Model(slug: $0["id"].string ?? "", name: $0["name"].string) }
-        let (folders, others) = ModelFolder.sort(models)
-        let lines = folders.flatMap { f in f.items.map { "\($0.model.slug)\t\(f.name)\t\($0.title)\t\($0.model.name)" } } + others.map { "OTHER \($0.title)" }
+        let data = try Data(contentsOf: URL(filePath: ProcessInfo.processInfo.environment["MODELS"]!))
         let start = ContinuousClock.now
-        for _ in 0..<10 { _ = ModelFolder.sort(models) }
-        print("LIVE Test run with \(models.count) models: \((ContinuousClock.now - start) / 10)")
+        for _ in 0..<10 { _ = try ModelList(data, checked: .now) }
+        let list = try ModelList(data, checked: .now), (folders, others) = (list.folders, list.others)
+        print("LIVE \(list.models.count) models read in \((ContinuousClock.now - start) / 11)")
+        let lines = folders.flatMap { f in f.items.map { "\($0.model.slug)\t\(f.name)\t\($0.title)\t\($0.model.name)" } } + others.map { "OTHER \($0.title)" }
         try lines.joined(separator: "\n").write(toFile: ProcessInfo.processInfo.environment["MODELS"]! + ".txt", atomically: true, encoding: .utf8)
     }
 }

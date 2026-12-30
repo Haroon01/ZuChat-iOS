@@ -49,7 +49,7 @@ struct StoreTests {
         let result = try other.restore(archive, .init(), keeping: Settings())
         #expect(result.launches == 7)
         #expect(result.chats == 1 && result.messages == 2 && result.files == 1)
-        #expect(result.settings?.providers[0].apiKey == "test-key")
+        #expect(result.settings?.apiKey == "test-key")
         #expect(result.settings?.raw["somethingAndroidOnly"]["kept"].bool == true)
         #expect(result.settings?.raw["launchCount"].isNull == true)
         #expect(try other.chat(old.id) == nil)
@@ -235,7 +235,7 @@ struct StoreTests {
             ]]]]]]),
             .json(["choices": [["message": ["content": "Done"]]]]),
         ])
-        let engine = try testEngine(transport, settings)
+        let engine = try await testEngine(transport, settings)
         engine.memory.idle = .milliseconds(20)
         let session = engine.newChat()
         engine.send([.text("I have a cat")], in: session)

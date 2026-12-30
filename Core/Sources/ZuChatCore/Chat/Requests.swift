@@ -12,16 +12,15 @@ struct Turn: Sendable {
     var store: Store
     var device: Device
 
-    init(_ settings: Settings, _ chat: Chat, _ store: Store, _ device: Device, _ transport: any Transport) throws {
+    init(_ settings: Settings, _ models: ModelList, _ chat: Chat, _ store: Store, _ device: Device, _ transport: any Transport) throws {
         assistant = settings.assistant(of: chat)
-        guard let model = settings.model(of: chat) else { throw APIError("No chat model is selected. Choose one below the message box.") }
-        guard let provider = settings.provider(of: model) else { throw APIError("The provider of \(model.name) was not found") }
+        guard let model = settings.model(of: chat, in: models) else { throw APIError("No model is selected. Choose one in the text field.") }
         self.settings = settings
         self.chat = chat
         self.model = model
         self.store = store
         self.device = device
-        client = Self.client(provider, store, device, transport)
+        client = try Self.client(settings, store, device, transport)
         memories = assistant.memory ? try store.memories(assistant.memoryID) : []
         tools = []
         guard model.can(.tool) else { return }
@@ -30,8 +29,9 @@ struct Turn: Sendable {
         if assistant.recentChats { tools += [MemoryTools.recentChats(store, assistant.id), MemoryTools.search(store, [assistant.id])] }
     }
 
-    static func client(_ provider: Provider, _ store: Store, _ device: Device, _ transport: any Transport) -> Client {
-        Client(provider, transport: transport) { [files = store.files] text in
+    static func client(_ settings: Settings, _ store: Store, _ device: Device, _ transport: any Transport) throws -> Client {
+        guard !settings.apiKey.isBlank else { throw APIError("Add your OpenRouter key in Settings first") }
+        return Client(settings.apiKey, transport: transport) { [files = store.files] text in
             Media(dataURL: text) ?? files.locate(text).flatMap(device.media)
         }
     }
@@ -43,7 +43,7 @@ struct Turn: Sendable {
         )
     }
 
-    /// The messages as sent. Chats and summaries of them must start the same, or the provider's cache is missed.
+    /// The messages as sent. Chats and summaries of them must start the same, or the prompt cache is missed.
     func request(_ messages: [Message]) -> [Message] {
         var system = assistant.allowsChatPrompt ? chat.systemPrompt?.nonBlank ?? assistant.systemPrompt : assistant.systemPrompt
         if assistant.memory { system += "\n" + MemoryPrompts.chat(memories) }
@@ -115,27 +115,27 @@ struct Turn: Sendable {
 
     func record(_ usage: Usage?, for source: UsageSource) {
         guard let usage else { return }
-        try? store.record(usage, for: source, provider: client.provider.id, modelID: model.id, modelName: model.slug,
+        try? store.record(usage, for: source, provider: OpenRouter.id, modelID: model.id, modelName: model.slug,
                           assistantID: assistant.id, chatID: chat.id)
     }
 
     /// A short title from the last messages, written by the fast model
     static func title(
-        _ settings: Settings, _ chat: Chat, _ store: Store, _ device: Device, _ transport: any Transport
+        _ settings: Settings, _ models: ModelList, _ chat: Chat, _ store: Store, _ device: Device, _ transport: any Transport
     ) async throws -> String {
-        guard let model = settings.model(settings.fastModelID) ?? settings.model(of: chat), let provider = settings.provider(of: model) else {
-            throw APIError("The fast model was not found. Choose one in Settings, Default Model and Prompt.")
+        guard let model = settings.model(settings.fastModelID, in: models) ?? settings.model(of: chat, in: models) else {
+            throw APIError("There is no model to write the title. Choose one in Settings, Default Models.")
         }
         let content = chat.messages.suffix(4).map { message in
             "[\(message.role.rawValue.uppercased())]: \(message.text.prefix(500))"
         }.joined(separator: "\n\n")
         let prompt = settings.titlePrompt.replacingOccurrences(of: "{locale}", with: Placeholders.locale)
             .replacingOccurrences(of: "{content}", with: content)
-        let client = client(provider, store, device, transport)
+        let client = try client(settings, store, device, transport)
         let parameters = Parameters(model: model, reasoning: settings.fastReasoning, sessionID: chat.id, streams: false)
         let reply = try await Retry.run { try await client.reply(to: [.user(prompt)], parameters) }
         if let usage = reply.usage {
-            try? store.record(usage, for: .title, provider: provider.id, modelID: model.id, modelName: model.slug,
+            try? store.record(usage, for: .title, provider: OpenRouter.id, modelID: model.id, modelName: model.slug,
                               assistantID: chat.assistantID, chatID: chat.id)
         }
         var parts = reply.parts

@@ -14,6 +14,8 @@ A running list for later releases. Nothing here is agreed or designed yet, and n
 | 8 | Mark unread replies | A dot in the sidebar for a reply that finished while another chat was open |
 | 9 | Private mode for an assistant | One switch per assistant. See below |
 | 10 | Default assistant at a cold start | A setting for the assistant the app opens on. A private assistant cannot be chosen |
+| 11 | Quote a reply | Hold a paragraph and tap Quote, or quote selected words. See below |
+| 12 | Low credit warning, with a link to add credits | A slim line above the message box. See below |
 
 Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, tools for reminders and the location, image generation and suggested replies.
 
@@ -54,3 +56,18 @@ To take care of when it is built:
 - An app cannot count on being told that it was swiped away, so this is done at every cold start. That includes one after iOS itself ended the app.
 - Face ID is also needed on other ways in, such as a notification or a search of this assistant's chats.
 - Memories that were shared before the switch was turned on are already in the shared memory and have to be dealt with.
+
+## Quote a reply (11)
+
+- Holding a bubble works as now, and its menu gets "Quote" for the paragraph that was held.
+- A double tap on a paragraph selects its text at once, as a shortcut past the menu.
+- The menu over selected text gets "Quote" too.
+- The quote shows above the message box, with an x to remove it, until the message is sent.
+
+## Low credit warning (12)
+
+- A direct link to the page of openrouter.ai for adding credits, not only to its front page. The warning uses it.
+- One line above the message box: what is left, "Add Credits" and an x.
+- It shows only below an amount the user sets. In dollars, as OpenRouter bills.
+- Once dismissed, it stays away until the balance has dropped much further, such as by half.
+- No alert and no notification, and it never stops a message from being sent.

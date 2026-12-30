@@ -191,6 +191,7 @@ Tried on 30 December 2026: `GET https://openrouter.ai/api/v1/models/<id>/endpoin
 - Working: at least one has the status 0 and was up for 90% of the last 5 minutes. Having problems: some answer, but none of them that well. Offline: none does.
 - An empty list means nothing: the names that lead to the newest model (`~...-latest`) and OpenRouter's own routers have none. Nothing is shown then, nor when the question itself fails.
 - Shown only if something is wrong: "Having problems" in orange or "Offline" in red under the model's name. The model can still be chosen.
+- Proposed as well, and shown in the mockup: an assistant whose own model has a problem says so under its name in the assistants sheet, such as "Gemini 4 (Neon): having problems".
 - Asked for the rows on screen and the chosen model while the sheet is open, a few at a time, and kept for 5 minutes. Not for the whole list.
 
 ## What the list of OpenRouter holds

@@ -24,10 +24,13 @@ struct DrawerView: View {
     @State private var isSelecting = false
     @State private var selected: Set<ID> = []
     @FocusState private var isSearching: Bool
-    @State private var bars = DrawerBars()
+    /// The sheet for a new assistant, and that it comes next, once the list of assistants is gone
     @State private var adds = false
+    @State private var addsNext = false
+    @State private var room = 800.0
     @State private var hidesReminder = false
     @Namespace private var glass
+    private static let jelly = Animation.spring(duration: 0.48, bounce: 0.38)
 
     var body: some View {
         list
@@ -37,15 +40,31 @@ struct DrawerView: View {
                     .frame(height: 124)
                     .allowsHitTesting(false)
             }
-            .overlay(alignment: .bottom) { DrawerBottom(bars: bars, picks: $picksAssistant) { isSearching = false } onAdd: { adds = true } }
+            .overlay(alignment: .bottom) {
+                DrawerBottom {
+                    isSearching = false
+                    picksAssistant = true
+                }
+            }
+            .onGeometryChange(for: Double.self) { $0.size.height } action: { room = $0 }
         .animation(.snappy, value: query.isBlank)
-        // What is there to do now must be in view
-        .onChange(of: isSelecting || isSearching || !query.isBlank || app.undo != nil) { _, isBusy in if isBusy { bars.grow() } }
         .onChange(of: app.isDrawerOpen) {
             guard !app.isDrawerOpen else { return }
-            bars.grow()
             if isSelecting { endSelection() }
             picksAssistant = false
+        }
+        .sheet(isPresented: $picksAssistant, onDismiss: { if addsNext { (adds, addsNext) = (true, false) } }) {
+            let current = engine.settings.assistant.id
+            AssistantsSheet(selected: current, room: room) { id in
+                picksAssistant = false
+                if id != current { app.select(assistant: id) }
+            } onEdit: { id in
+                picksAssistant = false
+                app.path.append(.assistant(id))
+            } onAdd: {
+                addsNext = true
+                picksAssistant = false
+            }
         }
         .sheet(isPresented: $adds) {
             AddAssistantSheet {
@@ -226,9 +245,9 @@ struct DrawerView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    chip("Chat", nil, app.folder == nil) { withAnimation(DrawerBars.jelly) { app.folder = nil } }
+                    chip("Chat", nil, app.folder == nil) { withAnimation(Self.jelly) { app.folder = nil } }
                     ForEach(ownFolders) { folder in
-                        chip(folder.name, "folder", app.folder == folder.id, id: folder.id) { withAnimation(DrawerBars.jelly) { app.folder = folder.id } }
+                        chip(folder.name, "folder", app.folder == folder.id, id: folder.id) { withAnimation(Self.jelly) { app.folder = folder.id } }
                             .contextMenu {
                                 Button("Rename", systemImage: "pencil") {
                                     renamed = folder
@@ -349,10 +368,6 @@ struct DrawerView: View {
             // The blur of iOS leaves out the titles of the days, which would run across the profile and the search
             .scrollEdgeEffectHidden(true, for: .all)
             .scrollDismissesKeyboard(.immediately)
-            .onScrollGeometryChange(for: Place.self) { Place($0) } action: { _, new in
-                bars.scrolls(to: new.now, end: new.end)
-            }
-            .onScrollPhaseChange { _, new in bars.changes(to: new) }
             .onAppear { reader.scrollTo(app.session.id) }
         }
     }
@@ -395,14 +410,6 @@ struct DrawerView: View {
 
     /// Where the text of the list begins
     private static let side = 20.0
-
-    private struct Place: Equatable {
-        let now, end: Double
-        nonisolated init(_ scroll: ScrollGeometry) {
-            now = scroll.contentOffset.y + scroll.contentInsets.top
-            end = scroll.contentSize.height + scroll.contentInsets.top + scroll.contentInsets.bottom - scroll.containerSize.height
-        }
-    }
 
     private func isMarked(_ chat: ChatSummary) -> Bool { isSelecting ? selected.contains(chat.id) : chat.id == app.session.id }
 

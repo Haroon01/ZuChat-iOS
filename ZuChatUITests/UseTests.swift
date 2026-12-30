@@ -166,12 +166,13 @@ final class UseTests: Walk {
         }
     }
 
-    /// The top stays, the title of a day waits below it, and scrolling down makes the bar at the bottom small
+    /// The top and the bar at the bottom stay, and the title of a day waits below the folders
     @MainActor func testBarsOfTheDrawer() {
         start("--light")
         openDrawer()
         picture("use 49 drawer")
         let search = app.textFields["search"], place = search.frame
+        let bar = ["Statistics", "Settings", "assistant"].map { app.buttons[$0].firstMatch }, frames = bar.map(\.frame)
         let chip = app.buttons["Trips"].frame, sort = app.buttons["Sort chats"].frame
         XCTAssertEqual(chip.midY, sort.midY, accuracy: 2, "The sort button is not beside the folders")
         XCTAssertGreaterThan(chip.minY, place.maxY, "The folders lie on the search")
@@ -181,12 +182,12 @@ final class UseTests: Walk {
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -420)), withVelocity: 700, thenHoldForDuration: 0.1)
         picture("use 52 drawer scrolled down")
         XCTAssertEqual(search.frame.minY, place.minY, accuracy: 1, "The search moved")
-        XCTAssertFalse(app.buttons["Statistics"].exists, "The bar is still large")
+        XCTAssertEqual(bar.map(\.frame), frames, "The bar changed while the list was scrolled down")
         let up = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4))
         up.press(forDuration: 0.05, thenDragTo: up.withOffset(CGVector(dx: 0, dy: 150)), withVelocity: 500, thenHoldForDuration: 0.1)
         Thread.sleep(forTimeInterval: 1)
         picture("use 53 drawer scrolled up a little")
-        XCTAssertTrue(app.buttons["Statistics"].exists, "The bar stayed small")
+        XCTAssertEqual(bar.map(\.frame), frames, "The bar changed while the list was scrolled up")
         // By their places, as a finger does it
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The search cannot be tapped")
@@ -373,51 +374,50 @@ final class UseTests: Walk {
         tap("Exit selection")
     }
 
-    /// The panel can be pulled away while it still opens
+    /// A plain sheet of iOS: it follows the finger, springs back after a short pull, and the bar stays as it is
     @MainActor func testAssistantPanel() {
         start("--dark")
         openDrawer()
-        let button = app.buttons["Default Assistant"].firstMatch
+        let button = app.buttons["assistant"].firstMatch, title = app.navigationBars["Assistants"].staticTexts["Assistants"]
+        let middle = CGVector(dx: 0.5, dy: 0.5)
         button.tap()
-        let title = app.staticTexts["Assistants"]
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.98)), withVelocity: 1500, thenHoldForDuration: 0)
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(title.exists, "The panel is still there")
-        picture("use 16 panel closed")
-        button.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "The sheet did not open")
         picture("use 17 panel")
+        XCTAssertTrue(app.buttons["Statistics"].exists, "The bar changed")
         // Pulled down a little, slowly, and let go: it goes back up
         for way in [30.0, 60] where title.exists {
-            let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let from = title.coordinate(withNormalizedOffset: middle)
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 60, thenHoldForDuration: 0.5)
             Thread.sleep(forTimeInterval: 1)
-            XCTAssertTrue(title.exists, "The panel went away after \(way) points")
+            XCTAssertTrue(title.exists, "The sheet went away after \(way) points")
         }
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)), withVelocity: 400, thenHoldForDuration: 0)
-        Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertFalse(title.exists, "The panel did not close")
+        // On the list as well, as it is at its start
+        app.buttons["Cook"].firstMatch.coordinate(withNormalizedOffset: middle)
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)), withVelocity: 900, thenHoldForDuration: 0)
+        XCTAssertTrue(title.waitForNonExistence(timeout: 4), "The sheet did not close")
         XCTAssertTrue(button.isHittable)
-        // By its place, as a finger does it
-        let statistics = app.buttons["Statistics"].firstMatch
-        print("PLACE statistics \(app.buttons.matching(identifier: "Statistics").count) \(statistics.frame) hittable \(statistics.isHittable)")
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 39, dy: 823)).tap()
+        picture("use 16 panel closed")
+        tap("Statistics")
         XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 5), "Statistics cannot be tapped")
-        picture("use 17a statistics after the panel")
         back()
         Thread.sleep(forTimeInterval: 1.5)
-        // Chosen by a tap, it goes back into the button
+        // Holding a row leads to the settings of that assistant
         button.tap()
-        Thread.sleep(forTimeInterval: 1)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -150)), withVelocity: 200, thenHoldForDuration: 1)
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sample Assistant'")).firstMatch.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        app.buttons["Cook"].firstMatch.press(forDuration: 1)
+        tap("Assistant Settings")
+        XCTAssertTrue(app.navigationBars["Cook"].waitForExistence(timeout: 5), "The settings of the assistant did not open")
+        back()
         Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertFalse(title.exists, "The panel did not close after the choice")
+        // A tap chooses
+        button.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        app.buttons["Sample Assistant"].firstMatch.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 4), "The sheet did not close after the choice")
         picture("use 17b assistant chosen")
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 105, dy: 823)).tap()
-        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5) || app.staticTexts["Preferences"].exists, "Settings cannot be tapped after the choice")
+        XCTAssertTrue(button.label.hasPrefix("Sample Assistant"), "The assistant is still \(button.label)")
+        tap("Settings")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings cannot be tapped after the choice")
     }
 
     @MainActor private func boxRows(_ kind: String) -> [[Int]] {

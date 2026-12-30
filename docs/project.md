@@ -33,11 +33,9 @@ One swipe up does both: `BoxMotion.lift` moves the box to its place on the keybo
 Only stretching the box over the chat is up to SwiftUI. After every such change that no finger makes, `BoxMotion` raises `changes` a moment later:
 iOS sometimes draws a view with the old value in the middle of a change and then leaves it there.
 Only the box opens the keyboard; the chat just scrolls and bounces.
-The chats are a plain `List` of iOS, whose titles stop below the search and the folders, a `safeAreaBar`. `DrawerBars` makes the bar at the bottom
-small and large again while the list is scrolled.
+The chats are a plain `List` of iOS, whose titles stop below the search and the folders, a `safeAreaBar`. The bar at the bottom keeps its size.
 Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS.
-The assistants grow out of their button (`growingPanel`): iOS hides what a sheet comes from, so that is an empty view behind the button, and once
-it is open it is a plain sheet, as the swipe iOS adds for this closed it too early.
+So are the assistants (`AssistantsSheet`), as tall as their list up to three quarters of the screen.
 `ModelName` in the core takes a model's name apart for the models menu, and `ModelFolder` sorts by company. Neither knows any models; they go by OpenRouter's
 own names and by the ids. Names that make no sense to them stay as they are.
 The search field filters the list in place by titles and by the index of all messages.

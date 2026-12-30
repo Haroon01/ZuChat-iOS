@@ -22,9 +22,12 @@ final class SendTests: Walk {
         openDrawer()
         picture("send 6 drawer with the fork")
         // A swipe closes the drawer and opens it again
+        forget("slide.txt")
         app.swipeLeft()
         Thread.sleep(forTimeInterval: 1)
-        XCTAssertTrue(app.buttons["Conversation list"].isHittable)
+        let isClosed = app.buttons["Conversation list"].isHittable
+        print("SWIPE \(isClosed) \(written("slide.txt") ?? "never moved") later \(app.buttons["Conversation list"].isHittable)")
+        XCTAssertTrue(isClosed)
         app.swipeRight()
         Thread.sleep(forTimeInterval: 1)
         picture("send 7 drawer by swipe")

@@ -14,9 +14,10 @@ enum Demo {
         if !arguments.contains("--keep") { try? FileManager.default.removeItem(at: folder) }
         let store = try Store(folder)
         if try store.count("ConversationEntity") == 0 {
-            UserDefaults.standard.removeObject(forKey: "collapsedProviders")
             UserDefaults.standard.set(41, forKey: "launches")
             try fill(store)
+            // As if it had been loaded a while ago
+            try DemoTransport.list.write(to: folder.appending(path: "models.json"))
         }
         let app = AppModel(try Engine(store: store, device: .phone, transport: DemoTransport()))
         if arguments.contains("--backup") { Task { await tryBackups(app.engine) } }
@@ -53,22 +54,11 @@ enum Demo {
         if CommandLine.arguments.contains("--sms") { settings.display.greenBubbles = true }
         settings.display.nickname = "Sam"
         settings.backupReminder.enabled = true
-        var provider = settings.providers[0]
-        provider.enabled = true
-        provider.apiKey = "demo-key"
-        provider.quota.enabled = true
-        provider.models = [("anthropic/claude-sonnet", "Claude Sonnet"), ("openai/gpt-5", "GPT-5"), ("google/gemini-pro", "Gemini Pro"), ("deepseek/deepseek-chat", "DeepSeek Chat")].map {
-            var model = Model(slug: $0.0, name: $0.1)
-            model.input = [.text, .image]
-            model.abilities = [.tool, .reasoning]
-            model.contextLength = 200_000
-            return model
-        }
-        settings.update(provider)
-        let model = provider.models[0]
+        settings.apiKey = "demo-key"
+        let models = DemoTransport.models.prefix(4).map { Model(slug: $0.slug, name: $0.name) }, model = models[0]
         settings.chatModelID = model.id
         settings.fastModelID = model.id
-        settings.favourites = [provider.models[2].id]
+        settings.favourites = [models[2].id]
         let tags = [Tag(name: "Work"), Tag(name: "Home")]
         settings.tags = tags
         var cook = Assistant(name: "Cook")
@@ -137,10 +127,10 @@ enum Demo {
 
         for day in 0..<200 where day % 7 != 3 {
             for request in 0...(day * 7 % 5) {
-                let other = provider.models[(day + request) % 4]
+                let other = models[(day + request) % 4]
                 try store.record(
                     Usage(prompt: 900 + day * 37 % 2400, completion: 150 + request * 210, cached: day * 13 % 800), for: request == 3 ? .title : .chat,
-                    at: .now.addingTimeInterval(-Double(day) * 86400), provider: provider.id, modelID: other.id, modelName: other.name, assistantID: main.id
+                    at: .now.addingTimeInterval(-Double(day) * 86400), modelID: other.id, modelName: other.name, assistantID: main.id
                 )
             }
         }
@@ -193,17 +183,35 @@ enum Demo {
         """#
 }
 
-/// Replies word by word, a bit like a real provider
+/// Replies word by word, a bit like OpenRouter
 private struct DemoTransport: Transport {
+    static let models: [(slug: String, name: String)] = [
+        ("anthropic/claude-sonnet", "Anthropic: Claude Sonnet"), ("openai/gpt-5", "OpenAI: GPT-5"), ("google/gemini-pro", "Google: Gemini Pro"), ("deepseek/deepseek-chat", "DeepSeek: DeepSeek Chat"),
+        ("anthropic/claude-haiku", "Anthropic: Claude Haiku"), ("openai/gpt-5-mini", "OpenAI: GPT-5 Mini"), ("x-ai/grok-4", "SpaceXSI: Grok 4"), ("meta-llama/llama-4-maverick", "Meta: Llama 4 Maverick"),
+        ("mistralai/mistral-large", "Mistral: Mistral Large"), ("qwen/qwen-max", "Qwen: Qwen Max"), ("cohere/command-a", "Cohere: Command A"),
+    ]
+
+    /// In the form of OpenRouter's own list
+    static var list: Data {
+        let entries = models.map {
+            #"{"id":"\#($0.slug)","name":"\#($0.name)","pricing":{"prompt":"0.000003","completion":"0.000015","input_cache_read":"0.0000003"},"context_length":200000,"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"supported_parameters":["tools"\#($0.slug.hasPrefix("cohere") ? "" : #","reasoning""#)],"endpoints":["/api/v1/chat/completions"]}"#
+        }
+        return Data(#"{"data":[\#(entries.joined(separator: ","))]}"#.utf8)
+    }
+
+    /// Grok is always offline, and with an argument the model in use as well
+    private func isOffline(_ address: String) -> Bool { address.contains("/x-ai/") || CommandLine.arguments.contains("--offline") && address.contains("/claude-sonnet") }
+
     func send(_ request: HTTPRequest) async throws -> (Data, HTTPResponse) {
         try await Task.sleep(for: .milliseconds(200))
-        if request.url.hasSuffix("/credits") { return (Data(#"{"data":{"total_credits":20,"total_usage":7.58}}"#.utf8), HTTPResponse(status: 200)) }
-        if request.url.hasSuffix("/models") {
-            let models = ["anthropic/claude-sonnet", "mistralai/mistral-large", "qwen/qwen-max"].map {
-                #"{"id":"\#($0)","name":"\#($0)","pricing":{"prompt":"0.000003","completion":"0.000015","input_cache_read":"0.0000003"},"context_length":128000,"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"supported_parameters":["tools","reasoning"]}"#
-            }
-            return (Data(#"{"data":[\#(models.joined(separator: ","))]}"#.utf8), HTTPResponse(status: 200))
+        func answer(_ text: String) -> (Data, HTTPResponse) { (Data(text.utf8), HTTPResponse(status: 200)) }
+        if request.url.hasSuffix("/key") {
+            guard request.headers["Authorization"] == "Bearer demo-key" else { return (Data(#"{"error":{"message":"No cookie auth credentials found"}}"#.utf8), HTTPResponse(status: 401)) }
+            return answer(#"{"data":{"label":"Demo","limit_remaining":null}}"#)
         }
+        if request.url.hasSuffix("/credits") { return answer(#"{"data":{"total_credits":20,"total_usage":7.58}}"#) }
+        if request.url.hasSuffix("/models") { return (Self.list, HTTPResponse(status: 200)) }
+        if request.url.hasSuffix("/endpoints") { return answer(#"{"data":{"endpoints":[{"uptime_last_5m":\#(isOffline(request.url) ? 0 : 99.5)}]}}"#) }
         return (Data(#"{"choices":[{"message":{"role":"assistant","content":"Demo title"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":3}}"#.utf8), HTTPResponse(status: 200))
     }
 

@@ -48,7 +48,7 @@ struct MessageList: View {
             Group {
                 if startsReply {
                     // Looks as the reply will at first, which then takes its place
-                    MessageRow(node: Node(Message(id: "waiting", role: .assistant, parts: [], modelID: engine.settings.model(of: session.chat)?.id)), session: session, assistant: assistant, isWriting: true, isLast: true)
+                    MessageRow(node: Node(Message(id: "waiting", role: .assistant, parts: [], modelID: engine.model(of: session.chat)?.id)), session: session, assistant: assistant, isWriting: true, isLast: true)
                 } else { WaitingRow(status: session.status) }
             }
             .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.6, anchor: .bottomLeading)), removal: startsReply ? .identity : .opacity))

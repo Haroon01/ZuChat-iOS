@@ -297,7 +297,9 @@ final class UseTests: Walk {
         XCTAssertTrue(google.waitForExistence(timeout: 5), "There is no folder")
         Thread.sleep(forTimeInterval: 1)
         picture("use 63 model folders")
-        XCTAssertFalse(app.staticTexts["OpenRouter"].exists, "The only provider still has a heading")
+        // The best known companies first, then the alphabet
+        let companies = ["OpenAI", "Anthropic", "Google", "xAI", "Meta", "Cohere", "DeepSeek"], places = companies.map { app.buttons[$0].firstMatch.frame.minY }
+        XCTAssertEqual(places, places.sorted(), "The companies are in the wrong order")
         XCTAssertFalse(app.staticTexts["Gemini (Pro)"].exists, "A folder is open")
         google.tap()
         XCTAssertTrue(app.staticTexts["Gemini (Pro)"].waitForExistence(timeout: 3))
@@ -317,7 +319,42 @@ final class UseTests: Walk {
         XCTAssertTrue(app.staticTexts["GPT 5"].waitForExistence(timeout: 3), "The search does not open folders")
         picture("use 65 searching models")
         app.staticTexts["GPT 5"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Chat Model: GPT-5"].waitForExistence(timeout: 5), "The model was not chosen")
+        XCTAssertTrue(app.buttons["Chat Model: GPT 5"].waitForExistence(timeout: 5), "The model was not chosen")
+    }
+
+    /// Grey in the sheet, and an alert in place of a message that nobody would answer
+    @MainActor func testAnOfflineModel() {
+        start("--light", "--offline")
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch
+        button.tap()
+        let company = app.buttons["xAI"].firstMatch
+        XCTAssertTrue(company.waitForExistence(timeout: 5))
+        company.tap()
+        XCTAssertTrue(app.staticTexts["Offline"].waitForExistence(timeout: 5), "The model that is offline does not say so")
+        picture("use 66 an offline model")
+        app.staticTexts["Grok 4"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.staticTexts["Select Model"].exists, "A model that is offline can be chosen")
+        app.swipeDown(velocity: .fast)
+        let box = app.textViews["message"]
+        XCTAssertTrue(box.waitForExistence(timeout: 5))
+        box.tap()
+        box.typeText("Are you there")
+        tap("Send")
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Nothing says that the model is offline")
+        picture("use 67 offline alert")
+        XCTAssertTrue(alert.label.hasSuffix("Is Offline"), alert.label)
+        alert.buttons["Choose Model"].tap()
+        let other = app.buttons["OpenAI"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5), "The models did not open")
+        other.tap()
+        app.staticTexts["GPT 5"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Chat Model: GPT 5"].waitForExistence(timeout: 5))
+        XCTAssertEqual(box.value as? String, "Are you there", "The message is gone from the text field")
+        tap("Send")
+        waitForReply()
+        XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
     /// The text is selected inside its bubble, and a tap elsewhere ends that

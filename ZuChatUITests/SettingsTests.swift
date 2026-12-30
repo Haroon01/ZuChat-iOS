@@ -1,21 +1,28 @@
 import XCTest
 
 final class SettingsTests: Walk {
-    @MainActor func testProviders() {
+    /// The key is checked at once, and without one the app says where to add it
+    @MainActor func testOpenRouter() {
         start("--light")
         openDrawer()
         tap("Settings")
-        tap("Providers")
-        picture("provider 1 list")
         tap("OpenRouter")
-        picture("provider 2 configuration")
-        tap("Models")
-        picture("provider 3 models")
-        tap("Available Models")
-        picture("provider 4 available")
-        tap("Close")
-        tap("Add New Model")
-        picture("provider 5 new model")
+        XCTAssertTrue(app.staticTexts["Works"].waitForExistence(timeout: 5), "The key was not checked")
+        XCTAssertTrue(app.staticTexts["$12.42"].waitForExistence(timeout: 5), "There is no balance")
+        picture("openrouter 1 key")
+        tap("Remove Key")
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(app.staticTexts["Status"].waitForNonExistence(timeout: 5))
+        let field = app.secureTextFields["API Key"]
+        field.tap()
+        field.typeText("wrong")
+        XCTAssertTrue(app.staticTexts["Not Accepted"].waitForExistence(timeout: 5), "A wrong key is not noticed")
+        picture("openrouter 2 wrong key")
+        tap("Remove Key")
+        app.alerts.buttons["Remove"].tap()
+        back()
+        XCTAssertTrue(app.staticTexts["Add a Key"].waitForExistence(timeout: 5), "Nothing says that the key is missing")
+        picture("openrouter 3 no key")
     }
 
     @MainActor func testAssistants() {

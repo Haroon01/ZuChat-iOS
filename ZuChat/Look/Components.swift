@@ -97,7 +97,7 @@ struct IconTile: View {
     private static let colors: [String: Color] = [
         "bell": .red, "bell.slash": .red, "exclamationmark.triangle": .orange, "moon.stars": .indigo,
         "person.2": .orange, "textformat.size": .blue, "sparkles": .purple, "cloud": .blue, "externaldrive": .green, "internaldrive": .gray, "info": .gray,
-        "bubble.left": .green, "bolt": .orange, "brain": .pink, "text.quote": .blue, "square.and.arrow.up": .blue, "square.and.arrow.down": .green,
+        "key": .orange, "bubble.left": .green, "bolt": .orange, "brain": .pink, "text.quote": .blue, "square.and.arrow.up": .blue, "square.and.arrow.down": .green,
         "curlybraces": .orange, "clock": .black, "clipboard": .blue, "questionmark.bubble": .green, "calendar": .red, "chart.xyaxis.line": .teal,
         "message": .green, "bubble.left.and.bubble.right": .green, "arrow.up": .blue, "arrow.down": .green, "tray.full": .orange, "scope": .purple,
         "chevron.left.forwardslash.chevron.right": .black, "arrow.triangle.branch": .orange, "doc.text": .blue,
@@ -225,13 +225,13 @@ struct Badge: View {
     }
 }
 
-/// Failed requests, over the message box
+/// Failed requests, over the message box. That a model is offline is an alert instead.
 struct FailureCards: View {
     @Environment(Engine.self) private var engine
     let chatID: ID?
 
     var body: some View {
-        let failures = engine.failures.filter { $0.chatID == nil || $0.chatID == chatID }
+        let failures = engine.failures.filter { !$0.isOffline && ($0.chatID == nil || $0.chatID == chatID) }
         if !failures.isEmpty {
             VStack(spacing: 8) {
                 if failures.count > 1 {

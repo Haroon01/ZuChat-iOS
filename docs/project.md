@@ -3,9 +3,9 @@
 ZuChat for iPhone is a SwiftUI app for iOS 27. It keeps the layout, wording and data format of ZuChat for Android and leaves out
 what is not needed: no extensions, web server, MCP, web search services, skills, workspaces, prompt injections or cloud backups.
 
-- `Core/` is a Swift package without any interface: chats, providers, tools, memories, the database and backups. It also builds on Linux.
+- `Core/` is a Swift package without any interface: chats, models, tools, memories, the database and backups. It also builds on Linux.
   - `Model/` settings and messages. Fields the app does not know are kept, so backups survive a round trip.
-  - `Provider/` OpenAI-style, Claude and Gemini requests and streams.
+  - `Provider/` requests to OpenRouter, the only service there is, and the streams of its replies.
   - `Chat/Engine.swift` is what the interface talks to.
   - `Store/` uses the same tables as the Android app, so its backups can be imported.
 - `ZuChat/` is the app.
@@ -13,7 +13,7 @@ what is not needed: no extensions, web server, MCP, web search services, skills,
   - `Chat/`, `Drawer/`, `Pages/`, `Settings/`, `Assistants/` one file per page or part.
   - `Text/` Markdown, formulas, code, diagrams and charts.
   - `Look/` colours, avatars and shared controls. `Theme` holds the colours of iOS; the app has no themes of its own and follows the light or dark mode of iOS. Icons are SF Symbols: white on coloured tiles in settings, plain everywhere else.
-- `ZuChatUITests/` walks through every page. `--demo` starts a debug build with made-up data and a pretend provider.
+- `ZuChatUITests/` walks through every page. `--demo` starts a debug build with made-up data and a pretend OpenRouter.
 
 ## Moving between screens
 
@@ -36,8 +36,9 @@ Only the box opens the keyboard; the chat just scrolls and bounces.
 The chats are a plain `List` of iOS, whose titles stop below the search and the folders, a `safeAreaBar`. The bar at the bottom keeps its size.
 Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS.
 So are the assistants (`AssistantsSheet`), as tall as their list up to three quarters of the screen.
-`ModelName` in the core takes a model's name apart for the models menu, and `ModelFolder` sorts by company. Neither knows any models; they go by OpenRouter's
-own names and by the ids. Names that make no sense to them stay as they are.
+`ModelName` in the core takes a model's name apart, and `ModelFolder` sorts by company. Neither knows any models; they go by OpenRouter's
+own names and by the ids. Names that make no sense to them stay as they are. The interface only ever shows `Model.title`, or `ModelName.title` for a name
+saved with a message; a test goes through its source for that.
 The search field filters the list in place by titles and by the index of all messages.
 
 Deleted chats wait a few seconds in `Engine.removed` and can come back. Unsent text is kept in `drafts.json`. Notifications and the
@@ -53,8 +54,13 @@ spacing is that of the controls. While a finger moves the chat over its list (`A
 
 Messages have no buttons: everything is in their context menu. Pulling the chat to the left shows the times (`TimePeek`).
 
-Costs (`Costs.swift`): OpenRouter reports the real cost of a request in `usage.cost`, which is stored with the reply. Its public price list,
-read once a day, splits that into input and output, and gives an estimate for replies without a reported cost.
+Models (`ModelList`): the public list of OpenRouter is kept as it came, in `models.json`, and read again when the app opens and the last one is a day old
+(`Engine.checkModels`). It is not in the settings or in backups. `Model.isShown` is the one place that decides which models can be seen. Settings, assistants and chats
+only keep ids: those of OpenRouter, or the ids that older versions and Android gave to saved models. `Settings.model(_:in:)` finds the model for either.
+`Uptime` asks OpenRouter which models nobody runs at the moment, for the rows on screen and before or after a message that would fail.
+
+Costs (`Costs.swift`): OpenRouter reports the real cost of a request in `usage.cost`, which is stored with the reply. The prices in the list of models
+split that into input and output, and give an estimate for replies without a reported cost.
 
 ## Rules
 

@@ -40,10 +40,10 @@ struct StatisticsPage: View {
         .navigationTitle("Statistics")
         .navigationBarTitleDisplayMode(.large)
         .task(id: range) {
-            let store = engine.store, settings = engine.settings, range = range
+            let store = engine.store, settings = engine.settings, models = engine.models, range = range
             let result = await Task.detached {
                 (try? store.requestsPerDay(since: Date.now.addingTimeInterval(-380 * 86400)), try? store.count("ConversationEntity"), try? store.count("message_node"),
-                 try? store.usage(range, settings: settings))
+                 try? store.usage(range, settings: settings, models: models))
             }.value
             requests = result.0 ?? [:]
             counts = (result.1 ?? 0, result.2 ?? 0)

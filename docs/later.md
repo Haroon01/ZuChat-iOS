@@ -52,6 +52,8 @@ Also an option for a private assistant, off unless turned on:
 
 - Its chats are deleted by themselves after a set time. The times to choose from are not decided. Backups made before still hold them.
 
+Private chats are in backups like any other. The mode is for keeping chats out of sight, not for legally sensitive things.
+
 To take care of when it is built:
 
 - An app cannot count on being told that it was swiped away, so this is done at every cold start. That includes one after iOS itself ended the app.
@@ -61,7 +63,6 @@ To take care of when it is built:
 
 To decide:
 
-- Whether private chats are in automatic backups (1). If they are, they can be read in the folder, also in iCloud Drive.
 - Whether Face ID is asked again after the app was left for a while. Without that, the chat is there for whoever picks up the unlocked iPhone.
 
 ## Quote a reply (11)
@@ -85,7 +86,16 @@ To decide:
 - The two times are suggestions, to be tried on the iPhone.
 - It goes by itself once the balance is above the amount again.
 - No alert and no notification, and it never stops a message from being sent.
-- v0.1 has the address of the credits page and reads the balance already, on the branch `openrouter`. To check: OpenRouter's documentation says the balance needs a management key or the key of an owner or admin. Without a balance, neither this nor 13 can show it.
+- v0.1 has the address of the credits page and reads the balance already, on the branch `openrouter`. To check: OpenRouter's documentation says the balance needs a management key or the key of an owner or admin.
+
+When the key may not read the balance:
+
+- Settings show "Credit balance unavailable" where the balance is.
+- The low credit warning is off, and its settings are greyed out.
+- The line under the message box (13) says only "AI can make mistakes".
+- Every other place that shows the balance leaves it out.
+- "Add Credits" still works, as it only opens the web page.
+- Being offline does not count as this. The last balance read stays.
 
 ## The line under the message box (13)
 

@@ -20,8 +20,13 @@ What is wanted for v0.2. The details are not all designed yet. Apart from the la
 | 14 | A lively ghost | In an empty temporary chat the ghost blinks, watches where you type and flies off when you send. See below |
 | 15 | Ghost that fades | Closing a temporary chat, its messages drift up and vanish |
 | 16 | Lock click | Opening a private assistant, the padlock snaps open with one tap that can be felt |
+| 17 | Tick lists | Boxes in a reply can be tapped. See below |
+| 18 | Sortable tables | A tap on a column heading sorts by it |
+| 19 | Recipe servings | + and − rescale the ingredients. A tool |
+| 20 | Quiz | Tap an answer and see whether it is right. A tool |
+| 21 | Flashcards | Tap to turn a card, then go to the next. A tool |
 
-Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation and suggested replies.
+Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, suggested replies and tapping a time to start a timer.
 
 ## Automatic backup (1)
 
@@ -111,6 +116,13 @@ When the key may not read the balance:
 - Its mouth shows how it feels: worried while text is deleted, surprised at a long message or one ending in "!", bored after a pause. On send it beams and shoots up while the message goes into the chat.
 - When the temporary chat is closed (15), it looks sad as it floats away.
 - The look and movement agreed are those of the mockup "ZuChat touches playground".
+
+## Interactive chats (17 to 21)
+
+- Ticks are saved in the message, so the model sees them when it is asked what is left.
+- Tick lists and sorting work from ordinary Markdown, with no extra tokens, also in old chats.
+- Each tool (19 to 21) can be turned on per assistant, as its description is sent with every request. It needs a model that can use tools.
+- The look is that of the mockup "ZuChat interactive widgets".
 
 ## For v0.1: the header is hard to read
 

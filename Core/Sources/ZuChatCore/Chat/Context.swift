@@ -131,7 +131,7 @@ extension Engine {
         let assistant = settings.assistant(session.chat.assistantID), prompt = session.chat.systemPrompt
         if let known = session.overhead, known.assistant == assistant, known.modelID == model?.id, known.prompt == prompt { return known.tokens }
         let memories = assistant.memory ? (try? store.memories(assistant.memoryID)) ?? [] : []
-        let tokens = Turn.overhead(Turn.instructions(assistant, session.chat, memories), Turn.tools(assistant, model, store, device))
+        let tokens = Turn.overhead(Turn.instructions(assistant, session.chat, memories), Turn.tools(assistant, session.chat, model, store, device))
         session.overhead = (assistant, model?.id, prompt, tokens)
         return tokens
     }

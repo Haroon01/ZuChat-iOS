@@ -46,6 +46,12 @@ The search field filters the list in place by titles and by the index of all mes
 Deleted chats wait a few seconds in `Engine.removed` and can come back. Unsent text is kept in `drafts.json`. Notifications and the
 progress card of iOS never show anything from a chat, not even its title.
 
+Temporary chats (`Chat.isTemporary`) are ordinary sessions that `Engine.save` never writes down. `Engine.close` deletes them with their files as soon as
+another chat is on screen, and `Engine.keep` turns one into a normal chat. Only the names of their files are written down (`temporary.json`), so that
+the next launch can delete them if iOS ended the app. The ghost is a custom symbol in the asset catalogue, drawn in three weights of which iOS makes the others.
+
+An emoji for a picture is chosen on the emoji keyboard of iOS (`EmojiPicker`), as iOS has no picker for apps.
+
 Dark mode is black, or neutral grey if that is chosen; every page takes its colours from `Theme`.
 
 What went wrong is an alert (`AppModel.say`) and what worked is a tap in the hand (`AppModel.confirm`). The app only asks before

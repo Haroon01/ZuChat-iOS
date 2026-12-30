@@ -23,7 +23,10 @@ struct ChatStage: UIViewControllerRepresentable {
         return controller
     }
 
-    func updateUIViewController(_ controller: StageController, context: Context) { controller.veil.color = UIColor(theme.background) }
+    func updateUIViewController(_ controller: StageController, context: Context) {
+        controller.veil.color = UIColor(theme.background)
+        controller.isTemporary = session.isTemporary
+    }
 
     private func part(_ content: some View) -> some View { Hosted { content }.environment(app).environment(engine) }
 }
@@ -34,7 +37,10 @@ final class StageController: UIViewController {
     let scroll = ChatScroll()
     private let carrier = Carrier()
     private let label = UILabel()
-    /// The label lies in it, and fades with it under a tall box
+    private let ghost = UIImageView(image: UIImage(named: "ghost"))
+    /// What an empty chat says: the label, and the ghost above it in a temporary one
+    private let sign = UIStackView()
+    /// The sign lies in it, and fades with it under a tall box
     private let note = UIView()
     let veil = TopBlur()
     /// Shows its content at the same place as the chat does, but above the box
@@ -64,15 +70,23 @@ final class StageController: UIViewController {
         scroll.addSubview(rows.view)
         carrier.addSubview(box.view)
         carrier.motion = motion
-        label.text = "New chat"
         label.font = .preferredFont(forTextStyle: .subheadline)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = .tertiaryLabel
-        label.isHidden = true
+        ghost.tintColor = .tertiaryLabel
+        // The ghost is as tall as 0.83 of the size of its font
+        ghost.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 55, weight: .regular)
+        ghost.contentMode = .center
+        sign.axis = .vertical
+        sign.alignment = .center
+        sign.spacing = 10
+        for part in [ghost, label] { sign.addArrangedSubview(part) }
+        sign.isHidden = true
+        name()
         sky.isUserInteractionEnabled = false
         sky.clipsToBounds = false
         note.isUserInteractionEnabled = false
-        note.addSubview(label)
+        note.addSubview(sign)
         veil.isHidden = true
         for part in [scroll, veil, note, carrier, sky] { view.addSubview(part) }
         rows.didMove(toParent: self)
@@ -103,7 +117,7 @@ final class StageController: UIViewController {
         veil.frame = CGRect(x: 0, y: 0, width: bounds.width, height: view.safeAreaInsets.top + 18)
         scroll.settle(in: bounds, head: view.safeAreaInsets.top, cover: cover)
         follow()
-        placeLabel()
+        placeSign()
     }
 
     // MARK: The box
@@ -121,9 +135,10 @@ final class StageController: UIViewController {
     }
 
     /// Above a box of the usual height. A larger or stretched one just reaches over it.
-    private func placeLabel() {
-        label.sizeToFit()
-        label.center = CGPoint(x: view.bounds.midX, y: (view.safeAreaInsets.top + view.bounds.height - motion.floor - 106) / 2)
+    private func placeSign() {
+        // Its frame must not be set while it is moved
+        sign.bounds.size = sign.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+        sign.center = CGPoint(x: view.bounds.midX, y: (view.safeAreaInsets.top + view.bounds.height - motion.floor - 106) / 2)
     }
 
     /// The tall box lies over it, and would show it as a smudge
@@ -133,9 +148,23 @@ final class StageController: UIViewController {
     }
 
     func shows(empty isEmpty: Bool) {
-        guard label.isHidden == isEmpty else { return }
-        if isEmpty { label.isHidden = false }
-        UIView.animate(withDuration: 0.3) { self.label.alpha = isEmpty ? 1 : 0 } completion: { _ in self.label.isHidden = self.label.alpha == 0 }
+        guard sign.isHidden == isEmpty else { return }
+        if isEmpty { sign.isHidden = false }
+        UIView.animate(withDuration: 0.3) { self.sign.alpha = isEmpty ? 1 : 0 } completion: { _ in self.sign.isHidden = self.sign.alpha == 0 }
+    }
+
+    var isTemporary = false {
+        didSet {
+            guard isTemporary != oldValue, isViewLoaded else { return }
+            guard view.window != nil else { return name() }
+            UIView.transition(with: note, duration: 0.3, options: .transitionCrossDissolve) { self.name() }
+        }
+    }
+
+    private func name() {
+        label.text = isTemporary ? "Temporary Chat" : "New chat"
+        ghost.isHidden = !isTemporary
+        placeSign()
     }
 
     private var animator: UIViewPropertyAnimator?
@@ -192,7 +221,7 @@ final class StageController: UIViewController {
         let raised = BoxMotion.gap(new)
         carrier.transform = CGAffineTransform(translationX: 0, y: -raised)
         // Stays in the middle of what is left of the page
-        label.transform = CGAffineTransform(translationX: 0, y: -raised / 2)
+        sign.transform = CGAffineTransform(translationX: 0, y: -raised / 2)
         scroll.ride(raised, glides: glides)
     }
 

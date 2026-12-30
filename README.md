@@ -28,6 +28,7 @@ It is written in SwiftUI and UIKit for iOS 27, with Apple's own controls and Liq
 - Edit a message, ask for another version of a reply, or fork a chat
 - Send photos, videos, audio and files
 - Folders, pinned chats and a search through every message
+- Temporary chats that are never saved, unless you decide to keep one
 
 **Assistants**
 - As many as you like, each with its own instructions, model, picture and settings

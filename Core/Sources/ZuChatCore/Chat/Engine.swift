@@ -14,7 +14,7 @@ import Observation
     public var isRunning: Bool { startedAt != nil }
     /// What is in the message box, kept while moving between chats
     public var draft = ""
-    public var attachments: [Part] = []
+    public var attachments: [Part] = [] { didSet { onAttachments() } }
 
     @ObservationIgnored var task: Task<Void, Never>?
     @ObservationIgnored var saved: Chat?
@@ -30,6 +30,13 @@ import Observation
     }
 
     public var isSaved: Bool { saved != nil }
+    /// Gone when another chat is opened, unless it is kept with `Engine.keep`
+    public var isTemporary: Bool { chat.isTemporary }
+    /// Every file that was ever in a temporary chat, as they all go with it
+    @ObservationIgnored var files: Set<String> = []
+    /// Something was sent in a temporary chat
+    @ObservationIgnored var isUsed = false
+    @ObservationIgnored var onAttachments: () -> Void = {}
 }
 
 public struct Failure: Identifiable, Sendable, Hashable {
@@ -69,6 +76,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
     /// Counts up when the size of a document becomes known
     var measured = 0
     @ObservationIgnored var isMeasuring = false
+    @ObservationIgnored private var tracked: Set<String> = []
 
     public init(store: Store, device: Device = Device(), transport: any Transport = URLSessionTransport()) throws {
         self.store = store
@@ -80,6 +88,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
         let box = Box()
         memory = MemoryKeeper(Consolidator(store: store, device: device, transport: transport)) { box.engine?.settings ?? settings } models: { box.engine?.models ?? .empty }
         box.engine = self
+        attempt("Failed to delete the files of a temporary chat") { try store.deleteLeftovers() }
         reload()
         // Takes a moment, which the start of the app does not wait for. Until then models go by their ids.
         loading = Task { [weak self, file = store.modelsURL] in
@@ -161,7 +170,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     // MARK: Opening
 
-    public func newChat(folder: ID? = nil) -> Session {
+    public func newChat(folder: ID? = nil, temporary: Bool = false) -> Session {
         let assistant = settings.assistant
         var chat = Chat(assistantID: assistant.id, folderID: folder)
         chat.nodes = assistant.presets.map { preset in
@@ -170,8 +179,10 @@ public struct Failure: Identifiable, Sendable, Hashable {
             message.createdAt = .now
             return Node(message)
         }
+        chat.isTemporary = temporary
         let session = Session(chat)
         sessions[chat.id] = session
+        if temporary { session.onAttachments = { [weak self] in self?.track() } }
         return session
     }
 
@@ -184,11 +195,54 @@ public struct Failure: Identifiable, Sendable, Hashable {
         return session
     }
 
-    /// Lets go of chats that are not on screen and have nothing running
+    /// Lets go of chats that are not on screen and have nothing running, and of temporary ones for good
     public func close(except id: ID?) {
-        for session in sessions.values where session.id != id && !session.isRunning && session.draft.isEmpty && session.attachments.isEmpty {
-            sessions[session.id] = nil
+        for session in sessions.values where session.id != id {
+            if session.isTemporary { discard(session) } else if !session.isRunning, session.draft.isEmpty, session.attachments.isEmpty { sessions[session.id] = nil }
         }
+    }
+
+    // MARK: Temporary chats
+
+    private func discard(_ session: Session) {
+        track()
+        session.task?.cancel()
+        sessions[session.id] = nil
+        failures.removeAll { $0.chatID == session.id }
+        deleteFiles(of: session)
+    }
+
+    private func deleteFiles(of session: Session) {
+        session.files.formUnion(session.chat.files)
+        attempt("Failed to delete the files of the chat") { try store.deleteUnused(session.files) }
+        track()
+    }
+
+    /// Writes down which files belong to temporary chats
+    private func track() {
+        var files = Set<String>()
+        for session in sessions.values where session.isTemporary {
+            session.files.formUnion(session.chat.files)
+            session.files.formUnion(session.attachments.flatMap(\.files))
+            files.formUnion(session.files)
+        }
+        guard files != tracked else { return }
+        tracked = files
+        try? store.track(files)
+    }
+
+    /// Makes a temporary chat an ordinary one, with all of its messages
+    public func keep(_ session: Session) {
+        guard session.isTemporary else { return }
+        session.chat.isTemporary = false
+        session.overhead = nil
+        let unused = session.files.subtracting(session.chat.files).subtracting(session.attachments.flatMap(\.files))
+        session.files = []
+        if session.isUsed { save(session, touch: true) }
+        attempt("Failed to delete old files of the chat", session.id) { try store.deleteUnused(unused) }
+        track()
+        // While a reply is being written, its end does this
+        if session.isUsed, !session.isRunning, session.chat.messages.last?.role == .assistant, !session.chat.isAwaitingApproval { settle(session) }
     }
 
     // MARK: Saving
@@ -196,6 +250,10 @@ public struct Failure: Identifiable, Sendable, Hashable {
     private func save(_ session: Session, touch: Bool = false) {
         if touch { session.chat.updatedAt = .now }
         settings.bind(&session.chat, in: models)
+        if session.isTemporary {
+            session.isUsed = true
+            return track()
+        }
         guard session.chat != session.saved else { return }
         attempt("Failed to save the chat", session.id) {
             let removed = (session.saved?.files ?? []).subtracting(session.chat.files)
@@ -210,7 +268,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
     /// Changes a chat and saves it if it has been saved before
     private func change(_ session: Session, touch: Bool = false, _ edit: (inout Chat) -> Void) {
         edit(&session.chat)
-        if session.isSaved { save(session, touch: touch) }
+        if session.isSaved || session.isUsed { save(session, touch: touch) }
     }
 
     // MARK: Replies
@@ -279,7 +337,9 @@ public struct Failure: Identifiable, Sendable, Hashable {
             session.task = nil
             // Memories may have changed
             session.overhead = nil
-            if session.isSaved { save(session, touch: true) }
+            if session.isSaved || session.isTemporary { save(session, touch: true) }
+            // Closed in the meantime
+            if session.isTemporary, sessions[session.id] == nil { deleteFiles(of: session) }
             onEnd(session, failed)
         }
     }
@@ -361,13 +421,18 @@ public struct Failure: Identifiable, Sendable, Hashable {
     }
 
     private func finishedTurn(_ session: Session, _ message: Message, canCompress: Bool) {
-        if session.chat.title.isBlank, settings.autoTitle { Task { await makeTitle(session, reports: false) } }
-        memory.finishedTurn(session.chat)
+        if !session.isTemporary { settle(session) }
         guard canCompress, session.compressedReply != message.id,
               needsSummary(settings.contextWindow(of: session.chat, model(of: session.chat)), message.contextTokens) else { return }
         session.compressedReply = message.id
         // After this turn has ended
         Task { compress(session) }
+    }
+
+    /// A title for a chat that has none, and what is worth remembering
+    private func settle(_ session: Session) {
+        if session.chat.title.isBlank, settings.autoTitle { Task { await makeTitle(session, reports: false) } }
+        memory.finishedTurn(session.chat)
     }
 
     // MARK: Titles
@@ -433,7 +498,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     public func fork(_ messageID: ID, in session: Session) -> Session? {
         let titles = Set(chats.map(\.title))
-        guard var chat = session.chat.fork(at: messageID, titles: titles, copyFile: store.files.duplicate) else { return nil }
+        guard !session.isTemporary, var chat = session.chat.fork(at: messageID, titles: titles, copyFile: store.files.duplicate) else { return nil }
         settings.bind(&chat, in: models)
         let fork = Session(chat)
         sessions[chat.id] = fork
@@ -566,6 +631,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
     public func deleteAssistant(_ id: ID) {
         guard settings.assistants.count > 1 else { return }
         for session in sessions.values where session.chat.assistantID == id {
+            if session.isTemporary { discard(session) }
             session.task?.cancel()
             sessions[session.id] = nil
         }
@@ -591,6 +657,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
     public func restore(_ archive: URL, _ contents: Store.BackupContents) async throws -> Store.Restored {
         // Their ids can be in the backup too
         emptyBin()
+        close(except: nil)
         for session in sessions.values { session.task?.cancel() }
         sessions = [:]
         saveTask?.cancel()

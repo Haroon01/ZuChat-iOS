@@ -183,7 +183,7 @@ struct AvatarEditor: View {
         .accessibilityLabel("Change avatar")
         .confirmationDialog("Change Avatar", isPresented: $isAsking, titleVisibility: .visible) {
             Button("Choose Photo") { picksPhoto = true }
-            Button("Choose Emoji") { text = ""; asksEmoji = true }
+            Button("Choose Emoji") { asksEmoji = true }
             Button("Enter Web Address") { text = ""; asksURL = true }
             Button("Remove Avatar", role: .destructive) { avatar = .none }
         }
@@ -198,7 +198,7 @@ struct AvatarEditor: View {
                 avatar = .image(file)
             }
         }
-        .textPrompt("Choose Emoji", isPresented: $asksEmoji, text: $text, placeholder: "🙂") { if let first = $0.trimmed.first { avatar = .emoji(String(first)) } }
+        .sheet(isPresented: $asksEmoji) { EmojiPicker(name: name, avatar: avatar) { avatar = .emoji($0) } }
         .textPrompt("Address of the Picture", isPresented: $asksURL, text: $text, placeholder: "https://") { if let url = $0.trimmed.nonBlank { avatar = .image(url) } }
     }
 

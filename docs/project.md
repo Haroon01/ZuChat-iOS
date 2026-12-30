@@ -62,16 +62,30 @@ read once a day, splits that into input and output, and gives an estimate for re
 
 - The bundle id stays `com.hrn.zuchat`: a new version then installs over the old one and keeps its data.
 - The IPA must not contain extensions. The build fails if it does.
+- **Hard rule:** before an IPA is finished or built, the new version number is agreed with the owner: recommend an increment, say why, and ask whether to change it. No build for release without that answer.
 - Work on a branch, commit small steps, merge into `master` with `--no-ff` and push every commit.
 - This repository is public: no keys and no real chats, also not in tests.
 - New files in `ZuChat/` belong to the app by themselves; the project file does not list them.
 
 ## Building
 
-A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. GitHub builds every other push with Xcode 27. When that
-works, `release.sh` makes a pre-release called ZuChat with nothing but `ZuChat.ipa` and the newest file of `changelog/`. Logs and test pictures stay with
-the run on GitHub's Actions page for three days. Each
-release gets its own `release-YYYY-MM-DD-HHMM.md` (UTC) with everything that changed since the one before. `swift test --package-path Core` tests the core on a Mac or on Linux.
+A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. GitHub builds every other push with Xcode 27, without
+releasing it. Logs and test pictures stay with the run on GitHub's Actions page for three days.
+`swift test --package-path Core` tests the core on a Mac or on Linux.
+
+## Releases
+
+A release is made only for a version that was agreed with the owner first. The commit message then says `[release vX.Y]`, and `release.sh` refuses unless
+
+- that is the version of the project (`MARKETING_VERSION`),
+- there is no release of it yet,
+- the newest `changelog/release-YYYY-MM-DD-HHMM.md` (UTC) has a line `## vX.Y`.
+
+The release has the tag `vX.Y`, the title "ZuChat vX.Y", nothing but `ZuChat.ipa`, and that changelog as its description. It is not a
+pre-release, so GitHub shows it as the latest.
+
+Versions before 1.0: the middle number goes up for new features or larger changes (0.2), a third one for fixes only (0.2.1). 1.0 is for when the
+owner considers the app finished.
 
 ## Backups from Android
 

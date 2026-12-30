@@ -504,6 +504,10 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     /// A message is about to come into the chat from the box. The keyboard closes for it, unless it does not within a moment.
     func expects() {
         if raised > 0.5, !isMoved { waits = CACurrentMediaTime() + 0.6 }
+        #if DEBUG
+        // The message before is not the one that is filmed
+        sentRow = nil
+        #endif
         settle()
     }
 

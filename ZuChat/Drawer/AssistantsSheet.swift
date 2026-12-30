@@ -1,0 +1,56 @@
+import SwiftUI
+import ZuChatCore
+
+/// The assistants to choose from, in a sheet of iOS as tall as its list
+struct AssistantsSheet: View {
+    @Environment(Engine.self) private var engine
+    let selected: ID
+    /// The height of the screen. A longer list scrolls.
+    let room: Double
+    let onSelect: (ID) -> Void
+    let onEdit: (ID) -> Void
+    let onAdd: () -> Void
+    @State private var tags: Set<ID> = []
+    /// Of the list with the bar above it, as iOS has laid it out
+    @State private var height: Double?
+
+    var body: some View {
+        let shown = engine.settings.assistants.filter { tags.isEmpty || !tags.isDisjoint(with: $0.tags) }
+        NavigationStack {
+            List {
+                Group {
+                    if !engine.settings.tags.isEmpty { TagFilter(tags: $tags).listRowSeparator(.hidden) }
+                    ForEach(shown) { row($0) }
+                }
+                .listRowBackground(Color.clear)
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: Double.self) { $0.contentSize.height + $0.contentInsets.top } action: { _, new in
+                if new > 100 { height = new }
+            }
+            .navigationTitle("Assistants")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("New Assistant", systemImage: "plus", action: onAdd) } }
+        }
+        // Until it is laid out, about what it will be
+        .presentationDetents([.height(min(height ?? Double(shown.count) * 60 + 76, room * 0.75))])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func row(_ assistant: Assistant) -> some View {
+        Button { onSelect(assistant.id) } label: {
+            HStack(spacing: 12) {
+                AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
+                Text(assistant.title).lineLimit(1)
+                Spacer(minLength: 0)
+                if assistant.id == selected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) }
+            }
+            .contentShape(.rect)
+        }
+        .foregroundStyle(.primary)
+        .accessibilityAddTraits(assistant.id == selected ? .isSelected : [])
+        .contextMenu { Button("Assistant Settings", systemImage: "gearshape") { onEdit(assistant.id) } }
+    }
+}

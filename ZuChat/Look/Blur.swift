@@ -12,9 +12,6 @@ final class BlurView: UIVisualEffectView {
         }
     }
 
-    /// Never changes, so that nothing has to stay on its way
-    var isStill = false
-
     /// It stays as it is now. For iOS an animation would otherwise be on its way for as long as the blur can be seen.
     func rest() {
         guard let animator else { return }
@@ -60,6 +57,5 @@ final class BlurView: UIVisualEffectView {
         guard strength > 0, window != nil else { return effect = nil }
         prepare()
         animator?.fractionComplete = strength
-        if isStill { rest() }
     }
 }

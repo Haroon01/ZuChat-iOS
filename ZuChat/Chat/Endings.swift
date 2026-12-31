@@ -47,7 +47,7 @@ struct FailedReply: View {
         .background(theme.reply, in: .rect(cornerRadius: Bubble.corner))
         .contentShape(.contextMenuPreview, .rect(cornerRadius: Bubble.corner))
         .contextMenu {
-            Button("Copy error message", systemImage: "doc.on.doc") { UIPasteboard.general.string = "\(failure.title)\n\(failure.message)" }
+            Button("Copy error message", systemImage: "doc.on.doc") { Clipboard.copy("\(failure.title)\n\(failure.message)") }
             Button("Dismiss error", systemImage: "xmark") { withAnimation { engine.dismiss(failure) } }
         }
         .padding(.trailing, 24)

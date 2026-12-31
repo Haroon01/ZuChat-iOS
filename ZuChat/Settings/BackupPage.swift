@@ -28,7 +28,7 @@ struct BackupPage: View {
             Section {
                 SwitchRow("Include Chats", isOn: $includesChats)
                 SwitchRow("Include Files", isOn: $includesFiles)
-            } footer: { Text("Settings are always in it, with your key. Keep the file somewhere private.") }
+            } footer: { Text("Settings are always in it, with your key, and the chats of private assistants are like any others. Keep the file somewhere private.") }
             Section {
                 SwitchRow("Remind Me", isOn: $engine.settings.backupReminder.enabled.animation())
                 if engine.settings.backupReminder.enabled {

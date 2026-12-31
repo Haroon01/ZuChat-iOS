@@ -45,7 +45,7 @@ struct AssistantsSheet: View {
     private func row(_ assistant: Assistant) -> some View {
         Button { onSelect(assistant.id) } label: {
             HStack(spacing: 12) {
-                AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
+                AssistantPicture(assistant: assistant, size: 36)
                 Text(assistant.title).lineLimit(1)
                 Spacer(minLength: 0)
                 if assistant.id == selected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) }

@@ -28,6 +28,20 @@ enum Demo {
         return app
     }
 
+    /// What Face ID says, a moment later. Without a face until a test gives it one.
+    static func face() async -> Bool? {
+        guard CommandLine.arguments.contains("--demo") else { return nil }
+        try? await Task.sleep(for: .milliseconds(300))
+        guard CommandLine.arguments.contains("--faceless") else { return true }
+        return ProcessInfo.processInfo.environment["ZUCHAT_OUT"].map { FileManager.default.fileExists(atPath: $0 + "/face.txt") } ?? false
+    }
+
+    /// For the tests, which cannot see it
+    static func note(_ file: String, _ text: String) {
+        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+        try? text.write(toFile: folder + "/" + file, atomically: true, encoding: .utf8)
+    }
+
     /// Restores a backup made here and one of the Android app, and writes down what came back
     private static func tryBackups(_ engine: Engine) async {
         let environment = ProcessInfo.processInfo.environment
@@ -72,6 +86,14 @@ enum Demo {
         cook.memory = true
         cook.gradient = true
         settings.assistants.append(cook)
+        var diary = Assistant(name: "Diary")
+        if CommandLine.arguments.contains("--private") {
+            diary.avatar = .emoji("📔")
+            diary.systemPrompt = "You keep my secrets."
+            diary.isPrivate = true
+            if CommandLine.arguments.contains("--fading") { diary.chatLife = .day }
+            settings.assistants.append(diary)
+        }
         // More than fit on a screen
         if CommandLine.arguments.contains("--crowd") { settings.assistants += (1...20).map { Assistant(name: "Helper \($0)") } }
         var main = settings.assistants[0]
@@ -127,6 +149,10 @@ enum Demo {
         let asks = ToolCall(id: "c", name: LocalTools.askUser, input: #"{"questions":[{"id":"q1","question":"Which budget do you have in mind?","options":["Under £500","£500 to £1,000","More"],"selection_type":"single"}]}"#, approval: .pending)
         try save("Choosing a laptop", [Node(.user("Help me choose a laptop")), Node(reply([Part(.tool(asks))]))], days: 1.1)
         try save("Pancakes for four", [Node(.user("Pancakes for four people")), Node(reply([.text("200 g plain flour, 4 eggs, 500 ml milk and a pinch of salt.")]))], days: 0.5, assistant: cook.id)
+        if CommandLine.arguments.contains("--private") {
+            try save("Hidden rainfall", [Node(.user("A secret about rainfall")), Node(reply([.text("Nobody will hear of it.")]))], days: 0.5, assistant: diary.id)
+            try save("Long ago", [Node(.user("An old secret")), Node(reply([.text("Nor of this.")]))], days: 3, assistant: diary.id)
+        }
         for (index, title) in ["Fixing a dripping tap", "Notes on Rust lifetimes", "Birthday ideas", "Reading list", "Explain compound interest", "Email to the landlord", "Bike or bus", "Sourdough starter", "What is a monad", "Gift for a runner", "Packing list", "Shelf with a French cleat", "Learning chess openings", "Names for a cat", "Train to Inverness", "Better sleep", "Sorting old photos", "Two-stroke engines"].enumerated() {
             try save(title, [Node(.user(title)), Node(reply([.text("Here is a made-up reply about this.")]))], days: Double(index * 3 + 2))
         }

@@ -56,8 +56,11 @@ struct DrawerView: View {
         .sheet(isPresented: $picksAssistant, onDismiss: { if addsNext { (adds, addsNext) = (true, false) } }) {
             let current = engine.settings.assistant.id
             AssistantsSheet(selected: current, room: room) { id in
-                picksAssistant = false
-                if id != current { app.select(assistant: id) }
+                // The padlock is seen to open before the sheet goes
+                app.lock.open(id) {
+                    picksAssistant = false
+                    if id != current { app.select(assistant: id) }
+                }
             } onEdit: { id in
                 picksAssistant = false
                 app.path.append(.assistant(id))
@@ -188,9 +191,10 @@ struct DrawerView: View {
         // The next letter often follows at once
         try? await Task.sleep(for: .milliseconds(90))
         guard !Task.isCancelled else { return }
-        let store = engine.store, query = query, assistants = searchesAll ? nil : [engine.settings.assistantID]
+        // Those of private assistants are only found in their own list
+        let store = engine.store, query = query, assistants = searchesAll ? engine.settings.searchedAssistants : [engine.settings.assistantID]
         let (messages, chats) = await Task.detached {
-            ((try? store.searchChats(query, assistants: assistants)) ?? [:], (try? store.chats(of: assistants?.first)) ?? [])
+            ((try? store.searchChats(query, assistants: assistants)) ?? [:], (try? store.chats().filter { assistants?.contains($0.assistantID) != false }) ?? [])
         }.value
         guard !Task.isCancelled else { return }
         let words = query.split(whereSeparator: \.isWhitespace)
@@ -551,7 +555,7 @@ struct AssistantSheet: View {
                         onSelect(assistant.id)
                     } label: {
                         HStack(spacing: 12) {
-                            AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
+                            AssistantPicture(assistant: assistant, size: 36)
                             Text(assistant.title).font(.body.weight(.medium))
                         }
                     }

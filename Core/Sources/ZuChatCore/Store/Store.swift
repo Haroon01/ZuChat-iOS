@@ -230,6 +230,19 @@ public final class Store: Sendable {
         }
     }
 
+    /// Files that only the chats of these assistants have
+    public func files(onlyOf assistants: Set<ID>) throws -> Set<String> {
+        var own = Set<String>(), others = Set<String>()
+        _ = try database.rows(
+            "SELECT n.messages, c.assistant_id FROM message_node n JOIN ConversationEntity c ON c.id = n.conversation_id WHERE instr(n.messages, '/files/upload/') > 0"
+        ) { row in
+            for match in row.string(0).matches(of: /\/files\/upload\/([^"\\]+)/) {
+                if assistants.contains(row.string(1)) { own.insert(String(match.1)) } else { others.insert(String(match.1)) }
+            }
+        }
+        return own.subtracting(others)
+    }
+
     // MARK: Search
 
     private func addToSearch(_ node: Node, in chatID: ID) throws {

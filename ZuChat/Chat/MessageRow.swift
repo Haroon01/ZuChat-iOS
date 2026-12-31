@@ -256,7 +256,7 @@ struct MessageRow: View {
     // MARK: Doing
 
     private func copy(_ message: Message) {
-        UIPasteboard.general.string = message.text
+        Clipboard.copy(message.text)
         app.confirm()
     }
 

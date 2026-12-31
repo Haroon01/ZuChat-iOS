@@ -42,7 +42,7 @@ struct DrawerBottom: View {
     private func who(_ assistant: Assistant) -> some View {
         Button(action: onPick) {
             HStack(spacing: 10) {
-                AvatarView(name: assistant.title, avatar: assistant.avatar, size: 36)
+                AssistantPicture(assistant: assistant, size: 36)
                 Text(assistant.title).font(.body.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
             }

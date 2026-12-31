@@ -308,7 +308,7 @@ private struct FailureCard: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows the whole message")
-            Button("Copy error message", systemImage: "doc.on.doc") { UIPasteboard.general.string = "\(failure.title)\n\(failure.message)" }
+            Button("Copy error message", systemImage: "doc.on.doc") { Clipboard.copy("\(failure.title)\n\(failure.message)") }
             Button("Dismiss error", systemImage: "xmark") { withAnimation { engine.dismiss(failure) } }
         }
         // Plain icons, as the card is glass already

@@ -273,6 +273,16 @@ private struct InputBox: UIViewRepresentable {
             return done
         }
         #endif
+        /// iOS would send it to the other devices of the user as well
+        override func copy(_ sender: Any?) {
+            guard Clipboard.staysHere(), let range = selectedTextRange, let text = text(in: range), !text.isEmpty else { return super.copy(sender) }
+            Clipboard.copy(text)
+        }
+        override func cut(_ sender: Any?) {
+            guard Clipboard.staysHere(), let range = selectedTextRange, let text = text(in: range), !text.isEmpty else { return super.cut(sender) }
+            Clipboard.copy(text)
+            deleteBackward()
+        }
         override func paste(_ sender: Any?) { if !onPaste() { super.paste(sender) } }
         override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
             action == #selector(paste(_:)) && UIPasteboard.general.hasImages || super.canPerformAction(action, withSender: sender)

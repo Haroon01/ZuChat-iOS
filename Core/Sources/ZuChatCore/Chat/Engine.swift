@@ -635,6 +635,26 @@ public struct Failure: Identifiable, Sendable, Hashable {
         emptyBin()
     }
 
+    /// Deletes chats of private assistants whose time is up, counted from the last message. The one on screen and replies being written are left alone.
+    @discardableResult public func deleteExpired(except open: ID? = nil, at now: Date = .now) -> [ID] {
+        var deleted: [ID] = []
+        for assistant in settings.assistants where assistant.isPrivate {
+            guard let life = assistant.chatLife else { continue }
+            attempt("Failed to delete old chats") {
+                for chat in try store.chats(of: assistant.id) where chat.id != open && now.timeIntervalSince(chat.updatedAt) >= life.seconds {
+                    if sessions[chat.id]?.isRunning == true { continue }
+                    sessions[chat.id]?.saved = nil
+                    sessions[chat.id] = nil
+                    removed.remove(chat.id)
+                    try store.deleteChat(chat.id)
+                    deleted.append(chat.id)
+                }
+            }
+        }
+        if !deleted.isEmpty { reload() }
+        return deleted
+    }
+
     public func addFolder(_ name: String) {
         attempt("Failed to add the folder") { try store.addFolder(name, to: settings.assistantID) }
         reload()
@@ -679,6 +699,8 @@ public struct Failure: Identifiable, Sendable, Hashable {
         attempt("Failed to delete the assistant") { try store.deleteAssistantData(id) }
         settings.assistants.removeAll { $0.id == id }
         settings = settings.normalized()
+        // Not on one that asks for Face ID next
+        if settings.isPrivate(settings.assistantID) { settings.assistantID = settings.startAssistant.id }
         reload()
     }
 

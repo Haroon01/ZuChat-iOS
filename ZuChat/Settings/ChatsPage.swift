@@ -11,7 +11,7 @@ struct ChatsPage: View {
 
     var body: some View {
         @Bindable var engine = engine
-        let display = $engine.settings.display
+        let display = $engine.settings.display, starters = engine.settings.assistants.filter { !$0.isPrivate }
         Page("Chats") {
             Section {
                 SwitchRow(
@@ -28,7 +28,13 @@ struct ChatsPage: View {
                 }
             } footer: { Text("Only while the app is in the background. A reply goes on for a while after you leave the app. iOS shows its progress and may end it to save battery; what was written so far is kept.") }
             Section {
+                Picker("Open With", selection: Binding { engine.settings.startAssistantID.flatMap { id in starters.contains { $0.id == id } ? id : nil } } set: { engine.settings.startAssistantID = $0 }) {
+                    Text("Last Assistant").tag(ID?.none)
+                    ForEach(starters) { Text($0.title).tag(ID?.some($0.id)) }
+                }
                 SwitchRow("Start with a New Chat", isOn: $newChatOnLaunch)
+            } footer: { Text("What the app shows when it is started. It never opens on a private assistant.") }
+            Section {
                 Picker("After Sending", selection: display.scrollMode) {
                     Text("Pin My Message").tag(ScrollMode.pin)
                     Text("Follow the Reply").tag(ScrollMode.follow)

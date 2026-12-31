@@ -47,7 +47,7 @@ final class SelectView: UITextView, UITextViewDelegate, UIEditMenuInteractionDel
     /// Formulas and marks are pictures here, but text for others
     override func copy(_ sender: Any?) {
         guard selectedRange.length > 0 else { return }
-        UIPasteboard.general.string = attributedText.attributedSubstring(from: selectedRange).plain
+        Clipboard.copy(attributedText.attributedSubstring(from: selectedRange).plain)
     }
 
     private lazy var menu: UIEditMenuInteraction = {

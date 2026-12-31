@@ -1,5 +1,7 @@
 # Issues seen in the build of 29 December 2026
 
+Kept as a record, all settled before v0.1. Later ones are in [bugs.md](bugs.md).
+
 From two screen recordings of an iPhone and from the screen tests. "Fixed" means changed in the code; the last column says how it is checked.
 
 | # | What was seen | Why | State |

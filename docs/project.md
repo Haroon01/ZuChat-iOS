@@ -92,6 +92,13 @@ Titles are written by `Turn.title`. With `Settings.titlesOnDevice` it asks `Devi
 Costs (`Costs.swift`): OpenRouter reports the real cost of a request in `usage.cost`, which is stored with the reply. The prices in the list of models
 split that into input and output, and give an estimate for replies without a reported cost.
 
+## Where to look
+
+- [later.md](later.md): the plan, what is released and what is next.
+- [bugs.md](bugs.md): bugs that were reported, and in which version they were fixed.
+- [next.md](next.md) and [issues.md](issues.md): records of the work on v0.1.
+- `changelog/`: what each release says.
+
 ## Rules
 
 - The bundle id stays `com.hrn.zuchat`: a new version then installs over the old one and keeps its data.
@@ -108,6 +115,13 @@ split that into input and output, and give an estimate for replies without a rep
 A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. With `only: UseTests/testA SendTests/testB` at the end of the first line it runs just those, each with its class, and fails if one of them did not run. One with `[all tests]` builds the app and runs every test, shared by four Macs. GitHub builds every other push with Xcode 27, without
 releasing it. With `[app]` it also keeps the app with the run for a week, as `ZuChat` under Artifacts, to try it without a release. Logs and test pictures stay with the run on GitHub's Actions page for three days.
 `swift test --package-path Core` tests the core on a Mac or on Linux.
+
+- The quickest way: `[try]` until it compiles, `[tests] only: …` for what was changed, and `[all tests]` once before a release (about 35 minutes, and longer while no Mac is free).
+- A push stops the run before it on the same branch. Wait for a result that is needed.
+- A job that ends as cancelled without any steps found no free Mac. Run the failed jobs of that run again; the code is not at fault.
+- "NO SYMBOL ghost.slash" in the log is nothing: it is a symbol of the app itself.
+- For a test: what can be tapped is one button with one label, so a text inside it is not found by itself. The buttons at the bottom of the sidebar lie under the keyboard. Files that the app writes for a test go to the folder in `ZUCHAT_OUT` (`Walk.written`).
+- `--demo` takes more arguments for single cases, such as `--private`, `--faceless`, `--autobackup` and `--unconnected`. They are in `Demo.swift` and where they are used.
 
 ## Releases
 

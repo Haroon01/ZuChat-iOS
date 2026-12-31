@@ -9,3 +9,14 @@ Reported on the finished build after v0.1.
 | 3 | Swiping a screen | The corner radius changes visibly while the finger is still down, near the end of the swipe. It should stay the radius of the iPhone's screen for as long as the screen is held or moving, and change only after letting go, once it is at rest, so that the change is never seen. The radius follows the position (`Corner.moved`, over the first 14 points). The same for a page that is swiped back. Test: `testCornersUnderAFinger` | v0.1.1 |
 | 4 | A chat, opening "Thought for" | The whole chat jumps down about 72 points and slides back, and the thought text is drawn over the heading while it opens. Closing is smooth. From a screen recording. The list was taller than its host until `ChatScroll.grew()`, and iOS centres what is too tall, so the chat moved by half the growth of the block. It is never taller now (`MessageList`). Measured in each frame: 43 points before, 0 now. Test: `testThinkingOpensDownwards` | v0.1.1 |
 | 5 | Sidebar | A swipe to the left sometimes does not close it. Reported on the selected chat and after a chat's menu, but it was the same everywhere: a short or slow swipe sprang back, as it had to come about half the way. A quarter is enough now. Still as iOS has it: a finger that rests on a chat for about 0.4 seconds opens its menu, and a swipe on a chat that shows its pin only puts that chat back. Test: `testClosingTheListWithASwipe` | v0.2 |
+
+No bug in this list is open.
+
+## Seen once in a test, cause not known
+
+Neither came back when the test was run again. Worth a look if it happens a second time or is reported from an iPhone.
+
+| Test | What happened |
+|---|---|
+| `testAssistantPanel` | Pulled down fast by its list, the assistants sheet stayed open. On the code of v0.1.2 |
+| `testSavingATemporaryChat` | Two minutes of waiting after each tap on Temporary Chat and Save Chat, as if the app did not come to rest, until the time was up. It was the first test on its Mac. On the code of v0.2 |

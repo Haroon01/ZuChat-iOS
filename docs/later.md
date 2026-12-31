@@ -2,15 +2,18 @@
 
 ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
 
-What is wanted after v0.1. The details are not all designed yet. Apart from the last section, none of it belongs in v0.1; that plan is [next.md](next.md).
+**Now: v0.2 is released (31 December 2026). v0.3 is next and nothing of it has been started.** Begin with [Starting v0.3](#starting-v03).
+
+What is wanted after v0.1, whose plan is [next.md](next.md). What is built is described in [project.md](project.md); the notes here are what was asked for.
 
 ## Releases
 
 | Release | Theme | Items |
 |---|---|---|
-| v0.1.1 | Fixes | [Bugs 1 and 2](bugs.md): the Assistants sheet and the version in About |
-| v0.2 | Private and safe | 1, 2, 3, 4, 9, 10, 16, 17, 18, and [bug 5](bugs.md): the swipe that closes the sidebar. All built |
-| v0.3 | Setup and everyday use | 5, 6, 7, 8, 11, 12, 13, 14, 15, 19, 20 |
+| v0.1.1 | Fixes. Released | [Bugs 1 to 4](bugs.md) |
+| v0.1.2 | Not a planned release | Only [bug 5](bugs.md), published just before it was decided to go straight to v0.2, which has it as well. The owner deletes the release and its tag, as GitHub refuses that from a session |
+| v0.2 | Private and safe. Released | 1, 2, 3, 4, 9, 10, 16, 17, 18, and [bug 5](bugs.md): the swipe that closes the sidebar |
+| v0.3 | Setup and everyday use. Next | 5, 6, 7, 8, 11, 12, 13, 14, 15, 19, 20 |
 | v1.0 | When the app is considered finished | After v0.3 has been used for a while without serious problems |
 
 ## How a release is made
@@ -26,34 +29,67 @@ What is wanted after v0.1. The details are not all designed yet. Apart from the 
 - The agent keeps the plan and notes what is done, so that a fresh session can take over.
 - A build can be tried without a release: `[app]` in the message of a commit keeps the app with its run for a week.
 
+## Starting v0.3
+
+Read [project.md](project.md) first, above all Rules, Building and Releases.
+
+Batches, as a suggestion that was not agreed with the owner:
+
+| Batch | Items | Where it starts in the code |
+|---|---|---|
+| 1. Reading a chat | 5, 6, 7, 11 | `TableBlock` in `MarkdownView`, `ChatScroll` and `Shelf`, `EndArrow` in `MessageList`, the menu in `MessageRow` and `SelectedText` |
+| 2. Sidebar and credit | 8, 12, 13 | `DrawerView`, `ChatBox` in `ChatPage` (where `OfflineNotice` is), `Balance` in `OpenRouterPage` |
+| 3. The ghost | 14, 15 | `ChatStage` (the sign of an empty chat), `AppModel.show`, `Engine.close` |
+| 4. Setup | 19, 20 | `Assistant` in the core, `InstructionsPage`, `AddAssistantSheet`, `ModelsPage`, `RootView` |
+
+To know before starting:
+
+- Copying goes through `Clipboard` (`Lock.swift`), so that text of a private assistant stays on this iPhone. It only takes plain text now; a table (5) needs more than that.
+- Private assistants also count for new things: what a quote, a dot for an unread reply or a remembered place may show while one is locked.
+- `Balance` keeps the last answer for two minutes. The line under the message box (13) is to be updated after each reply, so that has to change. A key that may not read the balance and a missing connection look the same there now, and 12 needs to tell them apart.
+- The prompt for titles can be changed already (`TitlePromptPage`), the one for memory cannot (20).
+- Which folder automatic backups go to is in `autobackup.json`, which is not part of a backup.
+- New assistants come from `Assistant.new`. Instructions are `Assistant.systemPrompt`; fields for 19 are new, and the core keeps fields it does not know.
+
+To ask the owner:
+
+- The version number, before the release (a hard rule). v0.3 is only planned.
+- For 14 and 15, the mockup "ZuChat touches playground". It is not among the owner's artifacts as of 31 December 2026, so there is only the text below. "ZuChat first open" (19 and 20) is there.
+- For 12, the amount below which the warning shows at first. None was agreed.
+
+Left over from v0.2:
+
+- Not tried on an iPhone when it was released: Face ID, a backup folder in iCloud Drive, and how the new pages look.
+- `docs/images/question.png` in the readme shows the questions as they were before v0.2. A new picture comes from `testAnsweringManyQuestions`.
+
 ## The items
 
-| # | Item | Notes |
-|---|---|---|
-| 1 | Automatic backup | To a folder of your choice, as often as you choose. See below |
-| 2 | Say when a reply was cut off | At the model's length limit, "Reply cut off" with a Continue button. The reason is read from OpenRouter already, and nothing seems to show it |
-| 3 | Retry on a failed reply | A button where the reply should be, instead of an alert and then Regenerate |
-| 4 | Offline notice | "No connection" before sending, with the text kept until the iPhone is online again |
-| 5 | Copy a table | In one step, pasting cleanly into Numbers or Notes |
-| 6 | Remember the place in a chat | A long chat opens where it was being read, not at its end |
-| 7 | Jump between your messages | Hold the down arrow to reach the question before, in a long chat |
-| 8 | Mark unread replies | A dot in the sidebar for a reply that finished while another chat was open |
-| 9 | Private mode for an assistant | One switch per assistant. See below |
-| 10 | Default assistant at a cold start | A setting for the assistant the app opens on. A private assistant cannot be chosen |
-| 11 | Quote a reply | Hold a paragraph and tap Quote, or quote selected words. See below |
-| 12 | Low credit warning, with a link to add credits | A slim line above the message box. See below |
-| 13 | A line under the message box | Small muted text: "AI can make mistakes · $3.98 left". See below |
-| 14 | A lively ghost | In an empty temporary chat the ghost blinks, watches where you type and flies off when you send. See below |
-| 15 | Ghost that fades | Closing a temporary chat, its messages drift up and vanish |
-| 16 | Lock click | Opening a private assistant, the padlock snaps open with one tap that can be felt |
-| 17 | Questions one at a time | The assistant's questions come as one card each, and the answers are sent together. See below |
-| 18 | Ask User on by default | The assistant can ask questions without the tool being turned on first. See below |
-| 19 | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |
-| 20 | First open | A short setup, or restoring a backup. See below |
+| # | Release | Item | Notes |
+|---|---|---|---|
+| 1 | v0.2, done | Automatic backup | To a folder of your choice, as often as you choose. See below |
+| 2 | v0.2, done | Say when a reply was cut off | At the model's length limit, "Reply cut off" with a Continue button. Reads the reason that OpenRouter gives |
+| 3 | v0.2, done | Retry on a failed reply | A button where the reply should be, instead of an alert and then Regenerate |
+| 4 | v0.2, done | Offline notice | "No connection" before sending, with the text kept until the iPhone is online again |
+| 5 | v0.3 | Copy a table | In one step, pasting cleanly into Numbers or Notes |
+| 6 | v0.3 | Remember the place in a chat | A long chat opens where it was being read, not at its end |
+| 7 | v0.3 | Jump between your messages | Hold the down arrow to reach the question before, in a long chat |
+| 8 | v0.3 | Mark unread replies | A dot in the sidebar for a reply that finished while another chat was open |
+| 9 | v0.2, done | Private mode for an assistant | One switch per assistant. See below |
+| 10 | v0.2, done | Default assistant at a cold start | A setting for the assistant the app opens on. A private assistant cannot be chosen |
+| 11 | v0.3 | Quote a reply | Hold a paragraph and tap Quote, or quote selected words. See below |
+| 12 | v0.3 | Low credit warning, with a link to add credits | A slim line above the message box. See below |
+| 13 | v0.3 | A line under the message box | Small muted text: "AI can make mistakes · $3.98 left". See below |
+| 14 | v0.3 | A lively ghost | In an empty temporary chat the ghost blinks, watches where you type and flies off when you send. See below |
+| 15 | v0.3 | Ghost that fades | Closing a temporary chat, its messages drift up and vanish |
+| 16 | v0.2, done | Lock click | Opening a private assistant, the padlock snaps open with one tap that can be felt |
+| 17 | v0.2, done | Questions one at a time | The assistant's questions come as one card each, and the answers are sent together. See below |
+| 18 | v0.2, done | Ask User on by default | The assistant can ask questions without the tool being turned on first. See below |
+| 19 | v0.3 | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |
+| 20 | v0.3 | First open | A short setup, or restoring a backup. See below |
 
 Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, interactive widgets (tick lists, sortable tables, recipe servings, quiz, flashcards) and their choice of currency, suggested replies and tapping a time to start a timer.
 
-## Automatic backup (1)
+## Automatic backup (1), in v0.2
 
 Asked for:
 
@@ -69,12 +105,12 @@ To take care of when it is built:
 - With every backup kept, the folder grows without end, above all with files included.
 - A backup that fails, as when the folder is gone, has to be shown and not fail in silence.
 
-## Private mode (9)
+## Private mode (9), in v0.2
 
 One switch on an assistant does all of this:
 
 - Opening the assistant asks for Face ID.
-- After a few minutes away from the app, Face ID is asked again. 5 minutes is the suggestion.
+- After 5 minutes away from the app, Face ID is asked again.
 - After the app was closed (swiped away, not only left), it does not open on this assistant again. It opens on the default assistant (10).
 - Its chats are left out of searches across all assistants.
 - Text copied from it stays on this iPhone and does not reach other Apple devices.
@@ -116,7 +152,7 @@ To take care of when it is built:
 - The two times are suggestions, to be tried on the iPhone.
 - It goes by itself once the balance is above the amount again.
 - No alert and no notification, and it never stops a message from being sent.
-- v0.1 has the address of the credits page and reads the balance already, on the branch `openrouter`. To check: OpenRouter's documentation says the balance needs a management key or the key of an owner or admin.
+- The app has the address of the credits page (`OpenRouter.creditsPage`) and reads the balance already. To check: OpenRouter's documentation says the balance needs a management key or the key of an owner or admin.
 
 When the key may not read the balance:
 
@@ -136,15 +172,17 @@ When the key may not read the balance:
 
 ## The touches (14 to 16)
 
+The lock click (16) is in v0.2.
+
 - All quiet, without sound, and still when Reduce Motion is on.
 - The ghost is a small muted outline, without eyebrows. It bobs, blinks now and then, and its eyes follow the text cursor.
 - Its mouth shows how it feels: worried while text is deleted, surprised at a long message or one ending in "!", bored after a pause. On send it beams and shoots up while the message goes into the chat.
 - When the temporary chat is closed (15), it looks sad as it floats away.
 - The look and movement agreed are those of the mockup "ZuChat touches playground".
 
-## Questions (17 and 18)
+## Questions (17 and 18), in v0.2
 
-The question tool exists, with single and multiple choice and typed answers. All questions are shown in one block now.
+Before, all questions were shown in one block.
 
 - One question per card, with "2 of 5" at the top.
 - A tap on a single choice goes to the next question. Multiple choice has a Next button.
@@ -192,16 +230,3 @@ Then a new chat with the chosen model.
 - Restoring goes from the first screen to the file and then into the app. After it, the folder for automatic backups (1) is chosen again.
 - No tour, and no permissions asked before they are needed.
 - The look is that of the mockup "ZuChat first open".
-
-## For v0.1: the header is hard to read
-
-Not part of the releases above: it affects the app as it is now. Agreed on 30 December 2026, not yet built. Sent to the session building v0.1 on 30 December 2026, to add to [next.md](next.md).
-
-The small line under the assistant's name is grey, and the chat behind it can still be read.
-
-1. Try the top edge effect of iOS again first. It is turned off in `ChatScroll`, and `TopBlur` took its place because it did not start properly in a new chat.
-2. If the own blur stays: keep its shade nearly solid down to the bottom of the pill, and fade it out just below.
-3. The small line (`ContextLabel`) in the main text colour at 75 to 80%, medium weight. The orange near a full context stays.
-4. The size stays.
-
-To check with a long reply scrolled under the header, in light and dark mode.

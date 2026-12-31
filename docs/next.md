@@ -1,5 +1,7 @@
 # Changes made for v0.1
 
+Kept as a record. What comes next is in [later.md](later.md).
+
 All of these are in v0.1. They were collected first, then made in one go, in eight batches, each on a branch of its own. The notes below are the plan as it was agreed.
 
 | Batch | Changes |

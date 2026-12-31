@@ -59,6 +59,8 @@ stage and not to the box, so that it stays where it is while the keyboard comes 
 Temporary chats (`Chat.isTemporary`) are ordinary sessions that `Engine.save` never writes down. `Engine.close` deletes them with their files as soon as
 another chat is on screen, and `Engine.keep` turns one into a normal chat. Only the names of their files are written down (`temporary.json`), so that
 the next launch can delete them if iOS ended the app. The ghost is a custom symbol in the asset catalogue, drawn in three weights of which iOS makes the others.
+The one in an empty temporary chat (`GhostView`) is drawn from the same outline, as only its eyes and its tilt say how it feels. When the chat is closed for a new one, `StageController.leaves` takes pictures
+of its messages, and the page of the new chat lets them drift away (`Farewell`). With Reduce Motion the ghost is still and nothing drifts.
 
 An emoji for a picture is chosen on the emoji keyboard of iOS (`EmojiPicker`), as iOS has no picker for apps.
 

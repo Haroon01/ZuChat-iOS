@@ -249,6 +249,63 @@ final class UseTests: Walk {
         XCTAssertTrue(app.buttons["Conversation list"].isHittable, "The list did not close")
     }
 
+    /// Closes the open list with a swipe on a chat, and says what became of the swipe if it stays open
+    @MainActor private func close(on row: String?, _ name: String, speed: Double = 900) {
+        forget("swipe.txt")
+        if let row {
+            let from = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
+            from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: -250, dy: 0)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: 0)
+        } else { app.swipeLeft() }
+        Thread.sleep(forTimeInterval: 0.8)
+        let isClosed = app.buttons["Conversation list"].isHittable
+        let notes = (try? String(contentsOf: Self.out.appending(path: "swipe.txt"), encoding: .utf8)) ?? "no touch"
+        print("SLIDE \(name): \(isClosed ? "closed" : "STAYED OPEN")\nSLIDE   " + notes.replacingOccurrences(of: "\n", with: "\nSLIDE   "))
+        XCTAssertTrue(isClosed, "\(name): the swipe did not close the list")
+        // The next one starts from an open list, however this one ended
+        if !isClosed { picture("list stayed open, \(name)") }
+        openDrawer()
+    }
+
+    /// Opens the menu of a chat and leaves it again
+    @MainActor private func menu(of row: String, wait: Double) {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Move to Folder"].waitForExistence(timeout: 5), "There is no menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6)).tap()
+        Thread.sleep(forTimeInterval: wait)
+    }
+
+    /// The chat that is open is marked in the list, and a swipe on it closes the list like any other
+    @MainActor func testClosingTheListOnTheOpenChat() {
+        start("--light")
+        openDrawer()
+        for chat in ["Choosing a laptop", "Rainfall chart", "Everything Markdown can do"] {
+            tap(chat)
+            Thread.sleep(forTimeInterval: 1)
+            openDrawer()
+            close(on: chat, "on the open chat \(chat)")
+            close(on: chat, "fast on the open chat \(chat)", speed: 2200)
+            close(on: "Photo of a flag", "beside the open chat \(chat)")
+            close(on: nil, "anywhere, with \(chat) open")
+        }
+    }
+
+    /// A menu that was opened and left does not keep the next swipe from closing the list
+    @MainActor func testClosingTheListAfterAMenu() {
+        start("--light")
+        openDrawer()
+        tap("Choosing a laptop")
+        Thread.sleep(forTimeInterval: 1)
+        openDrawer()
+        for wait in [0.0, 0.5, 2] {
+            for row in ["Choosing a laptop", "Rainfall chart"] {
+                menu(of: row, wait: wait)
+                close(on: row, "\(wait) s after the menu of \(row), on it")
+                menu(of: row, wait: wait)
+                close(on: "Photo of a flag", "\(wait) s after the menu of \(row), on another")
+            }
+        }
+    }
+
     /// Only a part of a long message is lifted for its menu, in its own size
     @MainActor func testMenuOfALongMessage() {
         start("--light")

@@ -195,6 +195,9 @@ private struct SwipeReader: UIViewRepresentable {
         }()
 
         @objc func moved(_ pan: UIPanGestureRecognizer) {
+            #if DEBUG
+            if pan.state != .changed { note("own \(pan.state.rawValue), peeks \(peeks)") }
+            #endif
             if peeks {
                 switch pan.state {
                 case .began: pan.setTranslation(.zero, in: pan.view)
@@ -224,23 +227,54 @@ private struct SwipeReader: UIViewRepresentable {
         }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard isActive(), let window = pan.view as? UIWindow, window.rootViewController?.presentedViewController == nil else { return false }
+            let reason = refusal()
+            #if DEBUG
+            note("\(reason ?? "begins") \(pan.velocity(in: pan.view))")
+            #endif
+            return reason == nil
+        }
+
+        /// Why a swipe is left to something else, or nothing
+        private func refusal() -> String? {
+            guard isActive(), let window = pan.view as? UIWindow else { return "page" }
+            guard window.rootViewController?.presentedViewController == nil else { return "presented" }
             let speed = pan.velocity(in: window), isOpen = isOpen()
-            guard abs(speed.x) > abs(speed.y) * (isOpen ? 0.8 : 1.1), !isOpen || speed.x < 0 else { return false }
+            guard abs(speed.x) > abs(speed.y) * (isOpen ? 0.8 : 1.1), !isOpen || speed.x < 0 else { return "direction" }
             peeks = !isOpen && speed.x < 0
             // Wide code, tables and rows of chips scroll sideways themselves
             var view = window.hitTest(pan.location(in: window), with: nil)
             while let current = view {
                 // A chat that was swiped aside goes back first
-                if isOpen, let row = current as? UICollectionViewCell, max(row.frame.minX, row.contentView.frame.minX) > 8 { return false }
-                if isOpen, let list = current as? UICollectionView, Self.showsActions(list, 0) { return false }
+                if isOpen, let row = current as? UICollectionViewCell, max(row.frame.minX, row.contentView.frame.minX) > 8 { return "row aside" }
+                if isOpen, let list = current as? UICollectionView, Self.showsActions(list, 0) { return "actions" }
                 if let scroll = current as? UIScrollView, scroll.contentSize.width > scroll.bounds.width + 1,
-                   isOpen || peeks || scroll.contentOffset.x > -scroll.adjustedContentInset.left + 1 { return false }
-                if current is UISlider || (current is UITextView && current.isFirstResponder) { return false }
+                   isOpen || peeks || scroll.contentOffset.x > -scroll.adjustedContentInset.left + 1 { return "wide \(type(of: scroll))" }
+                if current is UISlider || (current is UITextView && current.isFirstResponder) { return "text" }
                 view = current.superview
+            }
+            return nil
+        }
+
+        #if DEBUG
+        /// For the tests: what became of each swipe
+        func note(_ text: String) {
+            guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+            let path = folder + "/swipe.txt", old = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+            try? (old + "\(Int(CACurrentMediaTime() * 1000)) open \(isOpen()): \(text)\n").write(toFile: path, atomically: true, encoding: .utf8)
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            note("touch on \(touch.view.map { "\(type(of: $0))" } ?? "nothing")")
+            // Which others have the touch, and how far they are
+            for delay in [0.08, 0.2] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    let all = (touch.gestureRecognizers ?? []).filter { $0.state != .possible }.map { "\(type(of: $0)) on \($0.view.map { "\(type(of: $0))" } ?? "nothing") \($0.state.rawValue)" }
+                    self?.note("after \(delay): own \(self?.pan.state.rawValue ?? -1), " + all.joined(separator: ", "))
+                }
             }
             return true
         }
+        #endif
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
             other is UIPanGestureRecognizer && other.view is UIScrollView

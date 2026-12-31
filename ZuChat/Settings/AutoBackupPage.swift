@@ -14,8 +14,8 @@ struct AutoBackupPage: View {
                     backups.plan.isOn = on
                     if on, plan.folder == nil { chooses = true } else if on { backups.check() }
                 })
-                .fileImporter(isPresented: $chooses, allowedContentTypes: [.folder]) { picked in
-                    if let folder = try? picked.get() { backups.choose(folder) }
+                .fileImporter(isPresented: $chooses, allowedContentTypes: [.folder], allowsMultipleSelection: false) { picked in
+                    if let folder = try? picked.get().first { backups.choose(folder) }
                     if backups.plan.folder == nil { backups.plan.isOn = false }
                 } onCancellation: { if backups.plan.folder == nil { backups.plan.isOn = false } }
             } footer: { Text("iOS does not let an app work at a set time. A backup that is due is made as soon as ZuChat is open.") }

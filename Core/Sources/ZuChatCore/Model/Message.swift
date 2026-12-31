@@ -312,6 +312,8 @@ public struct Message: Sendable, Hashable, Identifiable, JSONConvertible {
     public var request: Request?
     /// Summarises everything before it; requests start from the last one
     public var isCheckpoint = false
+    /// Ended at the length limit of the model, so there is more to say
+    public var isCutOff = false
 
     public struct Request: Sendable, Hashable {
         /// The first message in it
@@ -351,6 +353,7 @@ public struct Message: Sendable, Hashable, Identifiable, JSONConvertible {
         generationMillis = json["generationTimeMs"].int
         stepCount = json["stepCount"].int
         isCheckpoint = json["isContextCheckpoint"].bool ?? false
+        isCutOff = json["iosCutOff"].bool ?? false
         let request = json["iosRequest"]
         if let first = request["first"].string, let window = request["window"].int, let estimate = request["estimate"].int {
             self.request = Request(first: first, window: window, estimate: estimate)
@@ -367,7 +370,7 @@ public struct Message: Sendable, Hashable, Identifiable, JSONConvertible {
             "modelSnapshot": modelSlug.map { ["modelId": .string($0), "displayName": .string(modelName ?? $0)] },
             "usage": usage?.json, "lastUsage": lastUsage?.json,
             "generationTimeMs": generationMillis.json, "stepCount": stepCount.json,
-            "isContextCheckpoint": .bool(isCheckpoint),
+            "isContextCheckpoint": .bool(isCheckpoint), "iosCutOff": isCutOff ? true : nil,
             "iosRequest": request.map { ["first": .string($0.first), "window": .int($0.window), "estimate": .int($0.estimate)] },
         ])
     }
@@ -384,6 +387,24 @@ public struct Message: Sendable, Hashable, Identifiable, JSONConvertible {
                 parts[i].kind = .reasoning(r)
             }
         }
+    }
+
+    /// Adds what a request brought. After a reply that was cut off it goes on in the same text, with the thinking about it in front.
+    mutating func add(_ new: [Part]) {
+        guard let index = parts.indices.last, case .text(let old) = parts[index].kind else { return parts += new }
+        let thinking = new.prefix { $0.reasoning != nil }
+        var rest = new.dropFirst(thinking.count)
+        if let more = rest.first?.text {
+            parts[index].kind = .text(old + more)
+            rest = rest.dropFirst()
+        }
+        parts.insert(contentsOf: thinking, at: index)
+        parts += rest
+    }
+
+    /// Thinking without an answer after it cannot be sent back
+    mutating func dropLastThinking() {
+        while parts.last?.reasoning != nil { parts.removeLast() }
     }
 
     public mutating func updateTool(_ id: String, _ change: (inout ToolCall) -> Void) {

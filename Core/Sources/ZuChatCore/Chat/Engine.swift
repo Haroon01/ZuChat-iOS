@@ -46,6 +46,11 @@ public struct Failure: Identifiable, Sendable, Hashable {
     public var chatID: ID?
     /// Nobody runs the chosen model at the moment, which another model solves
     public var isOffline = false
+    /// There is no reply because of it. Shown in the chat, where the reply would be.
+    public var isReply = false
+    /// Where the reply was meant to go, if there is something already, and what had arrived of it
+    public var nodeID: ID?
+    var replyID: ID?
 }
 
 /// The app without its screens: settings, open chats, and everything that can be done to them
@@ -124,7 +129,11 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     /// Shown as an alert in its chat
     public func reportOffline(_ model: Model, _ chatID: ID) {
-        failures.append(Failure(title: "\(model.title) Is Offline", message: "None of the companies that run it answers at the moment. Choose another model or try again later.", chatID: chatID, isOffline: true))
+        failures.append(offline(model, chatID))
+    }
+
+    private func offline(_ model: Model, _ chatID: ID) -> Failure {
+        Failure(title: "\(model.title) Is Offline", message: "None of the companies that run it answers at the moment. Choose another model or try again later.", chatID: chatID, isOffline: true)
     }
 
     // MARK: Settings
@@ -302,6 +311,28 @@ public struct Failure: Identifiable, Sendable, Hashable {
         }
     }
 
+    /// Goes on with a reply that was cut off
+    public func goOn(_ session: Session) {
+        guard !session.isRunning, session.chat.messages.last?.isCutOff == true else { return }
+        start(session)
+    }
+
+    /// Asks again for a reply that failed
+    public func retry(_ failure: Failure, in session: Session) {
+        guard !session.isRunning, failure.isReply else { return }
+        guard let node = session.chat.nodes.first(where: { $0.id == failure.nodeID }), node.message.role == .assistant else { return start(session) }
+        // Finished steps and answers to questions are not asked for twice, nor is the first part of a reply that was cut off
+        let message = node.message, goesOn = message.id == failure.replyID && (message.isCutOff || !message.tools.isEmpty) && node.id == session.chat.nodes.last?.id
+        start(session, regenerating: goesOn ? nil : node.id)
+    }
+
+    /// The failed reply of a chat
+    public func failedReply(in id: ID) -> Failure? { failures.last { $0.isReply && $0.chatID == id } }
+
+    private func forgetFailedReply(in id: ID) {
+        if failures.contains(where: { $0.isReply && $0.chatID == id }) { failures.removeAll { $0.isReply && $0.chatID == id } }
+    }
+
     public func decide(_ approval: Approval, tool id: ID, in session: Session) {
         guard !session.isRunning, session.chat.setApproval(approval, tool: id) else { return }
         save(session)
@@ -311,10 +342,11 @@ public struct Failure: Identifiable, Sendable, Hashable {
     public func stop(_ session: Session) { session.task?.cancel() }
 
     private func start(_ session: Session, regenerating nodeID: ID? = nil) {
-        begin(session) { [weak self] in try await self?.runTurn(session, regenerating: nodeID) }
+        forgetFailedReply(in: session.id)
+        begin(session, regenerating: nodeID) { [weak self] in try await self?.runTurn(session, regenerating: nodeID) }
     }
 
-    private func begin(_ session: Session, _ work: @escaping @MainActor () async throws -> Void) {
+    private func begin(_ session: Session, regenerating nodeID: ID? = nil, _ work: @escaping @MainActor () async throws -> Void) {
         session.startedAt = .now
         session.replyID = nil
         session.overhead = nil
@@ -326,10 +358,10 @@ public struct Failure: Identifiable, Sendable, Hashable {
             } catch {
                 let cancelled = error is CancellationError || Task.isCancelled
                 failed = !cancelled
-                if !cancelled { await explain(error, session) }
+                if !cancelled { await explain(error, session, nodeID) }
             }
             if Task.isCancelled { session.chat.cancelUnfinishedTools() }
-            finishMessages(session)
+            finishMessages(session, failed: failed)
             session.status = nil
             session.startedAt = nil
             session.replyID = nil
@@ -344,16 +376,24 @@ public struct Failure: Identifiable, Sendable, Hashable {
         }
     }
 
-    private func explain(_ error: any Error, _ session: Session) async {
-        // A refused key or missing credit has nothing to do with the model
-        if ![401, 402].contains((error as? APIError)?.status), let model = model(of: session.chat), await uptime.ask(model) { return reportOffline(model, session.id) }
-        report(error, session.isCompressing ? "Failed to compress the chat" : "Failed to get a reply", session.id)
+    private func explain(_ error: any Error, _ session: Session, _ nodeID: ID?) async {
+        var failure = Failure(title: session.isCompressing ? "Failed to compress the chat" : "Failed to get a reply", message: error.localizedDescription, chatID: session.id)
+        // A refused key, missing credit or no connection has nothing to do with the model
+        if ![401, 402].contains((error as? APIError)?.status), !(error is URLError), let model = model(of: session.chat), await uptime.ask(model) { failure = offline(model, session.id) }
+        if !session.isCompressing {
+            failure.isReply = true
+            failure.replyID = session.replyID
+            failure.nodeID = nodeID ?? session.replyID.flatMap(session.chat.nodeIndex).map { session.chat.nodes[$0].id }
+        }
+        failures.append(failure)
     }
 
     /// Closes thinking left open by an interrupted reply, and drops replies with nothing in them
-    private func finishMessages(_ session: Session) {
+    private func finishMessages(_ session: Session, failed: Bool = false) {
         guard let id = session.replyID, let index = session.chat.nodeIndex(of: id),
               var message = session.chat.nodes[index].messages.first(where: { $0.id == id }) else { return }
+        // Calls that had not fully arrived, which would take the whole reply with them
+        if failed { message.parts.removeAll { $0.tool.map { !$0.isExecuted && $0.approval == .auto } == true } }
         if message.isEmpty {
             session.chat.delete(id)
         } else {
@@ -383,7 +423,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
             let started = Date.now
             var agent = Agent(
                 client: turn.client, parameters: turn.parameters,
-                prepare: { turn.request($0) },
+                prepare: { turn.replyRequest($0) },
                 polish: { turn.polish($0, finished: $1, startedAt: started) },
                 record: { turn.record($0, for: .chat) },
                 update: { [replyNode] message in await self.show(message, in: replyNode, session) }
@@ -491,6 +531,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     public func delete(_ messageID: ID, in session: Session) {
         guard !session.isRunning else { return }
+        forgetFailedReply(in: session.id)
         change(session) { $0.delete(messageID) }
     }
 

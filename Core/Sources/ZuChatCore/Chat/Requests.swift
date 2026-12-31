@@ -67,6 +67,13 @@ struct Turn: Sendable {
         return (expanded(share.messages), first.map { Message.Request(first: $0.id, window: window.limit, estimate: share.estimate) })
     }
 
+    /// The same for a reply, which may have to go on where it ended too early. Most models only answer something the user sent.
+    func replyRequest(_ messages: [Message]) -> ([Message], Message.Request?) {
+        var (request, beginning) = request(messages)
+        if let last = messages.last, last.role == .assistant, let part = last.parts.last(where: \.isVisible), part.tool == nil { request.append(.user(Prompts.goOn)) }
+        return (request, beginning)
+    }
+
     private func expanded(_ messages: [Message]) -> [Message] {
         var history = messages.withContinuationHint()
         if assistant.timeReminder { history = history.withTimeReminders(minutes: assistant.timeReminderMinutes) }

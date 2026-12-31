@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Synchronization
 import ZuChatCore
 
 /// Made-up data and a pretend provider for the tests on the simulator. Not part of the released app.
@@ -188,6 +189,9 @@ enum Demo {
         """#
 }
 
+/// What was asked to go wrong the first time only
+nonisolated private let failedOnce = Mutex(false)
+
 /// Replies word by word, a bit like OpenRouter
 private struct DemoTransport: Transport {
     static let models: [(slug: String, name: String)] = [
@@ -270,10 +274,18 @@ private struct DemoTransport: Transport {
     """
 
     func lines(_ request: HTTPRequest) async throws -> (AsyncThrowingStream<String, Error>, HTTPResponse) {
-        if request.body?.text.contains("fail please") == true { return (AsyncThrowingStream { $0.yield(#"{"error":{"message":"The demo was asked to fail"}}"#); $0.finish() }, HTTPResponse(status: 400)) }
+        let body = request.body?.text ?? ""
+        if body.contains("fail please") || body.contains("fail once") && failedOnce.withLock({ failed in defer { failed = true }; return !failed }) { return (AsyncThrowingStream { $0.yield(#"{"error":{"message":"The demo was asked to fail"}}"#); $0.finish() }, HTTPResponse(status: 400)) }
         let (stream, output) = AsyncThrowingStream.makeStream(of: String.self)
         let task = Task {
             func delta(_ json: String) { output.yield("data: {\"choices\":[{\"delta\":\(json)}]}"); output.yield("") }
+            if body.contains("cut it short"), !body.contains("was cut off before its end") {
+                for word in "This is only the first ha".split(separator: " ") { delta(#"{"content":"\#(word) "}"#) }
+                output.yield(#"data: {"choices":[{"delta":{},"finish_reason":"length"}],"usage":{"prompt_tokens":640,"completion_tokens":6}}"#)
+                output.yield("")
+                output.yield("data: [DONE]")
+                return output.finish()
+            }
             for word in "Thinking about what was asked before answering it.".split(separator: " ") {
                 delta(#"{"reasoning":"\#(word) "}"#)
                 try await Task.sleep(for: .milliseconds(40))

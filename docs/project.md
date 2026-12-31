@@ -54,6 +54,9 @@ An emoji for a picture is chosen on the emoji keyboard of iOS (`EmojiPicker`), a
 
 Dark mode is black, or neutral grey if that is chosen; every page takes its colours from `Theme`.
 
+A failed reply says so in the chat, where the reply would be, with Retry (`FailedReply`, `Engine.retry`). One that ended at the model's length limit (`Message.isCutOff`) has Continue below it
+(`Engine.goOn`): the model gets the reply so far and is asked to go on, and what comes is added to the same text. Without a connection (`Connection`) nothing is sent and the text stays in the box.
+
 What went wrong is an alert (`AppModel.say`) and what worked is a tap in the hand (`AppModel.confirm`). The app only asks before
 something is lost that cannot be brought back.
 
@@ -90,7 +93,7 @@ split that into input and output, and give an estimate for replies without a rep
 ## Building
 
 A push with `[try]` in its message only compiles, one with `[tests]` only runs the tests. With `only: UseTests/testA SendTests/testB` at the end of the first line it runs just those, each with its class, and fails if one of them did not run. One with `[all tests]` builds the app and runs every test, shared by four Macs. GitHub builds every other push with Xcode 27, without
-releasing it. Logs and test pictures stay with the run on GitHub's Actions page for three days.
+releasing it. With `[app]` it also keeps the app with the run for a week, as `ZuChat` under Artifacts, to try it without a release. Logs and test pictures stay with the run on GitHub's Actions page for three days.
 `swift test --package-path Core` tests the core on a Mac or on Linux.
 
 ## Releases

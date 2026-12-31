@@ -246,13 +246,33 @@ struct Badge: View {
     }
 }
 
-/// Failed requests, over the message box. That a model is offline is an alert instead.
+/// Over the message box while the iPhone is not connected. What was typed stays there.
+struct OfflineNotice: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        ZStack {
+            if !app.connection.isOnline {
+                Label("No connection", systemImage: "wifi.slash")
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 14)
+                    .frame(height: 32)
+                    .glassEffect(.regular, in: .capsule)
+                    .accessibilityElement(children: .combine)
+                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: app.connection.isOnline)
+    }
+}
+
+/// What failed, over the message box. A failed reply says so in the chat, and that a model is offline is an alert.
 struct FailureCards: View {
     @Environment(Engine.self) private var engine
     let chatID: ID?
 
     var body: some View {
-        let failures = engine.failures.filter { !$0.isOffline && ($0.chatID == nil || $0.chatID == chatID) }
+        let failures = engine.failures.filter { !$0.isOffline && !$0.isReply && ($0.chatID == nil || $0.chatID == chatID) }
         if !failures.isEmpty {
             VStack(spacing: 8) {
                 if failures.count > 1 {

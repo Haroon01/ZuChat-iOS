@@ -56,6 +56,9 @@ struct MessageRow: View {
                                  height: node.messages.count > 1 ? 530 : 400, long: { longMenu(message) }) { if hasMenu { menu(message) } })
                 .padding(isUser ? .leading : .trailing, isUser ? 56 : display.replyBubble ? 24 : 0)
                 if !message.citations.isEmpty { Citations(citations: message.citations) }
+                if !session.isRunning, let failure = engine.failedReply(in: session.id), failure.nodeID == node.id {
+                    FailedReply(failure: failure, session: session).transition(.opacity)
+                } else if message.isCutOff, !isWriting { CutOff(session: session, canGoOn: isLast && !session.isRunning).transition(.opacity) }
                 if display.showsTokens, !isWriting, let usage = message.usage, !isUser {
                     UsageLine(message: message, usage: usage, cost: engine.cost(of: message), session: session).transition(.opacity)
                 }

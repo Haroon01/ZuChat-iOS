@@ -28,6 +28,7 @@ enum Route: Hashable {
     /// Shown as an alert
     var problem: String?
     let peek = TimePeek()
+    let connection = Connection()
     /// Chats that were just deleted and can come back
     private(set) var undo: Int?
     @ObservationIgnored private var undoing: Task<Void, Never>?

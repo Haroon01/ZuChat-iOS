@@ -9,8 +9,7 @@ What is wanted after v0.1. The details are not all designed yet. Apart from the 
 | Release | Theme | Items |
 |---|---|---|
 | v0.1.1 | Fixes | [Bugs 1 and 2](bugs.md): the Assistants sheet and the version in About |
-| v0.1.2 | Fixes | [Bug 5](bugs.md): the swipe that closes the sidebar |
-| v0.2 | Private and safe | 1, 2, 3, 4, 9, 10, 16, 17, 18 |
+| v0.2 | Private and safe | 1, 2, 3, 4, 9, 10, 16, 17, 18, and [bug 5](bugs.md): the swipe that closes the sidebar |
 | v0.3 | Setup and everyday use | 5, 6, 7, 8, 11, 12, 13, 14, 15, 19, 20 |
 | v1.0 | When the app is considered finished | After v0.3 has been used for a while without serious problems |
 
@@ -25,7 +24,7 @@ What is wanted after v0.1. The details are not all designed yet. Apart from the 
 - Fixes after a release are 0.2.1 and so on.
 - The app shows its true version in About. Each release, fixes included, sets `MARKETING_VERSION` to its number, so the app, the tag and the release title agree.
 - The agent keeps the plan and notes what is done, so that a fresh session can take over.
-- Needed first: a way to download a build without making a release. Now only a release gives out the app.
+- A build can be tried without a release: `[app]` in the message of a commit keeps the app with its run for a week.
 
 ## The items
 
@@ -85,7 +84,7 @@ One switch on an assistant does all of this:
 
 Also an option for a private assistant, off unless turned on:
 
-- Its chats are deleted by themselves after a set time. The times to choose from are not decided. Backups made before still hold them.
+- Its chats are deleted by themselves after a set time. The times to choose from are 1 hour, 1 day and 7 days, counted from the last message. Backups made before still hold them.
 
 Private chats are in backups like any other. The mode is for keeping chats out of sight, not for legally sensitive things.
 
@@ -93,7 +92,7 @@ To take care of when it is built:
 
 - An app cannot count on being told that it was swiped away, so this is done at every cold start. That includes one after iOS itself ended the app.
 - Face ID is also needed on other ways in, such as a notification or a search of this assistant's chats.
-- Memories that were shared before the switch was turned on are already in the shared memory and have to be dealt with.
+- Memories that were shared before the switch was turned on are already in the shared memory. A private assistant starts with an empty memory of its own; the shared ones stay, and a note says to delete by hand what is private in them.
 - Face ID is also needed to open the assistant's settings and memory, and to turn the switch off.
 
 ## Quote a reply (11)
@@ -153,7 +152,7 @@ The question tool exists, with single and multiple choice and typed answers. All
 - The model can say that a question takes no typed answer, as for yes or no.
 - Back and Skip. A skipped answer is sent as skipped.
 - A last card shows all answers before they are sent together.
-- Ask User is on for a new assistant. To decide: whether assistants that exist already get it too.
+- Ask User is on for a new assistant. Those that exist already keep their setting.
 - The app itself tells the model to use the tool when it needs details, instead of asking in its reply.
 - A model that cannot use tools still asks in text.
 

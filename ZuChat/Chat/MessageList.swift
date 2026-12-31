@@ -53,6 +53,10 @@ struct MessageList: View {
             }
             .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.6, anchor: .bottomLeading)), removal: startsReply ? .identity : .opacity))
         }
+        // Where the reply would be, unless there is one already, which then has it below
+        if !isRunning, let failure = engine.failedReply(in: session.id), !session.chat.nodes.contains(where: { $0.id == failure.nodeID }) {
+            FailedReply(failure: failure, session: session).transition(.opacity)
+        }
         if !isRunning, assistant.allowsChatPrompt {
             Button(session.chat.systemPrompt == nil ? "Set a system prompt for this chat" : "Edit this chat's system prompt", systemImage: "text.quote") {
                 asksPrompt = true
@@ -69,6 +73,7 @@ struct MessageList: View {
         var isRunning: Bool
         var count: Int
         var parts: [Int]
+        var failure: ID?
     }
 
     private var stage: Stage {
@@ -81,7 +86,7 @@ struct MessageList: View {
             default: part.isVisible ? 11 : 12
             }
         }
-        return Stage(isRunning: session.isRunning, count: session.chat.nodes.count, parts: parts)
+        return Stage(isRunning: session.isRunning, count: session.chat.nodes.count, parts: parts, failure: engine.failedReply(in: session.id)?.id)
     }
 
     var body: some View {

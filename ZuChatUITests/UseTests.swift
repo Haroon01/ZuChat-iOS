@@ -1062,7 +1062,8 @@ final class UseTests: Walk {
         tap("Settings")
         tap("Backup")
         tap("Automatic Backup")
-        XCTAssertTrue(app.staticTexts["backups"].waitForExistence(timeout: 5), "The folder is not shown")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Folder' AND label CONTAINS 'backups'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The folder is not shown")
         picture("backup 1 automatic")
         app.switches["Delete Old Backups"].switches.firstMatch.tap()
         XCTAssertTrue(app.sliders["Keep"].waitForExistence(timeout: 5))

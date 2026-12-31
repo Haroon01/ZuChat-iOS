@@ -15,7 +15,8 @@ final class PrivateTests: Walk {
     /// Looks for "rainfall" in the chats of all assistants
     @MainActor private func searchEverywhere() {
         app.textFields["search"].tap()
-        app.typeText("rainfall")
+        // With the keyboard closed again, as the buttons at the bottom lie under it
+        app.typeText("rainfall\n")
         Thread.sleep(forTimeInterval: 1)
         app.buttons["All Assistants"].tap()
         Thread.sleep(forTimeInterval: 1)
@@ -141,8 +142,11 @@ final class PrivateTests: Walk {
         sure.tap()
         Thread.sleep(forTimeInterval: 1)
         picture("private 8 settings")
-        back()
-        Thread.sleep(forTimeInterval: 1)
+        // The assistant, all of them, and the settings
+        for _ in 0..<3 {
+            back()
+            Thread.sleep(forTimeInterval: 1)
+        }
         openDrawer()
         pick("Cook")
         XCTAssertTrue(app.staticTexts["No Chats"].waitForExistence(timeout: 5), "The older chat is still there")

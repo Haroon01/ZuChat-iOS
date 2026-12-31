@@ -294,9 +294,9 @@ extension Route {
         folder = nil
         undoing?.cancel()
         undo = nil
-        places = Places()
         engine.settings.assistantID = engine.settings.startAssistant.id
         session = engine.newChat()
+        places = Places()
     }
 
     /// Keeps what was typed but not sent, in case iOS ends the app. Nothing of a temporary chat.

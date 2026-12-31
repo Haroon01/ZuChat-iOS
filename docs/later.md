@@ -2,7 +2,7 @@
 
 ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
 
-**Now: v0.2 is released (31 December 2026). v0.3 is next and nothing of it has been started.** Begin with [Starting v0.3](#starting-v03).
+**Now: v0.2 is released (31 December 2026). v0.3 is being made: batch 1 (5, 6, 11) is in, the others have not been started.** Begin with [Starting v0.3](#starting-v03).
 
 What is wanted after v0.1, whose plan is [next.md](next.md). What is built is described in [project.md](project.md); the notes here are what was asked for.
 
@@ -44,8 +44,8 @@ Batches, of which the setup may come before the ghost:
 
 To know before starting:
 
-- Copying goes through `Clipboard` (`Lock.swift`), so that text of a private assistant stays on this iPhone. It only takes plain text now; a table (5) needs more than that.
-- Private assistants also count for new things: what a quote, a dot for an unread reply or a remembered place may show while one is locked.
+- Copying goes through `Clipboard` (`Lock.swift`), so that text of a private assistant stays on this iPhone.
+- Private assistants also count for new things: what a dot for an unread reply may show while one is locked. Which reply is unread is in `Places.unread` already.
 - `Balance` keeps the last answer for two minutes. The line under the message box (13) is to be updated after each reply, so that has to change. A key that may not read the balance and a missing connection look the same there now, and 12 needs to tell them apart.
 - The prompt for titles can be changed already (`TitlePromptPage`), the one for memory cannot (20).
 - Which folder automatic backups go to is in `autobackup.json`, which is not part of a backup.
@@ -79,12 +79,12 @@ Left over from v0.2:
 | 2 | v0.2, done | Say when a reply was cut off | At the model's length limit, "Reply cut off" with a Continue button. Reads the reason that OpenRouter gives |
 | 3 | v0.2, done | Retry on a failed reply | A button where the reply should be, instead of an alert and then Regenerate |
 | 4 | v0.2, done | Offline notice | "No connection" before sending, with the text kept until the iPhone is online again |
-| 5 | v0.3 | Copy a table | In one step, pasting cleanly into Numbers or Notes |
-| 6 | v0.3 | Remember the place in a chat | A long chat opens where it was being read, not at its end |
+| 5 | v0.3, done | Copy a table | In one step, pasting cleanly into Numbers or Notes |
+| 6 | v0.3, done | Remember the place in a chat | A long chat opens where it was being read, not at its end |
 | 8 | v0.3 | Mark unread replies | A dot in the sidebar for a reply that finished while another chat was open |
 | 9 | v0.2, done | Private mode for an assistant | One switch per assistant. See below |
 | 10 | v0.2, done | Default assistant at a cold start | A setting for the assistant the app opens on. A private assistant cannot be chosen |
-| 11 | v0.3 | Quote a reply | Hold a paragraph and tap Quote, or quote selected words. See below |
+| 11 | v0.3, done | Quote a reply | Hold a paragraph and tap Quote, or quote selected words. See below |
 | 12 | v0.3 | Low credit warning, with a link to add credits | A slim line above the message box. See below |
 | 13 | v0.3 | A line under the message box | Small muted text: "AI can make mistakes · $3.98 left". See below |
 | 14 | v0.3 | A lively ghost | In an empty temporary chat the ghost blinks, watches where you type and flies off when you send. See below |

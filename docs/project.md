@@ -57,6 +57,19 @@ Dark mode is black, or neutral grey if that is chosen; every page takes its colo
 A failed reply says so in the chat, where the reply would be, with Retry (`FailedReply`, `Engine.retry`). One that ended at the model's length limit (`Message.isCutOff`) has Continue below it
 (`Engine.goOn`): the model gets the reply so far and is asked to go on, and what comes is added to the same text. Without a connection (`Connection`) nothing is sent and the text stays in the box.
 
+Automatic backups (`AutoBackups`, with the plan and the files in `AutoBackup` in the core) are made while the app is open, as iOS runs no app at a set time: at the start and whenever
+it comes back, if one is due. The folder is a bookmark. A backup is copied, checked and only then are older ones deleted, and only those the app wrote down as its own (`AutoBackup.made`).
+A failed one shows a card over the list of chats until the next one works.
+
+Private assistants (`Assistant.isPrivate`): `Lock` asks for Face ID or the passcode and forgets who was opened after five minutes away. What is on screen decides (`AppModel.curtain`):
+while something locked is there, or the app is put aside with something private, a window of its own (`CurtainWindow`) covers everything, sheets included. Pages that were
+never opened show `LockedPage` instead. The app never starts on a private assistant (`Settings.startAssistant`), whatever was open before. `Settings.searchedAssistants` keeps their chats out of
+searches of all assistants, `Assistant.memoryID` never gives them the shared memory, and all copying goes through `Clipboard`, which keeps the text on this iPhone. Chats whose
+time is up are deleted by `Engine.deleteExpired` at the start, every minute and when the app comes back.
+
+Questions of an assistant (`ask_user`) are cards, one at a time (`QuestionCards` in the core, `QuestionStep`), and are sent together from the last card. A skipped one is sent under `skipped`.
+With the tool on and a model that can use it, `Prompts.askUser` is added to the instructions. It is on for new assistants (`Assistant.new`); others keep what they had.
+
 What went wrong is an alert (`AppModel.say`) and what worked is a tap in the hand (`AppModel.confirm`). The app only asks before
 something is lost that cannot be brought back.
 

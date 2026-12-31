@@ -52,6 +52,10 @@ A chat opens at a reply that came while another one was on screen, else where it
 A quote (`Session.quote`) lies in the message box until it is sent, above the message as a Markdown quote (`Markdown.quoting`). It comes from the menu of a reply, for the paragraph that was held,
 or from selected text, which a double tap starts too. A copied table is put on the clipboard as text, as cells and as HTML, so that each app takes what it knows.
 
+`Credit` knows what is left to spend. It asks at the start, when the app comes back (at most every two minutes) and twice after each reply, as the bill can be late. Not every key may read the balance:
+then the settings say "Unavailable" and everything else leaves it out. When the warning over the message box shows is decided by `CreditWarning` in the core. The line under the box (`FinePrint`) belongs to the
+stage and not to the box, so that it stays where it is while the keyboard comes over it.
+
 Temporary chats (`Chat.isTemporary`) are ordinary sessions that `Engine.save` never writes down. `Engine.close` deletes them with their files as soon as
 another chat is on screen, and `Engine.keep` turns one into a normal chat. Only the names of their files are written down (`temporary.json`), so that
 the next launch can delete them if iOS ended the app. The ghost is a custom symbol in the asset catalogue, drawn in three weights of which iOS makes the others.

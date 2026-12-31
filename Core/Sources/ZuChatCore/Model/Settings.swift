@@ -372,6 +372,13 @@ public struct Settings: JSONBacked {
         get { raw["memoryModelReasoningLevel", default: .auto] }
         set { raw["memoryModelReasoningLevel", default: .auto] = newValue }
     }
+    /// Above the message box, below so many dollars
+    public var warnsOfLowCredit: Bool {
+        get { raw["iosWarnsOfLowCredit", default: true] } set { raw["iosWarnsOfLowCredit", default: true] = newValue }
+    }
+    public var lowCredit: Double {
+        get { raw["iosLowCredit", default: 1] } set { raw["iosLowCredit", default: 1] = newValue }
+    }
     public var autoTitle: Bool {
         get { raw["enableAutoTitle", default: true] } set { raw["enableAutoTitle", default: true] = newValue }
     }

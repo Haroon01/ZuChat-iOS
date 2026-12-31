@@ -442,7 +442,11 @@ struct DrawerView: View {
                 }
                 Spacer(minLength: 0)
                 if chat.isPinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary).accessibilityLabel("Pinned") }
-                if engine.sessions[chat.id]?.isRunning == true { ProgressView().controlSize(.mini).accessibilityLabel("Generating") }
+                if engine.sessions[chat.id]?.isRunning == true {
+                    ProgressView().controlSize(.mini).accessibilityLabel("Generating")
+                } else if app.isUnread(chat.id) {
+                    Circle().fill(theme.accent).frame(width: 9, height: 9).accessibilityElement().accessibilityLabel("New Reply")
+                }
             }
             .padding(.horizontal, Self.side)
             .padding(.vertical, found == nil ? 0 : 9)

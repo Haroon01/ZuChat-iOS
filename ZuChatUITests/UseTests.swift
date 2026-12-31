@@ -632,13 +632,18 @@ final class UseTests: Walk {
         tap("Choosing a laptop")
         Thread.sleep(forTimeInterval: 14)
         openDrawer()
-        tap("Rainfall chart")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rainfall chart'")).firstMatch
+        picture("use 72 unread")
+        XCTAssertTrue(row.label.contains("New Reply"), "Nothing marks the new reply: \(row.label)")
+        row.tap()
         Thread.sleep(forTimeInterval: 2)
         picture("use 71 new reply")
         let title = app.staticTexts["Part 1: how bread rises"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 3))
         XCTAssertGreaterThan(title.frame.minY, 80, "Its start is above the screen")
         XCTAssertLessThan(title.frame.minY, 300, "It is not at the top")
+        openDrawer()
+        XCTAssertFalse(row.label.contains("New Reply"), "It is still marked")
     }
 
     /// The bar over the chat belongs to its assistant

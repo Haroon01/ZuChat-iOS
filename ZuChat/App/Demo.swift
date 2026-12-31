@@ -246,7 +246,10 @@ private struct DemoTransport: Transport {
             guard request.headers["Authorization"] == "Bearer demo-key" else { return (Data(#"{"error":{"message":"No cookie auth credentials found"}}"#.utf8), HTTPResponse(status: 401)) }
             return answer(#"{"data":{"label":"Demo","limit_remaining":null}}"#)
         }
-        if request.url.hasSuffix("/credits") { return answer(#"{"data":{"total_credits":20,"total_usage":7.58}}"#) }
+        if request.url.hasSuffix("/credits") {
+            if CommandLine.arguments.contains("--secretive") { return (Data(#"{"error":{"message":"Only management keys can do this","code":403}}"#.utf8), HTTPResponse(status: 403)) }
+            return answer(#"{"data":{"total_credits":20,"total_usage":\#(CommandLine.arguments.contains("--broke") ? 19.38 : 7.58)}}"#)
+        }
         if request.url.hasSuffix("/models") { return (Self.list, HTTPResponse(status: 200)) }
         if request.url.hasSuffix("/endpoints") { return answer(#"{"data":{"endpoints":[{"uptime_last_5m":\#(isOffline(request.url) ? 0 : 99.5)}]}}"#) }
         return (Data(#"{"choices":[{"message":{"role":"assistant","content":"Demo title"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":3}}"#.utf8), HTTPResponse(status: 200))

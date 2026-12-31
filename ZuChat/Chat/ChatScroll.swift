@@ -111,7 +111,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         alwaysBounceVertical = true
         // What stands in the bar has to be readable above any chat. The box is glass, which needs to see the chat as it is.
         topEdgeEffect.style = .hard
-        bottomEdgeEffect.isHidden = true
+        bottomEdgeEffect.style = .soft
         // Until it is at its place
         alpha = 0
         addInteraction(UIContextMenuInteraction(delegate: self))

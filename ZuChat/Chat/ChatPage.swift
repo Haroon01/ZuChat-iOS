@@ -88,6 +88,7 @@ struct ChatBox: View {
         GlassEffectContainer(spacing: 10) {
             VStack(spacing: 8) {
                 FailureCards(chatID: session.id)
+                CreditNotice(chatID: session.id)
                 OfflineNotice()
                 Composer(session: session, motion: motion).glassEffectID("box", in: glass)
             }

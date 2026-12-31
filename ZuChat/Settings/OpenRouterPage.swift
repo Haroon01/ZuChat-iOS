@@ -3,11 +3,11 @@ import ZuChatCore
 
 /// The key, and what OpenRouter says about it
 struct OpenRouterPage: View {
+    @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     @State private var showsKey = false
     @State private var asksRemoving = false
     @State private var status = Status.checking
-    @State private var balance: String?
     /// The last key that OpenRouter said something about
     @State private var checked: String?
     @State private var isTyped = false
@@ -38,7 +38,7 @@ struct OpenRouterPage: View {
                         case .unknown: answer("Not Checked", symbol: "questionmark.circle").foregroundStyle(.secondary)
                         }
                     }
-                    LabeledContent("Balance", value: balance ?? "–")
+                    LabeledContent("Balance", value: app.credit.isUnavailable ? "Unavailable" : app.credit.text ?? "–")
                 }
             } footer: {
                 switch key.isBlank ? .works : status {
@@ -46,6 +46,15 @@ struct OpenRouterPage: View {
                 default: Text("All models are used through your account at OpenRouter. The key stays on this iPhone and in the backups you make.")
                 }
             }
+            Section {
+                SwitchRow("Low Credit Warning", isOn: $engine.settings.warnsOfLowCredit)
+                if engine.settings.warnsOfLowCredit {
+                    SliderRow(title: "Below", value: $engine.settings.lowCredit, range: 1...20, step: 1, format: { "$\(Int($0))" })
+                }
+            } footer: {
+                Text(app.credit.isUnavailable ? "OpenRouter does not tell the balance to this key, so there can be no warning. It does to a key of the account's owner." : "Shown over the message box while there is less than this left.")
+            }
+            .disabled(app.credit.isUnavailable)
             Section {
                 link("Manage Keys", OpenRouter.keysPage)
                 link("Credit", OpenRouter.creditsPage)
@@ -55,6 +64,8 @@ struct OpenRouterPage: View {
             }
         }
         .animation(.smooth, value: key.isBlank)
+        .animation(.smooth, value: engine.settings.warnsOfLowCredit)
+        .onChange(of: [engine.settings.warnsOfLowCredit ? 1 : 0, engine.settings.lowCredit]) { app.credit.judge() }
         .task(id: key) { await check(key) }
         .confirmation("Remove the Key?", isPresented: $asksRemoving, button: "Remove", message: "ZuChat cannot reply without a key. Your chats stay.") {
             showsKey = false
@@ -87,7 +98,6 @@ struct OpenRouterPage: View {
         // Back from another page, what is known stays
         guard !key.isBlank, checked != key else { return }
         status = .checking
-        balance = nil
         // Not for every letter
         if isTyped { try? await Task.sleep(for: .milliseconds(700)) }
         guard !Task.isCancelled else { return }
@@ -95,7 +105,7 @@ struct OpenRouterPage: View {
             try await engine.client.checkKey()
             status = .works
             checked = key
-            balance = try? await Balance.text(engine)
+            await app.credit.update()
         } catch {
             guard !Task.isCancelled else { return }
             let answered = (error as? APIError).map { $0.status == nil || $0.status == 401 || $0.status == 403 } ?? false
@@ -111,29 +121,15 @@ extension Engine {
     var client: Client { Client(settings.apiKey, transport: transport) }
 }
 
-/// What is left to spend, asked for at most every two minutes
-@MainActor enum Balance {
-    private static var known: (key: String, date: Date, text: String)?
-
-    static func text(_ engine: Engine) async throws -> String {
-        let key = engine.settings.apiKey
-        if let known, known.key == key, known.date.timeIntervalSinceNow > -120 { return known.text }
-        let text = try await engine.client.balance().formatted(.currency(code: "USD").presentation(.narrow))
-        known = (key, .now, text)
-        return text
-    }
-}
-
 struct BalanceText: View {
-    @Environment(Engine.self) private var engine
-    @State private var text: String?
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         Group {
             // Without an answer there is nothing to say; the page of OpenRouter tells why
-            if let text { Label(text, systemImage: "creditcard").labelStyle(.titleAndIcon).font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityLabel("Balance \(text)") }
+            if let text = app.credit.text { Label(text, systemImage: "creditcard").labelStyle(.titleAndIcon).font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityLabel("Balance \(text)") }
         }
-        .task(id: engine.settings.apiKey) { text = engine.settings.apiKey.isBlank ? nil : try? await Balance.text(engine) }
+        .task { await app.credit.update() }
     }
 }
 

@@ -25,7 +25,10 @@ extension Route {
     let engine: Engine
     var session: Session {
         didSet {
-            if session !== oldValue { keepPlace(in: oldValue) }
+            if session !== oldValue {
+                keepPlace(in: oldValue)
+                credit.opened(session, after: oldValue)
+            }
             drawCurtain()
         }
     }
@@ -46,13 +49,14 @@ extension Route {
     let connection = Connection()
     let backups: AutoBackups
     let lock: Lock
+    let credit: Credit
     var phase = ScenePhase.active { didSet { drawCurtain() } }
     @ObservationIgnored private let window = CurtainWindow()
     /// Chats that were just deleted and can come back
     private(set) var undo: Int?
     @ObservationIgnored private var undoing: Task<Void, Never>?
     @ObservationIgnored private var drafts = Drafts()
-    @ObservationIgnored private var places = Places.load() { didSet { if places != oldValue { places.save() } } }
+    private var places = Places.load() { didSet { if places != oldValue { places.save() } } }
     /// The one on screen
     @ObservationIgnored weak var scroll: ChatScroll?
     /// Typed in new chats of private assistants before the app was started, until these are opened
@@ -65,6 +69,7 @@ extension Route {
         background = BackgroundReplies(engine)
         backups = AutoBackups(engine)
         lock = Lock(engine)
+        credit = Credit(engine)
         var drafts = Drafts.load()
         let expired = engine.deleteExpired()
         drafts.forget(expired)
@@ -76,7 +81,8 @@ extension Route {
         UserDefaults.standard.set(launches + 1, forKey: "launches")
         background.onOpen = { [weak self] id in Task { await self?.open(id) } }
         Clipboard.staysHere = { [weak self] in self?.isPrivate ?? false }
-        background.onEnd = { [weak self] in self?.finished($0) }
+        background.onEnd = { [weak self] in self?.finished($0, failed: $1) }
+        credit.chat = { [weak self] in self?.session.id ?? "" }
         self.drafts = drafts
         forget(expired)
         waiting = drafts.held ?? [:]
@@ -142,6 +148,9 @@ extension Route {
         return [places.unread[session.id].map(Place.top), places.read[session.id]].compactMap { $0 }.first { place in session.chat.nodes.contains { $0.id == place.row } }
     }
 
+    /// A reply came that was not seen yet
+    func isUnread(_ id: ID) -> Bool { places.unread[id] != nil }
+
     /// It is on screen
     func opened(_ session: Session) { places.unread[session.id] = nil }
 
@@ -150,9 +159,10 @@ extension Route {
         places.read[session.id] = scroll.place
     }
 
-    private func finished(_ session: Session) {
+    private func finished(_ session: Session, failed: Bool) {
+        credit.spent()
         // The one that was just written, which can be any in the chat
-        guard session.isSaved, session.id != self.session.id,
+        guard !failed, session.isSaved, session.id != self.session.id,
               let reply = session.chat.nodes.last(where: { $0.message.role == .assistant && !$0.message.isCheckpoint && ($0.message.finishedAt ?? .distantPast).timeIntervalSinceNow > -5 }) else { return }
         places.unread[session.id] = reply.id
     }
@@ -297,6 +307,7 @@ extension Route {
         engine.settings.assistantID = engine.settings.startAssistant.id
         session = engine.newChat()
         places = Places()
+        Task { await credit.update() }
     }
 
     /// Keeps what was typed but not sent, in case iOS ends the app. Nothing of a temporary chat.

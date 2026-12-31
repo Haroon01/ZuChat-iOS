@@ -18,5 +18,6 @@ Neither came back when the test was run again. Worth a look if it happens a seco
 
 | Test | What happened |
 |---|---|
-| `testAssistantPanel` | Pulled down fast by its list, the assistants sheet stayed open. On the code of v0.1.2 |
+| `testAssistantPanel` | Pulled down fast by its list, the assistants sheet stayed open. On the code of v0.1.2, and again on v0.3: the pull was only 118 points long and sprang back. It is longer in the test now |
 | `testSavingATemporaryChat` | Two minutes of waiting after each tap on Temporary Chat and Save Chat, as if the app did not come to rest, until the time was up. It was the first test on its Mac. On the code of v0.2 |
+| `testRetryingAFailedReply` | The keyboard was there for the app, and the box had made room for it, but the simulator drew neither for 30 seconds. On the code of v0.3 |

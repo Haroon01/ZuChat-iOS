@@ -14,12 +14,11 @@ No bug in this list is open.
 
 ## Seen once in a test, cause not known
 
-Neither came back when the test was run again. Worth a look if it happens a second time or is reported from an iPhone.
+None but the first came back when the test was run again. Worth a look if it happens a second time or is reported from an iPhone.
 
 | Test | What happened |
 |---|---|
 | `testAssistantPanel` | Pulled down fast by its list, the assistants sheet stayed open. On the code of v0.1.2, and again on v0.3: the pull was only 118 points long and sprang back. It is longer in the test now |
 | `testSavingATemporaryChat` | Two minutes of waiting after each tap on Temporary Chat and Save Chat, as if the app did not come to rest, until the time was up. It was the first test on its Mac. On the code of v0.2 |
 | `testRetryingAFailedReply` | The keyboard was there for the app, and the box had made room for it, but the simulator drew neither for 30 seconds. On the code of v0.3 |
-| `testAnsweringManyQuestions` | The field for a typed answer was not there 5 seconds after a tap on "Something else…". In the run that released v0.3; on the same code it had passed an hour before |
-| `testSearchFiltersTheDrawer` | The button that ends the selection of chats could not be tapped, the last step of the test. In the same run, and it had passed before as well |
+| `testSearchFiltersTheDrawer` | The button that ends the selection of chats could not be tapped, the last step of the test. In the run that released v0.3. It passed before and after that on the same code |

@@ -46,6 +46,37 @@ final class GhostTests: Walk {
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Demo title' OR label CONTAINS 'Nothing to see'")).firstMatch.exists)
     }
 
+    /// For a video: how the ghost looks at what is typed, flies off, and leaves with the chat
+    @MainActor func testTheGhost() {
+        start("--light")
+        app.buttons["Temporary Chat"].tap()
+        XCTAssertTrue(app.staticTexts["Temporary Chat"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 9)
+        picture("ghost 8 bored")
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("Where are my keys")
+        picture("ghost 9 watching")
+        box.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
+        box.typeText("the keys!")
+        Thread.sleep(forTimeInterval: 2)
+        tap("Send")
+        XCTAssertTrue(app.staticTexts["Temporary Chat"].waitForNonExistence(timeout: 5), "The ghost stayed")
+        waitForReply()
+        app.buttons["New conversation"].tap()
+        XCTAssertTrue(app.staticTexts["New chat"].waitForExistence(timeout: 5))
+        // The new chat can be used at once
+        box.tap()
+        box.typeText("Next")
+        XCTAssertEqual(box.value as? String, "Next")
+        app.buttons["Temporary Chat"].tap()
+        XCTAssertTrue(app.staticTexts["Temporary Chat"].waitForExistence(timeout: 5))
+        app.buttons["New conversation"].tap()
+        XCTAssertTrue(app.staticTexts["New chat"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2)
+        picture("ghost 10 gone")
+    }
+
     /// Kept while its reply is written, with everything in it
     @MainActor func testSavingATemporaryChat() {
         start("--dark")

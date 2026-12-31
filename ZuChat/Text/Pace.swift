@@ -102,11 +102,11 @@ import SwiftUI
     private let target = Target()
     private var link: CADisplayLink?
 
-    func start(_ onFrame: @escaping (Double) -> Void) {
+    func start(rate: Float = 120, _ onFrame: @escaping (Double) -> Void) {
         target.onFrame = onFrame
         guard link == nil else { return }
         let link = CADisplayLink(target: target, selector: #selector(Target.frame))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, rate / 2), maximum: rate, preferred: rate)
         link.add(to: .main, forMode: .common)
         self.link = link
     }

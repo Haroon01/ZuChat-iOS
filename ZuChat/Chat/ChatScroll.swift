@@ -349,6 +349,18 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         if contentOffset.y != goal { move(to: goal) }
     }
 
+    /// Pictures of the messages on screen, down to this height
+    func shots(above bottom: Double, in view: UIView) -> [UIView] {
+        guard let host else { return [] }
+        let screen = view.convert(CGRect(x: 0, y: 0, width: view.bounds.width, height: max(bottom, 0)), to: host)
+        return rows.compactMap { row in
+            let part = CGRect(x: 0, y: row.minY, width: host.bounds.width, height: row.maxY - row.minY).intersection(screen)
+            guard row.id != nil, part.height > 1, let shot = host.resizableSnapshotView(from: part, afterScreenUpdates: false, withCapInsets: .zero) else { return nil }
+            shot.frame = view.convert(part, from: host)
+            return shot
+        }
+    }
+
     var isReady: Bool { isPlaced && target == nil && !rows.isEmpty }
 
     /// The first message on screen and where it is, with the box in its place. nil at the end of the chat.

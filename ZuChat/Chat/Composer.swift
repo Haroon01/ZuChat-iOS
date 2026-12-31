@@ -68,6 +68,7 @@ struct Composer: View {
         .modifier(OfflineAlert(chatID: session.id) { picksModel = true })
         // The cursor is here now, and no longer in a bubble
         .onChange(of: isFocused) { if isFocused { motion.stage?.scroll.endSelection() } }
+        .onChange(of: session.draft) { old, new in motion.stage?.typed(old, new) }
         .onChange(of: session.quote) { if session.quote != nil { isFocused = true } }
         .onChange(of: app.editing?.id) { if app.editing != nil { isFocused = true } }
         .onChange(of: session.isRunning, initial: true) { UIApplication.shared.isIdleTimerDisabled = session.isRunning }

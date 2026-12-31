@@ -28,6 +28,8 @@ extension Route {
             if session !== oldValue {
                 keepPlace(in: oldValue)
                 credit.opened(session, after: oldValue)
+                // Over a chat with messages they would only be in the way
+                farewell = oldValue.isTemporary && session.chat.nodes.isEmpty && scroll?.chatID == oldValue.id ? scroll?.motion?.stage?.leaves() : nil
             }
             drawCurtain()
         }
@@ -59,6 +61,8 @@ extension Route {
     private var places = Places.load() { didSet { if places != oldValue { places.save() } } }
     /// The one on screen
     @ObservationIgnored weak var scroll: ChatScroll?
+    /// Of the temporary chat that was just closed
+    @ObservationIgnored var farewell: Farewell?
     /// Typed in new chats of private assistants before the app was started, until these are opened
     @ObservationIgnored private var waiting: [ID: String] = [:]
     @ObservationIgnored private var wasLeft = false

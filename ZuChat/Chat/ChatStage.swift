@@ -16,6 +16,7 @@ struct ChatStage: UIViewControllerRepresentable {
         // The end of a long chat is enough to begin with
         controller.scroll.shelf.hidden = max(0, session.chat.nodes.count - 6)
         controller.scroll.chatID = session.id
+        controller.farewell = app.farewell.take()
         app.scroll = controller.scroll
         if let place = app.start(of: session), let index = session.chat.nodes.firstIndex(where: { $0.id == place.row }) { controller.scroll.begins(at: place, index) }
         // Set once: both follow the models by themselves
@@ -41,7 +42,9 @@ final class StageController: UIViewController {
     let scroll = ChatScroll()
     private let carrier = Carrier()
     private let label = UILabel()
-    private let ghost = UIImageView(image: UIImage(named: "ghost"))
+    private let ghost = GhostView()
+    /// Of the temporary chat that was here before
+    var farewell: Farewell?
     /// What an empty chat says: the label, and the ghost above it in a temporary one
     private let sign = UIStackView()
     /// The sign lies in it, and fades with it under a tall box
@@ -76,13 +79,10 @@ final class StageController: UIViewController {
         label.font = .preferredFont(forTextStyle: .subheadline)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = .tertiaryLabel
-        ghost.tintColor = .tertiaryLabel
-        // The ghost is as tall as 0.83 of the size of its font
-        ghost.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 55, weight: .regular)
-        ghost.contentMode = .center
+        ghost.cursor = { [weak self] in self?.cursor }
         sign.axis = .vertical
         sign.alignment = .center
-        sign.spacing = 10
+        sign.spacing = 12
         for part in [ghost, label] { sign.addArrangedSubview(part) }
         sign.isHidden = true
         name()
@@ -107,6 +107,23 @@ final class StageController: UIViewController {
         var page: UIViewController = self
         while let parent = page.parent, !(parent is UINavigationController) { page = parent }
         page.setContentScrollView(scroll, for: .top)
+        guard let farewell else { return }
+        self.farewell = nil
+        farewell.frame = view.bounds
+        view.insertSubview(farewell, belowSubview: carrier)
+        farewell.begin()
+        // Once the ghost is out of its way
+        label.alpha = 0
+        UIView.animate(withDuration: 0.3, delay: 0.8) { self.label.alpha = 1 }
+    }
+
+    /// Of a temporary chat that is being closed. Its page is about to go.
+    func leaves() -> Farewell? {
+        guard isTemporary, view.window != nil, !GhostView.isStill else { return nil }
+        let shots = scroll.shots(above: view.bounds.height - cover - lift, in: view)
+        // Where it is, or above the words of the new chat
+        let place = shots.isEmpty && !sign.isHidden ? ghost.convert(CGPoint(x: ghost.bounds.midX, y: ghost.bounds.midY), to: view) : CGPoint(x: sign.center.x, y: sign.center.y - 54)
+        return Farewell(shots, ghost: place)
     }
 
     override func viewDidLayoutSubviews() {
@@ -158,7 +175,20 @@ final class StageController: UIViewController {
 
     func shows(empty isEmpty: Bool) {
         guard sign.isHidden == isEmpty else { return }
-        if isEmpty { sign.isHidden = false }
+        defer { ghost.isAwake = isTemporary && !sign.isHidden }
+        if isEmpty {
+            sign.isHidden = false
+            ghost.comes()
+        } else if isTemporary, view.window != nil, !GhostView.isStill {
+            UIView.animate(withDuration: 0.25) { self.label.alpha = 0 }
+            return ghost.shootsUp { [weak self] in
+                guard let self else { return }
+                sign.isHidden = true
+                sign.alpha = 0
+                label.alpha = 1
+                ghost.isAwake = false
+            }
+        }
         UIView.animate(withDuration: 0.3) { self.sign.alpha = isEmpty ? 1 : 0 } completion: { _ in self.sign.isHidden = self.sign.alpha == 0 }
     }
 
@@ -173,7 +203,17 @@ final class StageController: UIViewController {
     private func name() {
         label.text = isTemporary ? "Temporary Chat" : "New chat"
         ghost.isHidden = !isTemporary
+        ghost.isAwake = isTemporary && !sign.isHidden
         placeSign()
+    }
+
+    func typed(_ old: String, _ new: String) { ghost.typed(old, new) }
+
+    /// Where the text cursor is in the window
+    private var cursor: CGPoint? {
+        guard let text = motion.text, text.isFirstResponder, let end = text.selectedTextRange?.end else { return nil }
+        let place = text.caretRect(for: end)
+        return place.minX.isFinite && place.minY.isFinite ? text.convert(CGPoint(x: place.midX, y: place.midY), to: nil) : nil
     }
 
     private var animator: UIViewPropertyAnimator?

@@ -10,6 +10,9 @@ enum Demo {
     static func start() throws -> AppModel? {
         let arguments = CommandLine.arguments
         guard arguments.contains("--demo") else { return nil }
+        // The tests look for things from inside the app, and note every step in its error output. When that is read too slowly,
+        // the note waits, and the main thread with it: some tests stood still for minutes.
+        freopen("/dev/null", "w", stderr)
         let folder = FileManager.default.temporaryDirectory.appending(path: "demo")
         if !arguments.contains("--keep") { try? FileManager.default.removeItem(at: folder) }
         let store = try Store(folder)
@@ -68,6 +71,8 @@ enum Demo {
         cook.memory = true
         cook.gradient = true
         settings.assistants.append(cook)
+        // More than fit on a screen
+        if CommandLine.arguments.contains("--crowd") { settings.assistants += (1...20).map { Assistant(name: "Helper \($0)") } }
         var main = settings.assistants[0]
         main.memory = true
         main.localTools = [.time, .chart, .askUser, .javascript]

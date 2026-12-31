@@ -6,7 +6,9 @@ class Walk: XCTestCase {
 
     override func setUp() async throws { continueAfterFailure = true }
 
-    @MainActor func start(_ arguments: String...) {
+    @MainActor func start(_ arguments: String...) { start(arguments) }
+
+    @MainActor func start(_ arguments: [String]) {
         app = XCUIApplication()
         app.launchArguments = ["--demo"] + arguments
         app.launchEnvironment["ZUCHAT_OUT"] = Self.out.path

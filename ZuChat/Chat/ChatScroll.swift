@@ -378,7 +378,37 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         isAtEnd = false
         isSettling = false
         tick()
+        #if DEBUG
+        watch()
+        #endif
     }
+
+    #if DEBUG
+    private let camera = FrameClock()
+
+    /// For the tests: how far anything on screen above the finger moves, in any frame, while something opens or closes below it
+    private func watch() {
+        guard let host, let window, let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+        func place(_ layer: CALayer) -> CGRect { (layer.presentation() ?? layer).convert((layer.presentation() ?? layer).bounds, to: window.layer.presentation() ?? window.layer) }
+        func leaves(_ layer: CALayer) -> [CALayer] { layer.sublayers.map { $0.flatMap(leaves) } ?? [layer] }
+        let low = convert(finger, to: nil).y
+        let seen = leaves(host.layer).map { (layer: $0, was: place($0)) }.filter { $0.was.height > 0 && $0.was.minY > head && $0.was.minY < low }
+        var most = 0.0, frames = 0
+        camera.start { _ in
+            frames += 1
+            for (layer, was) in seen where layer.superlayer != nil {
+                let now = place(layer)
+                // An arrow that turns keeps its middle, and a card that grows its top
+                most = max(most, min(abs(now.minY - was.minY), abs(now.midY - was.midY)))
+            }
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(0.9))
+            camera.stop()
+            try? "\(seen.count) \(frames) \(most)".write(toFile: folder + "/stay.txt", atomically: true, encoding: .utf8)
+        }
+    }
+    #endif
 
     private var isFar = false
     /// Says whether the last message is out of sight

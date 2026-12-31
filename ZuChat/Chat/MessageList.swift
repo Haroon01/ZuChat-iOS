@@ -94,7 +94,9 @@ struct MessageList: View {
         .animation(.smooth(duration: 0.42), value: stage)
         .coordinateSpace(.named(RowStack.space))
         .onGeometryChange(for: Double.self) { $0.size.height } action: { _ in scroll.grew() }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Never taller than the view it is in, which has its new height only a moment after the rows: iOS centres what is too tall, and the whole
+        // chat jumped by half of what was opened
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .onChange(of: nodes.count) { old, new in
             guard new > old, let sent = nodes.last(where: { $0.message.role == .user && !$0.message.isCheckpoint }) else { return }
             if engine.settings.display.scrollMode == .pin, isRunning {

@@ -88,6 +88,25 @@ final class UseTests: Walk {
         XCTAssertGreaterThan(radii.first ?? 0, 30)
     }
 
+    /// The corners stay those of the screen while the main screen is held or moving, also right before its end, and go only at rest
+    @MainActor func testCornersUnderAFinger() {
+        start("--light")
+        openDrawer()
+        Thread.sleep(forTimeInterval: 1.5)
+        let radius = Int((written("corner.txt") ?? "").split(separator: " ").first.flatMap { Double($0) } ?? -1)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
+        // Closed slowly, and opened a little from the closed one and given up again
+        for (name, start, way) in [("closed", from, -app.frame.width * 0.9), ("given up", app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)), 40)] {
+            forget("corners.txt")
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: way, dy: 0)), withVelocity: 150, thenHoldForDuration: 0.5)
+            let rows = (written("corners.txt") ?? "").split(separator: " ").map { $0.split(separator: ":").compactMap { Int($0) } }.filter { $0.count == 2 }
+            print("PLACE corners \(name), \(radius): " + rows.filter { $0[0] < 20 }.map { "\($0[0]):\($0[1])" }.joined(separator: " "))
+            XCTAssertTrue(rows.contains { (1..<14).contains($0[0]) }, "\(name): nothing was seen near the end")
+            XCTAssertTrue(rows.allSatisfy { $0[0] == 0 || $0[1] == radius }, "\(name): the corners changed on the way")
+            XCTAssertEqual(rows.last, [0, 0], "\(name): not square at rest")
+        }
+    }
+
     /// Flicks the list closed and looks at every place the main screen was drawn at
     @MainActor func testFlickingTheDrawer() {
         start("--dark")
@@ -532,6 +551,42 @@ final class UseTests: Walk {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings cannot be tapped after the choice")
     }
 
+    /// Pulled up, the sheet fills the screen, with a short list and with one that is longer than the screen
+    @MainActor private func pullUpAssistants(_ last: String, _ arguments: String...) {
+        start(arguments)
+        openDrawer()
+        app.buttons["assistant"].firstMatch.tap()
+        let title = app.navigationBars["Assistants"].staticTexts["Assistants"], screen = app.frame.height
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "The sheet did not open")
+        Thread.sleep(forTimeInterval: 1)
+        let row = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", last)).firstMatch
+        let opened = title.frame.midY
+        print("PLACE assistants \(last): opened \(opened), last row \(row.exists ? row.frame.maxY : -1) of \(screen)")
+        XCTAssertGreaterThan(opened, screen * 0.2, "It opened over the whole screen")
+        XCTAssertLessThan(opened, screen * (arguments.contains("--crowd") ? 0.35 : 0.7), "It opened as a strip")
+        picture("use 17c \(last) opened")
+        func pull(_ way: Double) {
+            let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: 600, thenHoldForDuration: 0.3)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        pull(90 - opened)
+        print("PLACE assistants \(last): pulled up \(title.frame.midY)")
+        XCTAssertLessThan(title.frame.midY, 130, "It does not fill the screen")
+        picture("use 17d \(last) pulled up")
+        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        XCTAssertTrue(row.isHittable, "\(last) cannot be reached")
+        XCTAssertLessThan(row.frame.maxY, screen - 20, "\(last) is cut off")
+        // And back to the height it had
+        pull(opened - title.frame.midY)
+        print("PLACE assistants \(last): back at \(title.exists ? title.frame.midY : -1)")
+        XCTAssertTrue(title.exists, "It closed instead of going back")
+        XCTAssertEqual(title.frame.midY, opened, accuracy: 4, "It did not go back to its height")
+    }
+
+    @MainActor func testPullingUpAFewAssistants() { pullUpAssistants("Cook", "--dark") }
+    @MainActor func testPullingUpManyAssistants() { pullUpAssistants("Helper 20", "--light", "--crowd") }
+
     @MainActor private func boxRows(_ kind: String) -> [[Int]] {
         let rows = (written("box.txt") ?? "").split(separator: "\n").filter { $0.hasPrefix(kind) }.map { $0.split(separator: " ").compactMap { Int($0) } }
         print("BOX \(kind): \(rows)")
@@ -689,7 +744,7 @@ final class UseTests: Walk {
         picture("use 42 grey settings")
     }
 
-    /// The bar of the thinking stays under the finger when it opens and when it closes
+    /// The bar of the thinking stays under the finger when it opens and when it closes, and what is above it does not move for a single frame
     @MainActor func testThinkingOpensDownwards() {
         start("--light")
         openDrawer()
@@ -704,7 +759,13 @@ final class UseTests: Walk {
         guard let bar = bars.allElementsBoundByIndex.first(where: { $0.isHittable && $0.frame.minY > 160 && $0.frame.maxY < 560 }) else { return XCTFail("No thinking found") }
         let place = bar.frame.minY
         for name in ["opened", "closed"] {
+            forget("stay.txt")
             app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: place + 20)).tap()
+            // How many things were looked at, in how many frames, and the furthest that any of them moved
+            let moved = (written("stay.txt") ?? "").split(separator: " ").compactMap { Double($0) }
+            print("PLACE thinking \(name): \(moved)")
+            XCTAssertTrue(moved.count == 3 && moved[0] > 0 && moved[1] > 5, "\(name): nothing was measured")
+            XCTAssertLessThan(moved.last ?? 999, 2, "\(name): the chat jumped")
             Thread.sleep(forTimeInterval: 1.2)
             picture("use 29 thinking \(name)")
             XCTAssertTrue(bars.allElementsBoundByIndex.contains { abs($0.frame.minY - place) < 3 }, "\(name): the bar moved away")

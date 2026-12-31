@@ -47,7 +47,8 @@ struct SettingsPage: View {
 }
 
 extension Bundle {
-    var version: String { infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+    /// As on the release, such as "v0.1.1"
+    var version: String { (infoDictionary?["CFBundleShortVersionString"] as? String).map { "v\($0)" } ?? "" }
 }
 
 struct AboutPage: View {

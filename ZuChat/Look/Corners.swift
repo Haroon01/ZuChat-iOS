@@ -12,14 +12,6 @@ enum Corner {
     /// The corner of a bubble that points at its writer
     static let tail = 8.0
 
-    /// Of a screen that has moved this far. At its place it is square and leaves the corners to the screen itself: the two curves never
-    /// match to the last pixel, and what lies below showed through. They grow within the first points, behind the corners of the screen,
-    /// so that nobody sees it.
-    static func moved(_ way: Double, of radius: Double) -> Double {
-        let part = min(max(way / 14, 0), 1)
-        return radius * (1 - (1 - part) * (1 - part))
-    }
-
     static func inside(_ outer: Double, gap: Double) -> Double { max(4, outer - gap) }
 }
 

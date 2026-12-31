@@ -85,7 +85,7 @@ Agreed with a mockup. A menu, a menu above the chat, a row of pictures and a ful
 
 - The assistant button in the sidebar opens a standard sheet that slides up from the bottom (`.sheet` with `presentationDetents` and the drag indicator).
 - It looks as iOS draws it, with the small gap at the sides and the bottom while it does not fill the screen. It is not made to reach the edges.
-- As tall as its list, up to about three quarters of the screen. A longer list scrolls in it.
+- As tall as its list, up to about three quarters of the screen. A longer list scrolls in it. Changed in v0.1.1: pulled up, it fills the screen.
 - The title "Assistants" with a plus for a new one. Each row has the picture, the name, and a tick for the current assistant.
 - A tap on a row switches to that assistant and closes the sheet.
 - It closes by a swipe down, also on the list while that is at its start, or by a tap above it. A short pull springs back. All of this is up to iOS.
@@ -367,7 +367,7 @@ Asked for:
 Agreed:
 
 - Before 1.0: the middle number goes up for new features or larger changes (v0.2), a third one for fixes only (v0.2.1). v1.0 when the app is considered finished.
-- About shows "0.1" alone. The number in brackets is the build number (`CURRENT_PROJECT_VERSION`), which iOS keeps for itself; it goes up by one with every build and is not shown.
+- About shows "0.1" alone (changed in v0.1.1: with the v, as on the release). The number in brackets is the build number (`CURRENT_PROJECT_VERSION`), which iOS keeps for itself; it goes up by one with every build and is not shown.
 - The release has the tag `v0.1` and the title "ZuChat v0.1", with only `ZuChat.ipa` and the changelog. Each version keeps its own release, and it is not marked as a pre-release, so GitHub shows the newest as "Latest".
 - `MARKETING_VERSION` in the project is the one place for the number; `release.sh` reads it for the tag and title. It is still 1.0.0 and becomes 0.1 with these changes. The changelog of v0.1 needs the line `## v0.1`.
 - A push no longer makes a release by itself. Only `[release vX.Y]` in the commit message does, after the version was agreed. This protection is in place on `native-sidebar` (`release.sh`, `build.yml`, `docs/project.md`).

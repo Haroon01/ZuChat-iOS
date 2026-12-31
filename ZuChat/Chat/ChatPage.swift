@@ -45,7 +45,7 @@ struct ChatPage: View {
     private func who(_ assistant: Assistant) -> some View {
         Button { app.path.append(.assistant(assistant.id)) } label: {
             HStack(spacing: 9) {
-                AvatarView(name: assistant.title, avatar: assistant.avatar, size: 34)
+                AssistantPicture(assistant: assistant, size: 34)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(assistant.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     if engine.settings.display.showsContext { ContextLabel(session: session) }
@@ -88,6 +88,7 @@ struct ChatBox: View {
         GlassEffectContainer(spacing: 10) {
             VStack(spacing: 8) {
                 FailureCards(chatID: session.id)
+                OfflineNotice()
                 Composer(session: session, motion: motion).glassEffectID("box", in: glass)
             }
             .onGeometryChange(for: Double.self) { $0.size.height } action: { motion.stage?.sized($0) }

@@ -6,6 +6,8 @@ struct FilesPage: View {
     @Environment(Engine.self) private var engine
     @Environment(\.theme) private var theme
     @State private var files: [Files.Entry]?
+    /// Files of private assistants, which are left out
+    @State private var hidden = 0
     @State private var opened: Files.Entry?
     @State private var deleted: Files.Entry?
     @State private var asksDelete = false
@@ -35,6 +37,7 @@ struct FilesPage: View {
             // Without the role, which takes the row away before the question is answered
             .swipeActions { delete(file).tint(.red) }
             }
+            if hidden > 0 { Text("Files of private assistants are not listed here.").font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear) }
         }
         .overlay { if files == nil { ProgressView() } }
         .scrollContentBackground(.hidden)
@@ -58,7 +61,12 @@ struct FilesPage: View {
     }
 
     private func load() async {
-        let store = engine.store.files
-        files = await Task.detached { store.list().sorted { $0.date > $1.date } }.value
+        let store = engine.store, closed = Set(engine.settings.assistants.filter(\.isPrivate).map(\.id))
+        let (shown, left) = await Task.detached {
+            let own = closed.isEmpty ? [] : (try? store.files(onlyOf: closed)) ?? [], all = store.files.list()
+            let shown = all.filter { !own.contains($0.url.lastPathComponent) }.sorted { $0.date > $1.date }
+            return (shown, all.count - shown.count)
+        }.value
+        (files, hidden) = (shown, left)
     }
 }

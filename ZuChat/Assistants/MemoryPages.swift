@@ -82,11 +82,11 @@ struct AssistantMemoryPage: View {
         Section {
             SwitchRow("Memory", isOn: assistant.memory.animation())
             if value.memory {
-                SwitchRow("Share with All Assistants", isOn: assistant.sharedMemory)
+                if !value.isPrivate { SwitchRow("Share with All Assistants", isOn: assistant.sharedMemory) }
                 SwitchRow("Tidy Up Automatically", isOn: assistant.autoMemory)
             }
         } footer: {
-            Text("The assistant remembers what you tell it and uses it in later chats. The model has to support tool calls." + (value.memory ? " Shared memories are the same for all assistants that share them. Tidying up turns chats into memories once they pause, while the app is open. When that is not automatic, tap Dream Now." : ""))
+            Text("The assistant remembers what you tell it and uses it in later chats. The model has to support tool calls." + (!value.memory ? "" : value.isPrivate ? " It is private, so its memories are its own." : " Shared memories are the same for all assistants that share them.") + (value.memory ? " Tidying up turns chats into memories once they pause, while the app is open. When that is not automatic, tap Dream Now." : ""))
         }
         Section { SwitchRow("Look Things Up in Past Chats", isOn: assistant.recentChats) } footer: { Text("Lets the assistant search your past chats.") }
         Section {
@@ -184,14 +184,16 @@ struct MemoryFilePage: View {
         }
     }
 
+    private var isPrivate: Bool { engine.settings.isPrivate(bank) }
+
     @ViewBuilder private func detail(_ file: MemoryFile) -> some View {
         Section {
             LabeledContent("Path", value: file.path)
             LabeledContent("Last updated", value: file.updatedAt.formatted(date: .abbreviated, time: .shortened))
         }
-        if !file.description.isEmpty { Section("Summary") { Text(file.description).textSelection(.enabled) } }
+        if !file.description.isEmpty { Section("Summary") { Text(file.description).copyable(file.description, isPrivate: isPrivate) } }
         if !file.aliases.isEmpty { Section("Also known as") { FlowLayout(spacing: 6) { ForEach(file.aliases, id: \.self) { Chip(text: $0) } } } }
-        if !file.body.isBlank { Section("Details") { MarkdownView(text: file.displayBody).textSelection(.enabled) } }
+        if !file.body.isBlank { Section("Details") { MarkdownView(text: file.displayBody).copyable(file.displayBody, isPrivate: isPrivate) } }
     }
 
     @ViewBuilder private var editor: some View {

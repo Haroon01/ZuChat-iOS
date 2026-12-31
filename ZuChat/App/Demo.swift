@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Synchronization
 import ZuChatCore
 
 /// Made-up data and a pretend provider for the tests on the simulator. Not part of the released app.
@@ -25,6 +26,20 @@ enum Demo {
         let app = AppModel(try Engine(store: store, device: .phone, transport: DemoTransport()))
         if arguments.contains("--backup") { Task { await tryBackups(app.engine) } }
         return app
+    }
+
+    /// What Face ID says, a moment later. Without a face until a test gives it one.
+    static func face() async -> Bool? {
+        guard CommandLine.arguments.contains("--demo") else { return nil }
+        try? await Task.sleep(for: .milliseconds(300))
+        guard CommandLine.arguments.contains("--faceless") else { return true }
+        return ProcessInfo.processInfo.environment["ZUCHAT_OUT"].map { FileManager.default.fileExists(atPath: $0 + "/face.txt") } ?? false
+    }
+
+    /// For the tests, which cannot see it
+    static func note(_ file: String, _ text: String) {
+        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+        try? text.write(toFile: folder + "/" + file, atomically: true, encoding: .utf8)
     }
 
     /// Restores a backup made here and one of the Android app, and writes down what came back
@@ -71,6 +86,14 @@ enum Demo {
         cook.memory = true
         cook.gradient = true
         settings.assistants.append(cook)
+        var diary = Assistant(name: "Diary")
+        if CommandLine.arguments.contains("--private") {
+            diary.avatar = .emoji("📔")
+            diary.systemPrompt = "You keep my secrets."
+            diary.isPrivate = true
+            if CommandLine.arguments.contains("--fading") { diary.chatLife = .day }
+            settings.assistants.append(diary)
+        }
         // More than fit on a screen
         if CommandLine.arguments.contains("--crowd") { settings.assistants += (1...20).map { Assistant(name: "Helper \($0)") } }
         var main = settings.assistants[0]
@@ -125,7 +148,13 @@ enum Demo {
         try save("Rainfall chart", [Node(.user("Chart the rainfall in Leeds and London")), Node(reply([Part(.tool(chart)), .text("Leeds is wetter in every month.")]))], days: 1)
         let asks = ToolCall(id: "c", name: LocalTools.askUser, input: #"{"questions":[{"id":"q1","question":"Which budget do you have in mind?","options":["Under £500","£500 to £1,000","More"],"selection_type":"single"}]}"#, approval: .pending)
         try save("Choosing a laptop", [Node(.user("Help me choose a laptop")), Node(reply([Part(.tool(asks))]))], days: 1.1)
+        let many = ToolCall(id: "d", name: LocalTools.askUser, input: #"{"questions":[{"id":"q1","question":"Where to?","options":["The coast","The mountains"],"selection_type":"single"},{"id":"q2","question":"What do you like?","options":["Walking","Museums","Good food"],"selection_type":"multi"},{"id":"q3","question":"Is a car all right?","options":["Yes","No"],"selection_type":"single","allow_other":false},{"id":"q4","question":"Anything else?"}]}"#, approval: .pending)
+        try save("Planning a holiday", [Node(.user("Plan a holiday for me")), Node(reply([Part(.tool(many))]))], days: 1.2)
         try save("Pancakes for four", [Node(.user("Pancakes for four people")), Node(reply([.text("200 g plain flour, 4 eggs, 500 ml milk and a pinch of salt.")]))], days: 0.5, assistant: cook.id)
+        if CommandLine.arguments.contains("--private") {
+            try save("Hidden rainfall", [Node(.user("A secret about rainfall")), Node(reply([.text("Nobody will hear of it.")]))], days: 0.5, assistant: diary.id)
+            try save("Long ago", [Node(.user("An old secret")), Node(reply([.text("Nor of this.")]))], days: 3, assistant: diary.id)
+        }
         for (index, title) in ["Fixing a dripping tap", "Notes on Rust lifetimes", "Birthday ideas", "Reading list", "Explain compound interest", "Email to the landlord", "Bike or bus", "Sourdough starter", "What is a monad", "Gift for a runner", "Packing list", "Shelf with a French cleat", "Learning chess openings", "Names for a cat", "Train to Inverness", "Better sleep", "Sorting old photos", "Two-stroke engines"].enumerated() {
             try save(title, [Node(.user(title)), Node(reply([.text("Here is a made-up reply about this.")]))], days: Double(index * 3 + 2))
         }
@@ -187,6 +216,9 @@ enum Demo {
         ```
         """#
 }
+
+/// What was asked to go wrong the first time only
+nonisolated private let failedOnce = Mutex(false)
 
 /// Replies word by word, a bit like OpenRouter
 private struct DemoTransport: Transport {
@@ -270,10 +302,18 @@ private struct DemoTransport: Transport {
     """
 
     func lines(_ request: HTTPRequest) async throws -> (AsyncThrowingStream<String, Error>, HTTPResponse) {
-        if request.body?.text.contains("fail please") == true { return (AsyncThrowingStream { $0.yield(#"{"error":{"message":"The demo was asked to fail"}}"#); $0.finish() }, HTTPResponse(status: 400)) }
+        let body = request.body?.text ?? ""
+        if body.contains("fail please") || body.contains("fail once") && failedOnce.withLock({ failed in defer { failed = true }; return !failed }) { return (AsyncThrowingStream { $0.yield(#"{"error":{"message":"The demo was asked to fail"}}"#); $0.finish() }, HTTPResponse(status: 400)) }
         let (stream, output) = AsyncThrowingStream.makeStream(of: String.self)
         let task = Task {
             func delta(_ json: String) { output.yield("data: {\"choices\":[{\"delta\":\(json)}]}"); output.yield("") }
+            if body.contains("cut it short"), !body.contains("was cut off before its end") {
+                for word in "This is only the first ha".split(separator: " ") { delta(#"{"content":"\#(word) "}"#) }
+                output.yield(#"data: {"choices":[{"delta":{},"finish_reason":"length"}],"usage":{"prompt_tokens":640,"completion_tokens":6}}"#)
+                output.yield("")
+                output.yield("data: [DONE]")
+                return output.finish()
+            }
             for word in "Thinking about what was asked before answering it.".split(separator: " ") {
                 delta(#"{"reasoning":"\#(word) "}"#)
                 try await Task.sleep(for: .milliseconds(40))

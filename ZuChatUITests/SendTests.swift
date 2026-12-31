@@ -202,5 +202,59 @@ final class SendTests: Walk {
         tap("Send")
         XCTAssertTrue(app.staticTexts["The demo was asked to fail"].waitForExistence(timeout: 20))
         picture("failure")
+        XCTAssertTrue(app.buttons["Retry"].isHittable, "A failed reply cannot be asked for again")
+        // It fails again and says so once
+        app.buttons["Retry"].tap()
+        XCTAssertTrue(app.buttons["Retry"].waitForExistence(timeout: 20))
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'The demo was asked to fail'")).count, 1)
+    }
+
+    @MainActor func testRetryingAFailedReply() {
+        start("--light")
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("fail once")
+        tap("Send")
+        let retry = app.buttons["Retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 20))
+        retry.tap()
+        waitForReply()
+        XCTAssertFalse(retry.exists)
+        picture("failure 2 after the retry")
+    }
+
+    @MainActor func testGoingOnAfterTheLimit() {
+        start("--light")
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("cut it short")
+        tap("Send")
+        let goOn = app.buttons["Continue"]
+        XCTAssertTrue(goOn.waitForExistence(timeout: 20), "Nothing says that the reply was cut off")
+        picture("cut off 1")
+        goOn.tap()
+        waitForReply()
+        XCTAssertFalse(goOn.exists)
+        picture("cut off 2 after going on")
+    }
+
+    /// The text stays in the box until there is a connection
+    @MainActor func testWithoutAConnection() {
+        forget("online.txt")
+        start("--light", "--unconnected")
+        let notice = app.staticTexts["No connection"], box = app.textViews["message"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 5), "Nothing says that there is no connection")
+        box.tap()
+        box.typeText("Hello there")
+        tap("Send")
+        Thread.sleep(forTimeInterval: 1)
+        picture("no connection")
+        XCTAssertEqual(box.value as? String, "Hello there", "The message is gone from the text field")
+        XCTAssertFalse(app.buttons["Stop"].exists)
+        try? "yes".write(to: Self.out.appending(path: "online.txt"), atomically: true, encoding: .utf8)
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 10))
+        tap("Send")
+        waitForReply()
+        forget("online.txt")
     }
 }

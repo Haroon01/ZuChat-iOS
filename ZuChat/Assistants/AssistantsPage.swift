@@ -61,15 +61,16 @@ struct AssistantsPage: View {
     private func clone(memories: Bool) { if let chosen { withAnimation { engine.copyAssistant(chosen.id, memories: memories) } } }
 
     private func row(_ assistant: Assistant) -> some View {
-        HStack(spacing: 14) {
-            AvatarView(name: assistant.title, avatar: assistant.avatar, size: 46)
+        let isLocked = app.lock.isLocked(assistant.id)
+        return HStack(spacing: 14) {
+            AssistantPicture(assistant: assistant, size: 46)
             VStack(alignment: .leading, spacing: 5) {
                 Text(assistant.title).font(.body.weight(.medium)).lineLimit(1)
-                if !assistant.systemPrompt.isBlank { Text(assistant.systemPrompt.trimmed).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
+                if !isLocked, !assistant.systemPrompt.isBlank { Text(assistant.systemPrompt.trimmed).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
                 let names = engine.settings.tags.filter { assistant.tags.contains($0.id) }.map(\.name)
-                if assistant.memory || !names.isEmpty {
+                if assistant.memory && !isLocked || !names.isEmpty {
                     FlowLayout(spacing: 5) {
-                        if assistant.memory { Badge(text: "Memory: \(memories[assistant.memoryID] ?? 0)", color: .green) }
+                        if assistant.memory, !isLocked { Badge(text: "Memory: \(memories[assistant.memoryID] ?? 0)", color: .green) }
                         ForEach(names, id: \.self) { Badge(text: $0) }
                     }
                 }
@@ -82,8 +83,10 @@ struct AssistantsPage: View {
     @ViewBuilder private func actions(_ assistant: Assistant) -> some View {
         if engine.settings.assistants.count > 1 {
             Button("Delete", systemImage: "trash", role: .destructive) {
-                chosen = assistant
-                asksDelete = true
+                app.lock.open(assistant.id) {
+                    chosen = assistant
+                    asksDelete = true
+                }
             }
         }
         Button("Duplicate", systemImage: "plus.square.on.square") {
@@ -98,7 +101,7 @@ struct AddAssistantSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     let onAdd: (Assistant) -> Void
-    @State private var assistant = Assistant()
+    @State private var assistant = Assistant.new()
     @State private var imports = false
     @State private var error: String?
     @FocusState private var isFocused: Bool

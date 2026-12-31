@@ -23,27 +23,32 @@ struct RootView: View {
         .preferredColorScheme(Demo.scheme)
         #endif
         .autocorrectionDisabled(engine.settings.display.privateKeyboard)
+        .onChange(of: app.curtain, initial: true) { app.drawCurtain() }
         .onChange(of: phase, initial: true) {
+            if phase == .active { app.cameBack() }
+            app.phase = phase
             if phase == .background { app.left() }
             // Once a day. Without a connection the last list stays, and the sheet with the models says so if there is none yet.
-            if phase == .active { Task { try? await engine.checkModels() } }
+            if phase == .active {
+                Task { try? await engine.checkModels() }
+                app.backups.check()
+            }
         }
     }
 }
 
 private struct Destination: View {
+    @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     let route: Route
 
-    /// The assistant that a page belongs to
-    private var owner: ID? {
-        switch route {
-        case .assistant(let id), .instructions(let id), .memory(let id), .tools(let id), .advanced(let id), .memoryFile(let id, _): id
-        default: nil
+    var body: some View {
+        Group {
+            // One that was open stays as it is, under the curtain
+            if let id = route.owner, app.lock.isLocked(id), !app.lock.expired.contains(id) { LockedPage(id: id) } else { page }
         }
+        .autocorrectionDisabled(engine.settings.usesPrivateKeyboard(for: route.owner))
     }
-
-    var body: some View { page.autocorrectionDisabled(engine.settings.usesPrivateKeyboard(for: owner)) }
 
     @ViewBuilder private var page: some View {
         switch route {
@@ -63,6 +68,7 @@ private struct Destination: View {
         case .codeBlocks: CodeBlocksPage()
         case .chats: ChatsPage()
         case .backup: BackupPage()
+        case .autoBackup: AutoBackupPage()
         case .storage: StoragePage()
         case .files: FilesPage()
         case .about: AboutPage()

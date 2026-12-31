@@ -30,7 +30,7 @@ struct CodeBlock: View {
                 }
                 button("Save", "square.and.arrow.down") { isSaving = true }
                 button("Copy Code", isCopied ? "checkmark" : "square.on.square") {
-                    UIPasteboard.general.string = code
+                    Clipboard.copy(code)
                     isCopied = true
                     Task {
                         try? await Task.sleep(for: .seconds(1.5))

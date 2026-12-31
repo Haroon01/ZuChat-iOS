@@ -4,9 +4,13 @@ import ZuChatCore
 
 /// One assistant, with everything but what few people change
 struct AssistantPage: View {
+    @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     let id: ID
     @State private var picksTags = false
+    /// A shorter time that deletes chats at once
+    @State private var life: ChatLife?
+    @State private var asksLife = false
 
     var body: some View {
         let assistant = engine.binding(assistant: id), value = assistant.wrappedValue
@@ -46,9 +50,52 @@ struct AssistantPage: View {
                 if value.background != nil { SliderRow(title: "Opacity", value: assistant.backgroundOpacity, range: 0...1, step: 0.05) }
                 SwitchRow("Moving Colours", isOn: assistant.gradient)
             }
+            Section {
+                SwitchRow("Private", isOn: Binding { value.isPrivate } set: { setPrivate($0) })
+                if value.isPrivate {
+                    Picker("Delete Chats", selection: Binding { value.chatLife } set: { setLife($0) }) {
+                        Text("Never").tag(ChatLife?.none)
+                        Text("After 1 Hour").tag(ChatLife?.some(.hour))
+                        Text("After 1 Day").tag(ChatLife?.some(.day))
+                        Text("After 7 Days").tag(ChatLife?.some(.week))
+                    }
+                }
+            } footer: {
+                Text("A private assistant opens with Face ID or the passcode, and asks again when the app was left for five minutes. Its chats are left out of searches of all assistants, its memories are its own, and text copied from it stays on this iPhone."
+                    + (value.isPrivate ? " Its chats can be deleted some time after their last message, which happens while the app is open. Backups hold them like any others." : ""))
+            }
             Section { PageLink("Advanced", .advanced(id)) }
         }
         .sheet(isPresented: $picksTags) { TagSheet(tags: assistant.tags) }
+        .confirmation("Delete Older Chats?", isPresented: $asksLife, message: "Chats of this assistant whose last message is older than that are deleted now. This cannot be undone.") {
+            assistant.wrappedValue.chatLife = life
+            app.deleteOldChats(withOpen: false)
+        }
+    }
+
+    private func setLife(_ new: ChatLife?) {
+        life = new
+        let isOld = { (chat: ChatSummary) in new.map { -chat.updatedAt.timeIntervalSinceNow >= $0.seconds } ?? false }
+        if (try? engine.store.chats(of: id).contains(where: isOld)) == true { asksLife = true } else { engine.binding(assistant: id).wrappedValue.chatLife = new }
+    }
+
+    private func setPrivate(_ on: Bool) {
+        guard !on || Lock.isPossible else {
+            return app.say("Set a passcode for this iPhone first, in its settings. A private assistant opens with it or with Face ID.")
+        }
+        let title = engine.settings.assistant(id).title
+        Task {
+            guard await app.lock.ask(on ? "Make “\(title)” private" : "Make “\(title)” an ordinary assistant") else { return }
+            var assistant = engine.settings.assistant(id)
+            let hadShared = on && assistant.memory && assistant.sharedMemory
+            assistant.isPrivate = on
+            if on { assistant.sharedMemory = false }
+            app.lock.unlock(id)
+            withAnimation { engine.settings.update(assistant) }
+            if hadShared {
+                app.say("Its memory starts empty. What it remembered so far is still in the memory that other assistants share. If something private is in there, delete it by hand.")
+            }
+        }
     }
 }
 

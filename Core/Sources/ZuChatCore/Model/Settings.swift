@@ -65,6 +65,12 @@ public struct Assistant: JSONBacked, Identifiable {
     public var raw: JSON
     public init(raw: JSON) { self.raw = raw }
     public init(name: String = "", id: ID = newID()) { raw = ["id": .string(id), "name": .string(name)] }
+    /// One that did not exist before. It can ask questions, which those made earlier only do when it was turned on.
+    public static func new(_ name: String = "", id: ID = newID()) -> Assistant {
+        var assistant = Assistant(name: name, id: id)
+        assistant.localTools = [.time, .askUser]
+        return assistant
+    }
 
     public var id: ID { get { raw["id", default: ""] } set { raw["id", default: ""] = newValue } }
     /// nil follows the default chat model
@@ -102,6 +108,14 @@ public struct Assistant: JSONBacked, Identifiable {
     /// Only this app has it. The same switch exists for the whole app in `Display`.
     public var privateKeyboard: Bool {
         get { raw["iosPrivateKeyboard", default: false] } set { raw["iosPrivateKeyboard", default: false] = newValue }
+    }
+    /// Only this app has it: opens with Face ID, and keeps its chats and memories to itself
+    public var isPrivate: Bool {
+        get { raw["iosPrivate", default: false] } set { raw["iosPrivate", default: false] = newValue }
+    }
+    /// How long after their last message the chats of a private assistant are deleted. nil keeps them.
+    public var chatLife: ChatLife? {
+        get { raw["iosChatLife", as: ChatLife.self] } set { raw["iosChatLife", as: ChatLife.self] = newValue }
     }
     public var autoMemory: Bool {
         get { raw["autoConsolidateMemory", default: true] }
@@ -148,13 +162,13 @@ public struct Assistant: JSONBacked, Identifiable {
 
     public static let sharedMemoryID = "__global__"
     /// Which memory store this assistant uses
-    public var memoryID: ID { sharedMemory ? Self.sharedMemoryID : id }
+    public var memoryID: ID { sharedMemory && !isPrivate ? Self.sharedMemoryID : id }
 
     public static let defaultID: ID = "0950e2dc-9bd5-4801-afa3-aa887aa36b4e"
     public static let builtIn: [Assistant] = [
-        Assistant(name: "", id: defaultID),
+        .new(id: defaultID),
         {
-            var assistant = Assistant(name: "Sample Assistant", id: "3d47790c-c415-4b90-9388-751128adb0a0")
+            var assistant = Assistant.new("Sample Assistant", id: "3d47790c-c415-4b90-9388-751128adb0a0")
             assistant.systemPrompt = """
                 You are a helpful assistant, called {{char}}, based on model {{model_name}}.
 
@@ -173,6 +187,18 @@ public struct Assistant: JSONBacked, Identifiable {
             return assistant
         }(),
     ]
+}
+
+/// The times after which the chats of a private assistant can be deleted
+public enum ChatLife: String, Sendable, CaseIterable, JSONField {
+    case hour, day, week
+    public var seconds: TimeInterval {
+        switch self {
+        case .hour: 3600
+        case .day: 86400
+        case .week: 7 * 86400
+        }
+    }
 }
 
 public enum ChatFont: String, Sendable, CaseIterable, JSONField { case system = "default", serif, monospace, custom }
@@ -365,6 +391,18 @@ public struct Settings: JSONBacked {
     public var assistantID: ID {
         get { raw["assistantId", default: Assistant.defaultID] } set { raw["assistantId", default: ""] = newValue }
     }
+    /// The one to open on when the app starts. nil is the one used last.
+    public var startAssistantID: ID? {
+        get { raw["iosStartAssistantId", as: ID.self] } set { raw["iosStartAssistantId", as: ID.self] = newValue }
+    }
+    /// Never a private one, unless there are no others
+    public var startAssistant: Assistant {
+        let open = assistants.filter { !$0.isPrivate }
+        return open.first { $0.id == startAssistantID } ?? open.first { $0.id == assistantID } ?? open.first ?? assistant
+    }
+    public func isPrivate(_ id: ID?) -> Bool { assistants.contains { $0.id == id && $0.isPrivate } }
+    /// Those whose chats a search across all assistants looks at. nil is all of them.
+    public var searchedAssistants: [ID]? { assistants.contains(where: \.isPrivate) ? assistants.filter { !$0.isPrivate }.map(\.id) : nil }
     /// The key of OpenRouter
     public var apiKey: String {
         get { account["apiKey"].string ?? "" }

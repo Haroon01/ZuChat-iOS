@@ -323,16 +323,23 @@ private struct ToolSheet: View {
     }
 }
 
-/// Questions of the assistant, answered in the chat
+/// Questions of the assistant, answered in the chat: a card for each, and one with all answers before they are sent
 private struct QuestionStep: View {
     @Environment(\.chatScroll) private var scroll
     @Environment(\.theme) private var theme
     let tool: ToolCall
     let isCard: Bool
     let onAnswer: (String) -> Void
-    @State private var texts: [String: String] = [:]
-    @State private var picked: [String: [String]] = [:]
+    @State private var cards: QuestionCards
     @State private var isOpen: Bool?
+    @FocusState private var isWriting: Bool
+
+    init(tool: ToolCall, isCard: Bool, onAnswer: @escaping (String) -> Void) {
+        self.tool = tool
+        self.isCard = isCard
+        self.onAnswer = onAnswer
+        _cards = State(initialValue: QuestionCards(tool.arguments))
+    }
 
     private func toggle(_ change: @escaping () -> Void) {
         scroll?.stay()
@@ -345,65 +352,134 @@ private struct QuestionStep: View {
         let isShown = isOpen ?? (isCard || tool.isPending)
         VStack(alignment: .leading, spacing: 10) {
             Button { toggle { isOpen = !isShown } } label: {
-                StepRow(symbol: "questionmark.bubble", isRunning: !tool.isExecuted && !tool.isPending, title: questions.count == 1 ? questions[0].text : questions.isEmpty ? "…" : "Ask \(questions.count) questions", isCard: isCard)
+                StepRow(symbol: "questionmark.bubble", isRunning: !tool.isExecuted && !tool.isPending, title: title(questions, isShown), isCard: isCard)
             }
             .buttonStyle(.plain)
-            if isShown {
-                ForEach(questions) { question in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(question.text).font(.subheadline.weight(.medium))
-                        if tool.isPending { fields(question) } else if let answer = answer(question) {
-                            Text(answer).font(.subheadline).foregroundStyle(.secondary)
+            if isShown, !questions.isEmpty {
+                if tool.isPending {
+                    if let question = cards.question { card(question).id(question.id).transition(.opacity) } else { answers.transition(.opacity) }
+                } else {
+                    ForEach(questions) { question in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(question.text).font(.subheadline.weight(.medium))
+                            if case .answered(let text) = tool.approval { line(QuestionCards.answer(question, in: text)) }
                         }
                     }
                 }
-                if tool.isPending, !questions.isEmpty {
-                    Button { submit(questions) } label: { Label("Send Answers", systemImage: "checkmark") }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
-                        .disabled(!questions.allSatisfy { !value($0).isEmpty })
-                        .padding(.bottom, 6)
-                }
             }
         }
-        .padding(.bottom, isShown ? 8 : 0)
+        .padding(.bottom, isShown ? 10 : 0)
+        // They can arrive piece by piece
+        .onChange(of: questions) { if cards.questions != questions { cards = QuestionCards(tool.arguments) } }
     }
 
-    @ViewBuilder private func fields(_ question: Question) -> some View {
-        if !question.options.isEmpty {
-            FlowLayout(spacing: 8) {
+    private func title(_ questions: [Question], _ isShown: Bool) -> String {
+        switch questions.count {
+        case 0: "…"
+        case 1: isShown ? "Question" : questions[0].text
+        default: "\(questions.count) questions"
+        }
+    }
+
+    private func line(_ answer: String?) -> some View {
+        Text(answer ?? "Skipped").font(.subheadline).italic(answer == nil).foregroundStyle(.secondary)
+    }
+
+    // MARK: One question
+
+    @ViewBuilder private func card(_ question: Question) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if cards.questions.count > 1 { Text("\(cards.step + 1) of \(cards.questions.count)").font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.secondary) }
+            Text(question.text).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 6) {
                 ForEach(question.options, id: \.self) { option in
-                    let isPicked = question.kind == .multi ? picked[question.id, default: []].contains(option) : texts[question.id] == option
-                    Button {
-                        if question.kind != .multi { texts[question.id] = option } else if isPicked { picked[question.id]?.removeAll { $0 == option } } else {
-                            picked[question.id, default: []].append(option)
+                    choice(option, isPicked: cards.isPicked(option, question), isMany: question.kind == .multi) { toggle { cards.pick(option, question) } }
+                }
+                if !question.options.isEmpty, question.isOpen {
+                    choice("Something else…", isPicked: cards.showsField(question), isMany: question.kind == .multi) {
+                        let opens = !cards.showsField(question)
+                        toggle { cards.writeOther(question) }
+                        guard opens else { return }
+                        Task {
+                            // Once the field is there
+                            try? await Task.sleep(for: .milliseconds(120))
+                            isWriting = true
                         }
-                    } label: { Chip(text: option, symbol: isPicked ? "checkmark" : nil, isSelected: isPicked) }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isPicked ? .isSelected : [])
+                    }
                 }
             }
+            if cards.showsField(question) {
+                TextField("Answer", text: Binding { cards.text(question) } set: { cards.write($0, question) }, axis: .vertical)
+                    .focused($isWriting)
+                    .font(.subheadline)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(.background.opacity(0.6), in: .rect(cornerRadius: 16))
+            }
+            HStack(spacing: 10) {
+                if cards.step > 0 { back }
+                Spacer(minLength: 0)
+                Button("Skip") { move { cards.skip() } }.buttonStyle(.bordered)
+                if cards.needsNext(question) { Button("Next") { move { cards.next() } }.buttonStyle(.borderedProminent).disabled(!cards.canGoOn(question)) }
+            }
+            .buttonBorderShape(.capsule)
+            .font(.subheadline.weight(.medium))
+            .padding(.top, 2)
         }
-        TextField("Answer", text: Binding { texts[question.id] ?? "" } set: { texts[question.id] = $0 }, axis: .vertical)
-            .font(.subheadline)
+    }
+
+    private func move(_ change: @escaping () -> Void) {
+        isWriting = false
+        toggle(change)
+    }
+
+    private var back: some View { Button("Back") { move { cards.back() } }.buttonStyle(.bordered) }
+
+    private func choice(_ text: String, isPicked: Bool, isMany: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Text(text).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if isPicked || isMany { Image(systemName: isPicked ? "checkmark.circle.fill" : "circle").foregroundStyle(isPicked ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.tertiary)).accessibilityHidden(true) }
+            }
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.vertical, 11)
             .background(.background.opacity(0.6), in: .rect(cornerRadius: 16))
+            .contentShape(.rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 
-    private func value(_ question: Question) -> String {
-        let text = texts[question.id]?.nonBlank
-        return question.kind == .multi ? (picked[question.id, default: []] + [text].compactMap(\.self)).joined(separator: ", ") : text ?? ""
-    }
+    // MARK: All answers
 
-    private func submit(_ questions: [Question]) {
-        let answers = Dictionary(questions.map { ($0.id, JSON.string(value($0))) }) { $1 }
-        onAnswer(JSON.object(["answers": .object(answers)]).text)
-    }
-
-    private func answer(_ question: Question) -> String? {
-        guard case .answered(let text) = tool.approval else { return nil }
-        return (try? JSON(parsing: text))?["answers"][question.id].content ?? text
+    private var answers: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(cards.questions.count == 1 ? "Your Answer" : "Your Answers").font(.body.weight(.semibold))
+            ForEach(cards.questions) { question in
+                Button { toggle { cards.change(question) } } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(question.text).font(.footnote).foregroundStyle(.secondary)
+                            Text(cards.answer(question) ?? "Skipped").font(.subheadline.weight(.medium)).italic(cards.isSkipped(question))
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "pencil").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Changes the answer")
+            }
+            HStack(spacing: 10) {
+                back
+                Spacer(minLength: 0)
+                Button { onAnswer(cards.result) } label: { Label(cards.questions.count == 1 ? "Send Answer" : "Send Answers", systemImage: "checkmark") }.buttonStyle(.borderedProminent)
+            }
+            .buttonBorderShape(.capsule)
+            .font(.subheadline.weight(.medium))
+        }
     }
 }
 

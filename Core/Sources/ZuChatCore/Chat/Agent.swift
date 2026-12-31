@@ -66,6 +66,8 @@ struct Agent: Sendable {
         var earlier = history
         if let last = history.last, last.role == .assistant {
             message = last
+            // Left by a reply that ended too early
+            message.dropLastThinking()
             earlier.removeLast()
         } else {
             message = Message(role: .assistant, parts: [], modelID: parameters.model.id)
@@ -106,13 +108,14 @@ struct Agent: Sendable {
                 shownAt = .now
                 await status(nil)
                 var shown = base
-                shown.parts += await polish(reply.parts, false)
+                shown.add(await polish(reply.parts, false))
                 await update(shown)
             }
         }
         await status(nil)
         var message = base
-        message.parts += await polish(reply.parts, true)
+        message.add(await polish(reply.parts, true))
+        message.isCutOff = reply.finishReason == "length" && reply.tools.isEmpty
         message.citations += reply.citations.filter { new in !message.citations.contains { $0.url == new.url } }
         message.finishReasoning()
         message.finishedAt = .now

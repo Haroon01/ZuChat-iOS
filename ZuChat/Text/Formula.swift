@@ -62,7 +62,7 @@ struct MathBlock: View {
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .defaultScrollAnchor(.center, for: .alignment)
-            .contextMenu { Button("Copy LaTeX", systemImage: "doc.on.doc") { UIPasteboard.general.string = latex } }
+            .contextMenu { Button("Copy LaTeX", systemImage: "doc.on.doc") { Clipboard.copy(latex) } }
             .accessibilityElement()
             .accessibilityLabel(latex)
         } else {

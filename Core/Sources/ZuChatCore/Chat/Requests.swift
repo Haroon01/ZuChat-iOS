@@ -23,12 +23,14 @@ struct Turn: Sendable {
         self.device = device
         client = try Self.client(settings, store, device, transport)
         window = settings.contextWindow(of: chat, model)
-        instructions = Self.instructions(assistant, chat, assistant.memory ? try store.memories(assistant.memoryID) : [])
         tools = Self.tools(assistant, chat, model, store, device)
+        instructions = Self.instructions(assistant, chat, assistant.memory ? try store.memories(assistant.memoryID) : [], tools)
     }
 
-    static func instructions(_ assistant: Assistant, _ chat: Chat, _ memories: [MemoryFile]) -> String {
-        let text = assistant.allowsChatPrompt ? chat.systemPrompt?.nonBlank ?? assistant.systemPrompt : assistant.systemPrompt
+    static func instructions(_ assistant: Assistant, _ chat: Chat, _ memories: [MemoryFile], _ tools: [Tool]) -> String {
+        var text = assistant.allowsChatPrompt ? chat.systemPrompt?.nonBlank ?? assistant.systemPrompt : assistant.systemPrompt
+        // A model without tools asks in its reply
+        if tools.contains(where: { $0.name == LocalTools.askUser }) { text = [text.nonBlank, Prompts.askUser].compactMap(\.self).joined(separator: "\n\n") }
         guard assistant.memory else { return text }
         return text + "\n" + MemoryPrompts.chat(memories) + (chat.isTemporary ? "\n" + Prompts.temporary + "\n" : "")
     }
@@ -65,6 +67,13 @@ struct Turn: Sendable {
         // A summary that stands in front says nothing about where the messages start
         let first = share.messages.first { !$0.isCheckpoint } ?? share.messages.first
         return (expanded(share.messages), first.map { Message.Request(first: $0.id, window: window.limit, estimate: share.estimate) })
+    }
+
+    /// The same for a reply, which may have to go on where it ended too early. Most models only answer something the user sent.
+    func replyRequest(_ messages: [Message]) -> ([Message], Message.Request?) {
+        var (request, beginning) = request(messages)
+        if let last = messages.last, last.role == .assistant, let part = last.parts.last(where: \.isVisible), part.tool == nil { request.append(.user(Prompts.goOn)) }
+        return (request, beginning)
     }
 
     private func expanded(_ messages: [Message]) -> [Message] {

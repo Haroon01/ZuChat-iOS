@@ -49,10 +49,10 @@ final class FakeTransport: Transport, @unchecked Sendable {
 /// One line of an OpenRouter stream
 func chunk(_ text: String) -> String { "data: " + js(["choices": [["delta": ["content": .string(text)]]]]).text }
 
-func say(_ words: String..., prompt: Int = 10, completion: Int = 5) -> FakeTransport.Answer {
+func say(_ words: String..., prompt: Int = 10, completion: Int = 5, reason: String = "stop") -> FakeTransport.Answer {
     .lines(words.flatMap { [chunk($0), ""] } + [
         "data: " + js([
-            "choices": [["delta": [:], "finish_reason": "stop"]],
+            "choices": [["delta": [:], "finish_reason": .string(reason)]],
             "usage": ["prompt_tokens": .int(prompt), "completion_tokens": .int(completion), "prompt_tokens_details": ["cached_tokens": 4]],
         ]).text, "", "data: [DONE]", "",
     ])
@@ -94,6 +94,8 @@ func testSettings(_ model: ID = "test/model") -> Settings {
     settings.chatModelID = model
     settings.fastModelID = model
     settings.autoTitle = false
+    // Without the questions, which come with instructions of their own
+    for i in settings.assistants.indices { settings.assistants[i].localTools = [.time] }
     return settings
 }
 

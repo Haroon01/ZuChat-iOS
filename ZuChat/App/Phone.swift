@@ -15,7 +15,7 @@ extension Device {
         let model = withUnsafeBytes(of: &name.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
         device.placeholders = Placeholders(systemVersion: "iOS \(UIDevice.current.systemVersion)", device: "Apple \(model)")
         device.readClipboard = { await MainActor.run { UIPasteboard.general.string ?? "" } }
-        device.writeClipboard = { text in await MainActor.run { UIPasteboard.general.string = text } }
+        device.writeClipboard = { text in await MainActor.run { Clipboard.copy(text) } }
         device.javaScript = { await ScriptEngine.run($0) }
         device.events = { try await Calendars.events(from: $0, to: $1) }
         device.addEvent = { try await Calendars.add($0) }

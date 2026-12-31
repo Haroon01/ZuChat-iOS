@@ -106,6 +106,64 @@ struct StoreTests {
         #expect(settings.usesPrivateKeyboard(for: "a") && settings.usesPrivateKeyboard(for: nil))
     }
 
+    @Test func automaticBackupsAreDue() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var plan = AutoBackup()
+        plan.isOn = true
+        #expect(!plan.isDue(now), "There is no folder")
+        plan.choose(Data([1]), name: "Backups")
+        #expect(plan.isDue(now), "There never was one")
+        for (interval, hours) in [(AutoBackup.Interval.halfDay, 12.0), (.day, 24), (.week, 168)] {
+            plan.interval = interval
+            plan.last = now.addingTimeInterval(-hours * 3600 + 60)
+            #expect(!plan.isDue(now))
+            plan.last = now.addingTimeInterval(-hours * 3600)
+            #expect(plan.isDue(now))
+        }
+        plan.interval = .month
+        plan.last = now.addingTimeInterval(-27 * 86400)
+        #expect(!plan.isDue(now))
+        plan.last = now.addingTimeInterval(-31 * 86400)
+        #expect(plan.isDue(now))
+        plan.last = now.addingTimeInterval(86400)
+        #expect(plan.isDue(now), "The clock was set back")
+        plan.isOn = false
+        #expect(!plan.isDue(now))
+    }
+
+    @Test func rollingBackupsDeleteOnlyTheirOwn() throws {
+        let store = try Store(temporaryFolder()), manager = FileManager.default
+        let chat = try sample(store)
+        let folder = temporaryFolder()
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Not made by the app itself, however much it looks like it
+        for name in ["backup_20200101_000000.zip", "notes.txt"] { try Data("mine".utf8).write(to: folder.appending(path: name)) }
+        var plan = AutoBackup()
+        plan.choose(Data([1]), name: "Backups")
+        func files() throws -> Set<String> { Set(try manager.contentsOfDirectory(atPath: folder.path)) }
+        let archive = try store.createBackup(.init(), settings: testSettings(), launches: 1)
+        for _ in 1...4 { try plan.add(archive, to: folder) }
+        #expect(try files().count == 6, "Without rolling backups all are kept")
+        plan.isRolling = true
+        plan.keeps = 2
+        try plan.add(archive, to: folder)
+        #expect(try files() == Set(["backup_20200101_000000.zip", "notes.txt"] + plan.made) && plan.made.count == 2)
+        // The newest can be restored
+        let other = try Store(temporaryFolder())
+        #expect(try other.restore(folder.appending(path: plan.made[1]), .init(), keeping: Settings()).chats == 1)
+        #expect(try other.chat(chat.id) != nil)
+
+        // Nothing goes when a new one cannot be written
+        let before = plan
+        #expect(throws: (any Error).self) { try plan.add(folder.appending(path: "gone.zip"), to: folder) }
+        #expect(plan == before && (try? files().count) == 4)
+        #expect(throws: APIError.self) { try plan.add(archive, to: folder.appending(path: "missing")) }
+        // Another folder starts anew
+        plan.choose(Data([2]), name: "Other")
+        #expect(plan.made.isEmpty)
+        #expect(try JSONDecoder().decode(AutoBackup.self, from: JSONEncoder().encode(before)) == before)
+    }
+
     @Test func damagedBackupsChangeNothing() throws {
         let store = try Store(temporaryFolder())
         let chat = try sample(store)

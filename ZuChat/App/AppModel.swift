@@ -7,13 +7,23 @@ enum Route: Hashable {
     case assistants, assistant(ID), instructions(ID), memory(ID), tools(ID), advanced(ID)
     case memoryFile(bank: ID, path: String?)
     case appearance, codeBlocks, chats
-    case backup, storage, files, about
+    case backup, autoBackup, storage, files, about
+}
+
+extension Route {
+    /// The assistant that a page belongs to
+    var owner: ID? {
+        switch self {
+        case .assistant(let id), .instructions(let id), .memory(let id), .tools(let id), .advanced(let id), .memoryFile(let id, _): id
+        default: nil
+        }
+    }
 }
 
 /// What is on screen
 @MainActor @Observable final class AppModel {
     let engine: Engine
-    var session: Session
+    var session: Session { didSet { drawCurtain() } }
     var path: [Route] = []
     var isDrawerOpen = false
     /// A finger moves the chat over its list
@@ -28,26 +38,53 @@ enum Route: Hashable {
     /// Shown as an alert
     var problem: String?
     let peek = TimePeek()
+    let connection = Connection()
+    let backups: AutoBackups
+    let lock: Lock
+    var phase = ScenePhase.active { didSet { drawCurtain() } }
+    @ObservationIgnored private let window = CurtainWindow()
     /// Chats that were just deleted and can come back
     private(set) var undo: Int?
     @ObservationIgnored private var undoing: Task<Void, Never>?
     @ObservationIgnored private var drafts = Drafts()
+    /// Typed in new chats of private assistants before the app was started, until these are opened
+    @ObservationIgnored private var waiting: [ID: String] = [:]
+    @ObservationIgnored private var wasLeft = false
     @ObservationIgnored private let background: BackgroundReplies
 
     init(_ engine: Engine) {
         self.engine = engine
         background = BackgroundReplies(engine)
+        backups = AutoBackups(engine)
+        lock = Lock(engine)
+        var drafts = Drafts.load()
+        engine.deleteExpired().forEach { drafts.texts[$0] = nil }
+        // On the assistant that was chosen for it, or back to the one something was typed for. Never on a private one.
+        let typed = drafts.new == nil ? nil : engine.settings.assistants.first { $0.id == drafts.newIn && !$0.isPrivate }
+        let start = (typed ?? engine.settings.startAssistant).id
+        if engine.settings.assistantID != start { engine.settings.assistantID = start }
         session = engine.newChat()
         UserDefaults.standard.set(launches + 1, forKey: "launches")
         background.onOpen = { [weak self] id in Task { await self?.open(id) } }
-        drafts = Drafts.load()
+        Clipboard.staysHere = { [weak self] in self?.isPrivate ?? false }
+        self.drafts = drafts
+        waiting = drafts.held ?? [:]
         if let id = drafts.open, drafts.texts[id] != nil {
             // Back to the message that was being written
-            Task { await open(id) }
+            Task {
+                guard let chat = await engine.open(id)?.chat else { return }
+                if engine.settings.isPrivate(chat.assistantID) { engine.close(except: session.id) } else { await open(id) }
+            }
         } else if let text = drafts.new {
             session.draft = text
         } else if !newChatOnLaunch, let last = engine.chats.max(by: { $0.updatedAt < $1.updatedAt }) { Task { await open(last.id) } }
         Task { await engine.memory.resume() }
+        Task { [weak self] in
+            while let self {
+                if phase == .active { deleteOldChats(withOpen: false) }
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
     }
 
     var launches: Int { UserDefaults.standard.integer(forKey: "launches") }
@@ -80,8 +117,49 @@ enum Route: Hashable {
         path = []
         if !keepsDrawer { isDrawerOpen = false }
         if session.draft.isEmpty, let text = drafts.texts[session.id] { session.draft = text }
+        if session.draft.isEmpty, !session.isSaved, !session.isTemporary, let text = waiting.removeValue(forKey: session.chat.assistantID) { session.draft = text }
         self.session = session
         engine.close(except: session.id)
+    }
+
+    // MARK: Private assistants
+
+    /// The assistants of the chat and of the list
+    private var here: [ID] { [session.chat.assistantID, engine.settings.assistantID] }
+
+    /// Something of a private assistant is on screen, or being written
+    var isPrivate: Bool {
+        (here + path.compactMap(\.owner)).contains { engine.settings.isPrivate($0) }
+            || engine.sessions.values.contains { $0.isRunning && engine.settings.isPrivate($0.chat.assistantID) }
+    }
+
+    var curtain: Curtain? {
+        // A page that was never opened asks by itself, and can be left
+        let pages = path.compactMap(\.owner).filter { lock.expired.contains($0) }
+        if let id = (here + pages).first(where: { lock.isLocked($0) }) { return Curtain(locked: id) }
+        // Face ID itself takes the app aside for a moment
+        let isAside = phase == .background || phase == .inactive && !lock.isAsking
+        return isAside && isPrivate ? Curtain() : nil
+    }
+
+    func drawCurtain() { window.show(curtain, in: self) }
+
+    /// There is something else to show than what is locked
+    var canLeavePrivate: Bool { !here.contains { lock.isLocked($0) } || !lock.isLocked(engine.settings.startAssistant.id) }
+
+    func leavePrivate() {
+        lock.forgetExpired()
+        if here.contains(where: { lock.isLocked($0) }) { select(assistant: engine.settings.startAssistant.id) } else { path = [] }
+    }
+
+    /// Those of private assistants whose time is up. The one that is being read stays until the app is left.
+    func deleteOldChats(withOpen: Bool) {
+        let open = session, wasSaved = open.isSaved
+        engine.deleteExpired(except: withOpen ? nil : open.id).forEach { drafts.texts[$0] = nil }
+        if wasSaved, engine.sessions[open.id] == nil {
+            if editing != nil { endEditing() }
+            session = engine.newChat(folder: folder)
+        }
     }
 
     // MARK: The message box
@@ -171,6 +249,7 @@ enum Route: Hashable {
         folder = nil
         undoing?.cancel()
         undo = nil
+        engine.settings.assistantID = engine.settings.startAssistant.id
         session = engine.newChat()
     }
 
@@ -178,17 +257,30 @@ enum Route: Hashable {
     func saveDrafts() {
         guard editing == nil else { return }
         for other in engine.sessions.values where other.isSaved { drafts.texts[other.id] = other.draft.nonBlank }
-        drafts.new = session.isSaved || session.isTemporary ? nil : session.draft.nonBlank
+        let assistant = session.chat.assistantID, isNew = !session.isSaved && !session.isTemporary, isPrivate = engine.settings.isPrivate(assistant)
+        drafts.new = isNew && !isPrivate ? session.draft.nonBlank : nil
+        drafts.newIn = drafts.new == nil ? nil : assistant
+        var held = waiting
+        if isNew, isPrivate { held[assistant] = session.draft.nonBlank }
+        drafts.held = held
         drafts.open = session.isSaved && session.draft.nonBlank != nil ? session.id : nil
         drafts.save()
     }
 
     /// Saves everything before iOS may end the app
     func left() {
+        wasLeft = true
+        lock.leave()
         emptyBin()
         saveDrafts()
         engine.saveAll()
         CrashReport.settled()
+    }
+
+    func cameBack() {
+        lock.comeBack()
+        if wasLeft { deleteOldChats(withOpen: true) }
+        wasLeft = false
     }
 }
 
@@ -198,6 +290,10 @@ struct Drafts: Codable, Equatable {
     var texts: [ID: String] = [:]
     /// In a chat that has no messages yet
     var new: String?
+    /// The assistant of that chat
+    var newIn: ID?
+    /// The same for private assistants, which are not opened by themselves
+    var held: [ID: String]?
     /// The chat on screen, if something was typed in it
     var open: ID?
 

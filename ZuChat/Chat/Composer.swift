@@ -156,6 +156,8 @@ struct Composer: View {
     private func send(reply: Bool) {
         guard !isEmpty, !isAsking, !session.isRunning || app.editing != nil else { return }
         guard app.editing == nil, reply else { return post(reply: reply) }
+        // The text waits in the box, over which it says that there is no connection
+        guard app.connection.isOnline else { return UINotificationFeedbackGenerator().notificationOccurred(.warning) }
         guard let model = engine.model(of: session.chat) else { return picksModel = true }
         guard engine.uptime.wasOffline(model) else { return post(reply: true) }
         isAsking = true
@@ -271,6 +273,16 @@ private struct InputBox: UIViewRepresentable {
             return done
         }
         #endif
+        /// iOS would send it to the other devices of the user as well
+        override func copy(_ sender: Any?) {
+            guard Clipboard.staysHere(), let range = selectedTextRange, let text = text(in: range), !text.isEmpty else { return super.copy(sender) }
+            Clipboard.copy(text)
+        }
+        override func cut(_ sender: Any?) {
+            guard Clipboard.staysHere(), let range = selectedTextRange, let text = text(in: range), !text.isEmpty else { return super.cut(sender) }
+            Clipboard.copy(text)
+            deleteBackward()
+        }
         override func paste(_ sender: Any?) { if !onPaste() { super.paste(sender) } }
         override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
             action == #selector(paste(_:)) && UIPasteboard.general.hasImages || super.canPerformAction(action, withSender: sender)
@@ -433,12 +445,12 @@ private struct OfflineAlert: ViewModifier {
     let onChoose: () -> Void
 
     func body(content: Content) -> some View {
-        let failure = engine.failures.last { $0.isOffline && $0.chatID == chatID }
+        let failure = engine.failures.last { $0.isOffline && !$0.isReply && $0.chatID == chatID }
         content.alert(failure?.title ?? "", isPresented: Binding { failure != nil } set: { if !$0 { dismiss() } }, presenting: failure) { _ in
             Button("Choose Model", action: onChoose)
             Button("OK", role: .cancel) {}
         } message: { Text($0.message) }
     }
 
-    private func dismiss() { engine.failures.filter { $0.isOffline && $0.chatID == chatID }.forEach(engine.dismiss) }
+    private func dismiss() { engine.failures.filter { $0.isOffline && !$0.isReply && $0.chatID == chatID }.forEach(engine.dismiss) }
 }

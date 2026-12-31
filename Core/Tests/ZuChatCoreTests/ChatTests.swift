@@ -170,6 +170,100 @@ import Testing
         #expect(Retry.delay(after: APIError("x", status: 429, retryAfter: 90, limitSource: "openrouter_admission_control"), attempt: 0) == 60)
     }
 
+    @Test func goingOnAfterTheLimit() async throws {
+        let transport = FakeTransport([say("One, tw", reason: "length"), .status(500, ["error": ["message": "Broken"]], [:]), .json(["data": ["endpoints": []]]), say("o, three")])
+        let engine = try await testEngine(transport)
+        let session = engine.newChat()
+        engine.send([.text("Count")], in: session)
+        await finish(session)
+        #expect(session.chat.messages.last?.isCutOff == true)
+        #expect(try engine.store.chat(session.id)?.messages.last?.isCutOff == true)
+        engine.goOn(session)
+        await finish(session)
+        // Nothing came, so the first part is still there to go on with
+        let failure = try #require(engine.failedReply(in: session.id))
+        #expect(session.chat.messages.last?.text == "One, tw" && session.chat.messages.last?.isCutOff == true)
+        engine.retry(failure, in: session)
+        #expect(engine.failures.isEmpty)
+        await finish(session)
+        #expect(session.chat.messages.map(\.text) == ["Count", "One, two, three"])
+        #expect(session.chat.messages.last?.isCutOff == false && session.chat.messages.last?.parts.count == 1)
+        let sent = try #require(transport.requests.last?.body?["messages"].array)
+        #expect(sent.map { $0["role"].string } == ["user", "assistant", "user"])
+        #expect(sent.last?["content"].string == Prompts.goOn)
+        // Only what was cut off goes on
+        engine.goOn(session)
+        #expect(!session.isRunning)
+    }
+
+    @Test func thinkingBeforeGoingOn() {
+        var message = Message.assistant("One, tw")
+        message.add([Part(.reasoning(Reasoning("Where was I")))])
+        #expect(message.parts.map { $0.reasoning != nil } == [true, false])
+        message = .assistant("One, tw")
+        message.add([Part(.reasoning(Reasoning("Where was I"))), .text("o")])
+        #expect(message.parts.count == 2 && message.text == "One, two")
+        message = Message(role: .assistant, parts: [Part(.tool(ToolCall(id: "a", name: "b", output: [.text("c")])))])
+        message.add([.text("Done")])
+        #expect(message.parts.count == 2)
+    }
+
+    @Test func retryingAFailedReply() async throws {
+        let broken = FakeTransport.Answer.status(500, ["error": ["message": "Broken"]], [:]), online = FakeTransport.Answer.json(["data": ["endpoints": []]])
+        let transport = FakeTransport([broken, online, say("First")])
+        let engine = try await testEngine(transport)
+        let session = engine.newChat()
+        engine.send([.text("Hi")], in: session)
+        await finish(session)
+        engine.retry(try #require(engine.failedReply(in: session.id)), in: session)
+        await finish(session)
+        #expect(session.chat.messages.map(\.text) == ["Hi", "First"] && engine.failures.isEmpty)
+
+        // Another version that fails is asked for again as another version
+        transport.add(broken, online, say("Second"))
+        engine.regenerate(session.chat.messages[1].id, in: session)
+        await finish(session)
+        #expect(session.chat.messages.last?.text == "First")
+        let failure = try #require(engine.failedReply(in: session.id))
+        #expect(failure.nodeID == session.chat.nodes[1].id)
+        engine.retry(failure, in: session)
+        await finish(session)
+        #expect(session.chat.nodes.count == 2 && session.chat.nodes[1].messages.map(\.text) == ["First", "Second"])
+
+        // A new message takes the place of the failure
+        transport.add(broken, online, say("Third"))
+        engine.send([.text("More")], in: session)
+        await finish(session)
+        #expect(engine.failures.count == 1)
+        engine.send([.text("And more")], in: session)
+        #expect(engine.failures.isEmpty)
+        await finish(session)
+        #expect(session.chat.messages.last?.text == "Third")
+    }
+
+    /// Answers given to the assistant's questions must survive a reply that breaks off after them
+    @Test func retryingAfterATool() async throws {
+        let transport = FakeTransport([
+            call("ask_user", ["questions": [["id": "q", "question": "Which?"]]], id: "ask"),
+            .lines([chunk("Bl"), "", #"data: {"error":{"message":"Broken"}}"#, ""]), .json(["data": ["endpoints": []]]), say("ue it is"),
+        ])
+        var settings = testSettings()
+        var assistant = settings.assistant
+        assistant.localTools = [.askUser]
+        settings.update(assistant)
+        let engine = try await testEngine(transport, settings)
+        let session = engine.newChat()
+        engine.send([.text("Colour?")], in: session)
+        await finish(session)
+        engine.decide(.answered(#"{"q":"Blue"}"#), tool: "ask", in: session)
+        await finish(session)
+        engine.retry(try #require(engine.failedReply(in: session.id)), in: session)
+        await finish(session)
+        #expect(session.chat.nodes.count == 2 && session.chat.nodes[1].messages.count == 1)
+        #expect(session.chat.messages[1].text == "Blue it is")
+        #expect(session.chat.messages[1].tools.map(\.outputText) == [#"{"q":"Blue"}"#])
+    }
+
     @Test func compressing() async throws {
         var settings = testSettings()
         settings.autoCompress = true

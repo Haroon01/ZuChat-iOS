@@ -112,7 +112,7 @@ private struct BlockView: View, Equatable {
         case .quote(let blocks):
             BlocksView(blocks: blocks, size: size)
                 .environment(\.isQuoted, true)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.quiet)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Capsule().fill(theme.accent.opacity(0.4)).frame(width: 4) }
         case .list(let start, let items):

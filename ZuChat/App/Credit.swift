@@ -31,6 +31,9 @@ import ZuChatCore
     /// Such as "$3.98". nil as long as nobody knows.
     var text: String? { amount.map(Self.dollars) }
 
+    /// Nothing can be bought with it any more
+    var isEmpty: Bool { amount.map { $0 <= 0 } == true }
+
     static func dollars(_ amount: Double) -> String { amount.formatted(.currency(code: "USD").presentation(.narrow)) }
 
     /// At most every two minutes, unless there is a reason to

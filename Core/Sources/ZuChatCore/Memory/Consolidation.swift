@@ -7,9 +7,8 @@ enum MemoryPrompts {
         "<memory_system>\n\(Prompts.memoryIntro)\n\n\(state(files))\n\(Prompts.memoryRules)\n</memory_system>\n\n\(Prompts.memoryFormat)\n"
     }
 
-    static func consolidation(fullReview: Bool) -> String {
-        [Prompts.consolidationIntro, Prompts.memoryFormat, Prompts.consolidationWorkflow, fullReview ? Prompts.fullReview : nil]
-            .compactMap { $0 }.joined(separator: "\n\n")
+    static func consolidation(_ prompt: String, fullReview: Bool) -> String {
+        [prompt.nonBlank ?? Prompts.memory, fullReview ? Prompts.fullReview : nil].compactMap(\.self).joined(separator: "\n\n")
     }
 
     static func input(_ files: [MemoryFile], _ batches: [ChatBatch]) -> String {
@@ -185,7 +184,7 @@ struct Consolidator: Sendable {
             client: try Turn.client(settings, store, device, transport),
             parameters: Parameters(model: model, reasoning: reasoning, tools: tools, streams: false),
             maxSteps: 32,
-            prepare: { [prompt = MemoryPrompts.consolidation(fullReview: fullReview)] in ([.system(prompt)] + $0, nil) },
+            prepare: { [prompt = MemoryPrompts.consolidation(settings.memoryPrompt, fullReview: fullReview)] in ([.system(prompt)] + $0, nil) },
             record: { [store] in try? store.record($0, for: .memory, provider: OpenRouter.id, modelID: model.id, modelName: model.slug) },
             update: { _ in }
         )

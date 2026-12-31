@@ -81,19 +81,19 @@ Left over from v0.2:
 | 4 | v0.2, done | Offline notice | "No connection" before sending, with the text kept until the iPhone is online again |
 | 5 | v0.3, done | Copy a table | In one step, pasting cleanly into Numbers or Notes |
 | 6 | v0.3, done | Remember the place in a chat | A long chat opens where it was being read, not at its end |
-| 8 | v0.3 | Mark unread replies | A dot in the sidebar for a reply that finished while another chat was open |
+| 8 | v0.3, done | Mark unread replies | A dot in the sidebar for a reply that finished while another chat was open |
 | 9 | v0.2, done | Private mode for an assistant | One switch per assistant. See below |
 | 10 | v0.2, done | Default assistant at a cold start | A setting for the assistant the app opens on. A private assistant cannot be chosen |
 | 11 | v0.3, done | Quote a reply | Hold a paragraph and tap Quote, or quote selected words. See below |
-| 12 | v0.3 | Low credit warning, with a link to add credits | A slim line above the message box. See below |
-| 13 | v0.3 | A line under the message box | Small muted text: "AI can make mistakes · $3.98 left". See below |
-| 14 | v0.3 | A lively ghost | In an empty temporary chat the ghost blinks, watches where you type and flies off when you send. See below |
-| 15 | v0.3 | Ghost that fades | Closing a temporary chat, its messages drift up and vanish |
+| 12 | v0.3, done | Low credit warning, with a link to add credits | A slim line above the message box. See below |
+| 13 | v0.3, done | A line under the message box | Small muted text: "AI can make mistakes · $3.98 left". See below |
+| 14 | v0.3, done | A lively ghost | In an empty temporary chat the ghost blinks, watches where you type and flies off when you send. See below |
+| 15 | v0.3, done | Ghost that fades | Closing a temporary chat, its messages drift up and vanish |
 | 16 | v0.2, done | Lock click | Opening a private assistant, the padlock snaps open with one tap that can be felt |
 | 17 | v0.2, done | Questions one at a time | The assistant's questions come as one card each, and the answers are sent together. See below |
 | 18 | v0.2, done | Ask User on by default | The assistant can ask questions without the tool being turned on first. See below |
-| 19 | v0.3 | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |
-| 20 | v0.3 | First open | A short setup, or restoring a backup. See below |
+| 19 | v0.3, done | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |
+| 20 | v0.3, done | First open | A short setup, or restoring a backup. See below |
 
 Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, interactive widgets (tick lists, sortable tables, recipe servings, quiz, flashcards) and their choice of currency, jumping between your messages (7), suggested replies and tapping a time to start a timer.
 

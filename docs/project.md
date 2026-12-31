@@ -82,6 +82,14 @@ time is up are deleted by `Engine.deleteExpired` at the start, every minute and 
 Questions of an assistant (`ask_user`) are cards, one at a time (`QuestionCards` in the core, `QuestionStep`), and are sent together from the last card. A skipped one is sent under `skipped`.
 With the tool on and a model that can use it, `Prompts.askUser` is added to the instructions. It is on for new assistants (`Assistant.new`); others keep what they had.
 
+The instructions of an assistant (`Assistant.instructions`) are either its own text, word for word (`Assistant.writesOwn`), or made of the answers in `Setup`. Whatever had a text before there were questions
+keeps it, so nothing in a backup or from Android is rewritten. "What should I keep track of?" is free text; `Setup` remembers for each line when it last changed. The model offers changes to it with
+`Proposal`: a card in the chat, and nothing happens until the user approves. The app makes the change itself and does not ask the model again (`Engine.decide`, `Message.endsWithProposals`). A change
+always needs a line that is there already, so the model cannot begin lists of its own: that is what memory is for. A change that makes no sense goes back to the model instead of to the user.
+
+The first open (`WelcomeView`) is for an app with no key and no chats. `Settings.isWelcomed` is nil until `AppModel` has looked, false while it goes on and true ever after, also after a restored backup.
+Its pages are the parts of the settings: `KeyCheck`, `ModelSections` and `InstructionFields`.
+
 What went wrong is an alert (`AppModel.say`) and what worked is a tap in the hand (`AppModel.confirm`). The app only asks before
 something is lost that cannot be brought back.
 
@@ -133,7 +141,7 @@ releasing it. With `[app]` it also keeps the app with the run for a week, as `Zu
 - A job that ends as cancelled without any steps found no free Mac. Run the failed jobs of that run again; the code is not at fault.
 - "NO SYMBOL ghost.slash" in the log is nothing: it is a symbol of the app itself.
 - For a test: what can be tapped is one button with one label, so a text inside it is not found by itself. The buttons at the bottom of the sidebar lie under the keyboard. Files that the app writes for a test go to the folder in `ZUCHAT_OUT` (`Walk.written`).
-- `--demo` takes more arguments for single cases, such as `--private`, `--faceless`, `--autobackup` and `--unconnected`. They are in `Demo.swift` and where they are used.
+- `--demo` takes more arguments for single cases, such as `--fresh` (nothing in the app yet), `--lists`, `--private`, `--faceless`, `--autobackup` and `--unconnected`. They are in `Demo.swift` and where they are used.
 
 ## Releases
 

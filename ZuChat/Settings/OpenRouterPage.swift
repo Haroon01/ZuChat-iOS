@@ -7,12 +7,7 @@ struct OpenRouterPage: View {
     @Environment(Engine.self) private var engine
     @State private var showsKey = false
     @State private var asksRemoving = false
-    @State private var status = Status.checking
-    /// The last key that OpenRouter said something about
-    @State private var checked: String?
-    @State private var isTyped = false
-
-    private enum Status: Equatable { case checking, works, refused(String), unknown(String) }
+    @State private var check = KeyCheck()
 
     var body: some View {
         @Bindable var engine = engine
@@ -31,7 +26,7 @@ struct OpenRouterPage: View {
                 }
                 if !key.isBlank {
                     LabeledContent("Status") {
-                        switch status {
+                        switch check.status {
                         case .checking: ProgressView()
                         case .works: answer("Works", symbol: "checkmark.circle.fill").foregroundStyle(.green)
                         case .refused: answer("Not Accepted", symbol: "xmark.circle.fill").foregroundStyle(.red)
@@ -41,7 +36,7 @@ struct OpenRouterPage: View {
                     LabeledContent("Balance", value: app.credit.isUnavailable ? "Unavailable" : app.credit.text ?? "–")
                 }
             } footer: {
-                switch key.isBlank ? .works : status {
+                switch key.isBlank ? .works : check.status {
                 case .refused(let reason), .unknown(let reason): Text(reason)
                 default: Text("All models are used through your account at OpenRouter. The key stays on this iPhone and in the backups you make.")
                 }
@@ -66,7 +61,7 @@ struct OpenRouterPage: View {
         .animation(.smooth, value: key.isBlank)
         .animation(.smooth, value: engine.settings.warnsOfLowCredit)
         .onChange(of: [engine.settings.warnsOfLowCredit ? 1 : 0, engine.settings.lowCredit]) { app.credit.judge() }
-        .task(id: key) { await check(key) }
+        .task(id: key) { await check.run(app) }
         .confirmation("Remove the Key?", isPresented: $asksRemoving, button: "Remove", message: "ZuChat cannot reply without a key. Your chats stay.") {
             showsKey = false
             engine.settings.apiKey = ""
@@ -91,9 +86,26 @@ struct OpenRouterPage: View {
             .tint(.primary)
         }
     }
+}
 
-    /// As soon as the key is entered
-    private func check(_ key: String) async {
+/// Asks OpenRouter about the key as soon as it is entered
+@MainActor @Observable final class KeyCheck {
+    enum Status: Equatable { case checking, works, refused(String), unknown(String) }
+    private(set) var status = Status.checking
+    /// The last key that OpenRouter said something about
+    @ObservationIgnored private var checked: String?
+    @ObservationIgnored private var isTyped = false
+
+    /// Without an answer there is no reason to stop anyone
+    var mayWork: Bool {
+        switch status {
+        case .works, .unknown: true
+        case .checking, .refused: false
+        }
+    }
+
+    func run(_ app: AppModel) async {
+        let key = app.engine.settings.apiKey
         defer { isTyped = true }
         // Back from another page, what is known stays
         guard !key.isBlank, checked != key else { return }
@@ -102,10 +114,11 @@ struct OpenRouterPage: View {
         if isTyped { try? await Task.sleep(for: .milliseconds(700)) }
         guard !Task.isCancelled else { return }
         do {
-            try await engine.client.checkKey()
+            try await app.engine.client.checkKey()
+            guard !Task.isCancelled else { return }
+            await app.credit.update()
             status = .works
             checked = key
-            await app.credit.update()
         } catch {
             guard !Task.isCancelled else { return }
             let answered = (error as? APIError).map { $0.status == nil || $0.status == 401 || $0.status == 403 } ?? false

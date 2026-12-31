@@ -22,7 +22,7 @@ struct AssistantPage: View {
                 LabeledContent("Name") { TextField("Default Assistant", text: assistant.name).multilineTextAlignment(.trailing).accessibilityLabel("Name") }
             }
             Section {
-                PageLink("Instructions", value: value.systemPrompt.isBlank ? "None" : String(value.systemPrompt.trimmed.prefix(80)).replacing(/\s+/, with: " "), .instructions(id))
+                PageLink("Instructions", value: value.summary.map { String($0.prefix(80)).replacing(/\s+/, with: " ") } ?? "None", .instructions(id))
                 ModelField(title: "Model", id: assistant.modelID, thinking: assistant.reasoning, fallback: engine.settings.chatModelID, other: "Default Model")
                 PageLink("Memory", value: value.memory ? "On" : "Off", .memory(id))
                 PageLink("Tools", value: value.localTools.isEmpty ? "None" : value.localTools.count.formatted(), .tools(id))

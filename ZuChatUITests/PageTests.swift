@@ -26,7 +26,7 @@ final class PageTests: Walk {
                 picture("\(mode) page \(name) end")
             }
             // The pages behind these
-            for (page, deeper) in [("Models", "Prompt for Titles"), ("Appearance", "Code Blocks"), ("Storage", "Files")] where page == name {
+            for (page, deeper) in [("Models", "Prompt for Titles"), ("Models", "Prompt for Memory"), ("Appearance", "Code Blocks"), ("Storage", "Files")] where page == name {
                 tap(deeper)
                 XCTAssertTrue(app.navigationBars[deeper].waitForExistence(timeout: 5), "\(deeper) did not open")
                 picture("\(mode) page \(deeper)")

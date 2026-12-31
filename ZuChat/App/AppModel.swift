@@ -3,7 +3,7 @@ import ZuChatCore
 
 enum Route: Hashable {
     case statistics, settings
-    case openRouter, models, titlePrompt
+    case openRouter, models, titlePrompt, memoryPrompt
     case assistants, assistant(ID), instructions(ID), memory(ID), tools(ID), advanced(ID)
     case memoryFile(bank: ID, path: String?)
     case appearance, codeBlocks, chats
@@ -48,6 +48,8 @@ extension Route {
     /// Shown as an alert
     var problem: String?
     let peek = TimePeek()
+    /// The first open is on screen, which happens once
+    private(set) var isWelcoming = false
     let connection = Connection()
     let backups: AutoBackups
     let lock: Lock
@@ -99,6 +101,9 @@ extension Route {
         } else if let text = drafts.new {
             session.draft = text
         } else if !newChatOnLaunch, let last = engine.chats.max(by: { $0.updatedAt < $1.updatedAt }) { Task { await open(last.id) } }
+        // Everyone else has a key or chats
+        if engine.settings.isWelcomed == nil { engine.settings.isWelcomed = !engine.settings.apiKey.isBlank || (try? engine.store.count("ConversationEntity")) != 0 }
+        isWelcoming = engine.settings.isWelcomed == false
         Task { await engine.memory.resume() }
         Task { [weak self] in
             while let self {
@@ -302,12 +307,28 @@ extension Route {
     /// Something worked, which can be seen anyway or needs no words
     func confirm() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 
+    /// Into a new chat, with the model that was chosen
+    func endWelcome() {
+        engine.settings.isWelcomed = true
+        session = engine.newChat()
+        withAnimation(.smooth) { isWelcoming = false }
+    }
+
+    @discardableResult func restore(_ url: URL, _ contents: Store.BackupContents = .init()) async throws -> Store.Restored {
+        let isOpen = url.startAccessingSecurityScopedResource()
+        defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
+        let result = try await engine.restore(url, contents)
+        restored(result.launches)
+        return result
+    }
+
     /// Reloads everything after a backup was restored
-    func restored(_ launches: Int?) {
+    private func restored(_ launches: Int?) {
         if let launches { UserDefaults.standard.set(max(launches, self.launches), forKey: "launches") }
         folder = nil
         undoing?.cancel()
         undo = nil
+        engine.settings.isWelcomed = true
         engine.settings.assistantID = engine.settings.startAssistant.id
         session = engine.newChat()
         places = Places()

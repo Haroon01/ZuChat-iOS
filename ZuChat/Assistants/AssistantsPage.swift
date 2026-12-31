@@ -66,7 +66,7 @@ struct AssistantsPage: View {
             AssistantPicture(assistant: assistant, size: 46)
             VStack(alignment: .leading, spacing: 5) {
                 Text(assistant.title).font(.body.weight(.medium)).lineLimit(1)
-                if !isLocked, !assistant.systemPrompt.isBlank { Text(assistant.systemPrompt.trimmed).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
+                if !isLocked, let summary = assistant.summary { Text(summary).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
                 let names = engine.settings.tags.filter { assistant.tags.contains($0.id) }.map(\.name)
                 if assistant.memory && !isLocked || !names.isEmpty {
                     FlowLayout(spacing: 5) {
@@ -102,6 +102,7 @@ struct AddAssistantSheet: View {
     @Environment(Engine.self) private var engine
     let onAdd: (Assistant) -> Void
     @State private var assistant = Assistant.new()
+    @State private var isAdvanced = false
     @State private var imports = false
     @State private var error: String?
     @FocusState private var isFocused: Bool
@@ -116,6 +117,7 @@ struct AddAssistantSheet: View {
                 }
                 .listRowBackground(Color.clear)
                 Section { TextField("Assistant Name", text: $assistant.name).focused($isFocused) }
+                InstructionFields(assistant: $assistant, isAdvanced: $isAdvanced)
                 Section {
                     Button("Import Tavern Character Card", systemImage: "person.text.rectangle") { imports = true }
                 } footer: { Text(error ?? "A PNG or JSON file").foregroundStyle(error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)) }

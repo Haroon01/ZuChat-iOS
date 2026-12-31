@@ -58,6 +58,9 @@ final class SettingsTests: Walk {
         app.switches["Low Credit Warning"].switches.firstMatch.tap()
         back()
         back()
+        // The list is still open over the chat
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(left.exists, "It is turned off")
         XCTAssertTrue(line.exists)
     }
@@ -137,24 +140,30 @@ final class SettingsTests: Walk {
         picture("context 5 chat")
     }
 
-    /// Apple's model is offered for titles alone, and nothing else changes with it
+    /// Apple's model is offered for titles alone, with a switch, and nothing else changes with it
     @MainActor func testAppleTitles() {
         start("--light")
         openDrawer()
         tap("Settings")
         tap("Models")
-        XCTAssertFalse(app.staticTexts["Apple Intelligence"].exists)
-        tap("Titles")
-        XCTAssertTrue(app.staticTexts["Select Model"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple Intelligence'")).firstMatch.waitForExistence(timeout: 5), "Apple's model is not offered")
+        let apple = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Use Apple Intelligence'")).firstMatch
+        XCTAssertTrue(apple.waitForExistence(timeout: 5), "There is no switch for Apple's model")
         picture("titles 1 models")
-        let title = app.staticTexts["Select Model"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        title.press(forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 700)), withVelocity: 1500, thenHoldForDuration: 0)
-        XCTAssertTrue(app.staticTexts["Select Model"].waitForNonExistence(timeout: 5))
-        tap("Memory")
-        XCTAssertTrue(app.staticTexts["Select Model"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple Intelligence'")).firstMatch.exists, "Apple's model is offered for more than titles")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Same as Above'")).firstMatch.exists)
-        picture("titles 2 memory")
+        for (row, first) in [("Title Model", nil), ("Memory", "Same as Titles")] as [(String, String?)] {
+            tap(row)
+            let title = app.staticTexts["Select Model"]
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple Intelligence'")).firstMatch.exists, "Apple's model is in the list for \(row)")
+            if let first { XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", first)).firstMatch.exists) }
+            picture("titles 2 \(row)")
+            let top = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 700)), withVelocity: 1500, thenHoldForDuration: 0)
+            XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        }
+        // Not every simulator has it
+        guard apple.isEnabled else { return }
+        apple.switches.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Prompt for Titles"].waitForNonExistence(timeout: 5), "Apple's model has no use for the prompt")
+        picture("titles 3 apple")
     }
 }

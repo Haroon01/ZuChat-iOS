@@ -60,7 +60,8 @@ public struct Chat: Sendable, Hashable, Identifiable {
     /// User and assistant messages; positions in the memory tools refer to this list
     public var dialogue: [Message] { messages.filter { $0.role == .user || $0.role == .assistant } }
     public var isStarted: Bool { config != nil || !nodes.isEmpty }
-    public var isAwaitingApproval: Bool { messages.contains { $0.tools.contains(where: \.isPending) } }
+    /// The model needs an answer before it can go on
+    public var isAwaitingApproval: Bool { messages.contains { !$0.endsWithProposals && $0.tools.contains(where: \.isPending) } }
 
     public func nodeIndex(of messageID: ID) -> Int? {
         nodes.firstIndex { $0.messages.contains { $0.id == messageID } }
@@ -123,12 +124,18 @@ public struct Chat: Sendable, Hashable, Identifiable {
         return true
     }
 
+    mutating func finish(_ id: ID, with output: [Part]) {
+        for node in nodes.indices {
+            for message in nodes[node].messages.indices { nodes[node].messages[message].updateTool(id) { $0.output = output } }
+        }
+    }
+
     /// Marks tools as cancelled when their chat is stopped before they ran
     public mutating func cancelUnfinishedTools() {
         guard var message = nodes.last?.message else { return }
         for tool in message.tools where !tool.isExecuted {
             message.updateTool(tool.id) {
-                $0.output = [.text(#"{"status":"cancelled","error":"Generation cancelled by user before tool execution completed."}"#)]
+                $0.output = $0.name == Proposal.toolName ? Proposal.answer(.passed) : [.text(#"{"status":"cancelled","error":"Generation cancelled by user before tool execution completed."}"#)]
                 if $0.startedAt != nil { $0.finishedAt = $0.finishedAt ?? .now }
             }
         }

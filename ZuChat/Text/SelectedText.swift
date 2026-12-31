@@ -135,10 +135,7 @@ struct TextMaker {
     let size: Double
     var isQuoted = false
 
-    private var color: UIColor {
-        let color = UIColor(theme.text)
-        return isQuoted ? color.withAlphaComponent(0.6) : color
-    }
+    private var color: UIColor { UIColor(isQuoted ? theme.quiet : theme.text) }
 
     /// These can be one piece of text
     static func isText(_ block: Block) -> Bool {

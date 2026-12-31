@@ -13,8 +13,12 @@ struct RootView: View {
             GeometryReader { space in
                 // The strip of the chat that stays in view ends just past the battery in the status bar
                 let width = space.size.width - 32
-                // Pages lie above both the chat and the list, which stay as they are until the page is gone
-                Pages(first: app.path.first, corner: screenCorner) { Home(width: width, corner: screenCorner) } page: { Destination(route: $0) }.ignoresSafeArea()
+                if app.isWelcoming {
+                    WelcomeView().transition(.opacity)
+                } else {
+                    // Pages lie above both the chat and the list, which stay as they are until the page is gone
+                    Pages(first: app.path.first, corner: screenCorner) { Home(width: width, corner: screenCorner) } page: { Destination(route: $0) }.ignoresSafeArea()
+                }
             }
             .background { ScreenCornerReader(radius: $screenCorner) }
             .alert(app.problem ?? "", isPresented: Binding { app.problem != nil } set: { if !$0 { app.problem = nil } }) { Button("OK") {} }
@@ -58,6 +62,7 @@ private struct Destination: View {
         case .openRouter: OpenRouterPage()
         case .models: ModelsPage()
         case .titlePrompt: TitlePromptPage()
+        case .memoryPrompt: MemoryPromptPage()
         case .assistants: AssistantsPage()
         case .assistant(let id): AssistantPage(id: id)
         case .instructions(let id): InstructionsPage(id: id)

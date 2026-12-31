@@ -17,7 +17,7 @@ enum Demo {
         let folder = FileManager.default.temporaryDirectory.appending(path: "demo")
         if !arguments.contains("--keep") { try? FileManager.default.removeItem(at: folder) }
         let store = try Store(folder)
-        if try store.count("ConversationEntity") == 0 {
+        if try store.count("ConversationEntity") == 0, !arguments.contains("--fresh") {
             UserDefaults.standard.set(41, forKey: "launches")
             try fill(store)
             // As if it had been loaded a while ago
@@ -99,6 +99,10 @@ enum Demo {
         var main = settings.assistants[0]
         main.memory = true
         main.localTools = [.time, .chart, .askUser, .javascript]
+        if CommandLine.arguments.contains("--lists") {
+            main.setup.role = "A friend who knows films"
+            main.setup.tracked = "Films to watch:\nDune\nAlien\n\nWatched:\nHeat"
+        }
         settings.update(main)
         try store.save(settings)
 
@@ -148,6 +152,10 @@ enum Demo {
         try save("Rainfall chart", [Node(.user("Chart the rainfall in Leeds and London")), Node(reply([Part(.tool(chart)), .text("Leeds is wetter in every month.")]))], days: 1)
         let asks = ToolCall(id: "c", name: LocalTools.askUser, input: #"{"questions":[{"id":"q1","question":"Which budget do you have in mind?","options":["Under £500","£500 to £1,000","More"],"selection_type":"single"}]}"#, approval: .pending)
         try save("Choosing a laptop", [Node(.user("Help me choose a laptop")), Node(reply([Part(.tool(asks))]))], days: 1.1)
+        if CommandLine.arguments.contains("--lists") {
+            let offer = ToolCall(id: "e", name: Proposal.toolName, input: #"{"question":"Have you watched this?","action":"move","line":"Dune","below":"Watched:"}"#, approval: .pending)
+            try save("Film night", [Node(.user("Dune was great")), Node(reply([.text("The sound design alone is worth seeing it for."), Part(.tool(offer))]))], days: 0.01)
+        }
         let many = ToolCall(id: "d", name: LocalTools.askUser, input: #"{"questions":[{"id":"q1","question":"Where to?","options":["The coast","The mountains"],"selection_type":"single"},{"id":"q2","question":"What do you like?","options":["Walking","Museums","Good food"],"selection_type":"multi"},{"id":"q3","question":"Is a car all right?","options":["Yes","No"],"selection_type":"single","allow_other":false},{"id":"q4","question":"Anything else?"}]}"#, approval: .pending)
         try save("Planning a holiday", [Node(.user("Plan a holiday for me")), Node(reply([Part(.tool(many))]))], days: 1.2)
         try save("Pancakes for four", [Node(.user("Pancakes for four people")), Node(reply([.text("200 g plain flour, 4 eggs, 500 ml milk and a pinch of salt.")]))], days: 0.5, assistant: cook.id)
@@ -322,7 +330,7 @@ private struct DemoTransport: Transport {
                 try await Task.sleep(for: .milliseconds(40))
             }
             if request.body?.text.contains("long reply") == true {
-                for part in 1...(body.contains("brief") ? 1 : 16) {
+                for part in 1...(body.contains("brief") ? 4 : 16) {
                     for word in Self.long.replacing("#PART", with: "Part \(part)").split(separator: " ", omittingEmptySubsequences: false) {
                         let json = (try? JSONEncoder().encode(String(word) + " ")).map { String(decoding: $0, as: UTF8.self) } ?? "\"\""
                         delta("{\"content\":\(json)}")

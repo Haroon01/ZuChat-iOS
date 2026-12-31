@@ -161,6 +161,9 @@ private struct TableBlock: View {
     @Environment(\.theme) private var theme
     let table: Block.Table
     let size: Double
+    /// Of the table, and of the part of it that can be seen
+    @State private var width = 0.0
+    @State private var room = 0.0
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -173,8 +176,18 @@ private struct TableBlock: View {
             }
             .clipShape(.rect(cornerRadius: Corner.block))
             .overlay { RoundedRectangle(cornerRadius: Corner.block).strokeBorder(.quaternary) }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { room = $0 }
+        .overlay(alignment: .topLeading) {
+            if width > 0, room > 0 {
+                CopyButton(title: "Copy Table") { Clipboard.copy(table) }
+                    // The titles of a wide table pass below it
+                    .background { if width > room + 1 { Circle().fill(.regularMaterial).padding(5) } }
+                    .frame(width: min(width, room), alignment: .trailing)
+            }
+        }
     }
 
     private func row(_ cells: [[Run]], isHeader: Bool) -> some View {
@@ -184,6 +197,8 @@ private struct TableBlock: View {
                     .frame(maxWidth: 230, alignment: alignment(column))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
+                    // Room for the button
+                    .padding(.trailing, isHeader && column == table.alignments.count - 1 ? 24 : 0)
                     .padding(.vertical, 9)
                     .gridColumnAlignment(alignment(column).horizontal)
             }

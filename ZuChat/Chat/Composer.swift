@@ -22,7 +22,7 @@ struct Composer: View {
         let model = engine.model(of: session.chat)
         VStack(spacing: 0) {
             if !session.attachments.isEmpty { attachments }
-            if app.editing != nil { editingBar }
+            if app.editing != nil { editingBar } else if let quote = session.quote { quoted(quote) }
             ZStack(alignment: .topLeading) {
                 if session.draft.isEmpty {
                     Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(Color(uiColor: .placeholderText)).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
@@ -60,7 +60,7 @@ struct Composer: View {
         .fullScreenCover(isPresented: $editsReasoning) {
             FullScreenEditor(text: Binding { app.editedReasoning ?? "" } set: { app.editedReasoning = $0 }, prompt: "Reasoning content")
         }
-        .task(id: session.draft) {
+        .task(id: [session.draft, session.quote ?? ""]) {
             try? await Task.sleep(for: .seconds(1))
             if !Task.isCancelled { app.saveDrafts() }
         }
@@ -68,6 +68,7 @@ struct Composer: View {
         .modifier(OfflineAlert(chatID: session.id) { picksModel = true })
         // The cursor is here now, and no longer in a bubble
         .onChange(of: isFocused) { if isFocused { motion.stage?.scroll.endSelection() } }
+        .onChange(of: session.quote) { if session.quote != nil { isFocused = true } }
         .onChange(of: app.editing?.id) { if app.editing != nil { isFocused = true } }
         .onChange(of: session.isRunning, initial: true) { UIApplication.shared.isIdleTimerDisabled = session.isRunning }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -117,6 +118,27 @@ struct Composer: View {
         .padding(.leading, 20)
         .padding(.trailing, 4)
         .background(theme.onGlass, in: .rect(topLeadingRadius: Corner.box, bottomLeadingRadius: Corner.tail, bottomTrailingRadius: Corner.tail, topTrailingRadius: Corner.box))
+    }
+
+    /// What the message is about, until it is sent
+    private func quoted(_ quote: String) -> some View {
+        HStack(spacing: 10) {
+            Capsule().fill(theme.accent.opacity(0.6)).frame(width: 3).padding(.vertical, 9)
+            // Without the marks around code
+            Text(quote.split(separator: "\n").filter { !$0.hasPrefix("```") }.joined(separator: "\n"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 10)
+                .accessibilityLabel("Quote: \(quote)")
+            icon("Remove Quote", "xmark") { withAnimation(.snappy) { session.quote = nil } }.font(.footnote.weight(.semibold))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, 20)
+        .padding(.trailing, 4)
+        .background(theme.onGlass, in: .rect(topLeadingRadius: Corner.box, bottomLeadingRadius: Corner.tail, bottomTrailingRadius: Corner.tail, topTrailingRadius: Corner.box))
+        .transition(.opacity)
     }
 
     private var attachments: some View {
@@ -171,7 +193,8 @@ struct Composer: View {
 
     private func post(reply: Bool) {
         // The text goes up into the chat and becomes a bubble there
-        let flies = app.editing == nil && !session.draft.isBlank
+        // With a quote its text is not alone in the bubble
+        let flies = app.editing == nil && !session.draft.isBlank && session.quote == nil
         if flies, let text = motion.text { motion.stage?.launch(text, color: UIColor(theme.bubble)) }
         if app.editing == nil { motion.stage?.scroll.expects() }
         isFocused = false

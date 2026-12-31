@@ -109,8 +109,19 @@ import ZuChatCore
 @MainActor enum Clipboard {
     static var staysHere: @MainActor () -> Bool = { false }
 
-    static func copy(_ text: String) {
-        UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: text]], options: staysHere() ? [.localOnly: true] : [:])
+    static func copy(_ text: String) { copy([UTType.utf8PlainText.identifier: text]) }
+
+    /// Cells for a spreadsheet, and a table for notes and documents
+    static func copy(_ table: Block.Table) {
+        let cells = table.tabbed
+        copy([UTType.utf8PlainText.identifier: cells, UTType.tabSeparatedText.identifier: Data(cells.utf8), UTType.html.identifier: Data(table.html.utf8)])
+        #if DEBUG
+        Demo.note("table.txt", cells)
+        #endif
+    }
+
+    private static func copy(_ item: [String: Any]) {
+        UIPasteboard.general.setItems([item], options: staysHere() ? [.localOnly: true] : [:])
         #if DEBUG
         Demo.note("copied.txt", staysHere() ? "here" : "everywhere")
         #endif

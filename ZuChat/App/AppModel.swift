@@ -23,7 +23,12 @@ extension Route {
 /// What is on screen
 @MainActor @Observable final class AppModel {
     let engine: Engine
-    var session: Session { didSet { drawCurtain() } }
+    var session: Session {
+        didSet {
+            if session !== oldValue { keepPlace(in: oldValue) }
+            drawCurtain()
+        }
+    }
     var path: [Route] = []
     var isDrawerOpen = false
     /// A finger moves the chat over its list
@@ -47,6 +52,9 @@ extension Route {
     private(set) var undo: Int?
     @ObservationIgnored private var undoing: Task<Void, Never>?
     @ObservationIgnored private var drafts = Drafts()
+    @ObservationIgnored private var places = Places.load() { didSet { if places != oldValue { places.save() } } }
+    /// The one on screen
+    @ObservationIgnored weak var scroll: ChatScroll?
     /// Typed in new chats of private assistants before the app was started, until these are opened
     @ObservationIgnored private var waiting: [ID: String] = [:]
     @ObservationIgnored private var wasLeft = false
@@ -58,7 +66,8 @@ extension Route {
         backups = AutoBackups(engine)
         lock = Lock(engine)
         var drafts = Drafts.load()
-        engine.deleteExpired().forEach { drafts.texts[$0] = nil }
+        let expired = engine.deleteExpired()
+        drafts.forget(expired)
         // On the assistant that was chosen for it, or back to the one something was typed for. Never on a private one.
         let typed = drafts.new == nil ? nil : engine.settings.assistants.first { $0.id == drafts.newIn && !$0.isPrivate }
         let start = (typed ?? engine.settings.startAssistant).id
@@ -67,7 +76,9 @@ extension Route {
         UserDefaults.standard.set(launches + 1, forKey: "launches")
         background.onOpen = { [weak self] id in Task { await self?.open(id) } }
         Clipboard.staysHere = { [weak self] in self?.isPrivate ?? false }
+        background.onEnd = { [weak self] in self?.finished($0) }
         self.drafts = drafts
+        forget(expired)
         waiting = drafts.held ?? [:]
         if let id = drafts.open, drafts.texts[id] != nil {
             // Back to the message that was being written
@@ -117,9 +128,41 @@ extension Route {
         path = []
         if !keepsDrawer { isDrawerOpen = false }
         if session.draft.isEmpty, let text = drafts.texts[session.id] { session.draft = text }
+        if session.quote == nil { session.quote = drafts.quotes?[session.id] }
         if session.draft.isEmpty, !session.isSaved, !session.isTemporary, let text = waiting.removeValue(forKey: session.chat.assistantID) { session.draft = text }
         self.session = session
         engine.close(except: session.id)
+    }
+
+    // MARK: Where a chat opens
+
+    /// At a reply that came in the meantime, or where the chat was being read. nil is its end.
+    func start(of session: Session) -> Place? {
+        guard !session.isRunning, target == nil else { return nil }
+        return [places.unread[session.id].map(Place.top), places.read[session.id]].compactMap { $0 }.first { place in session.chat.nodes.contains { $0.id == place.row } }
+    }
+
+    /// It is on screen
+    func opened(_ session: Session) { places.unread[session.id] = nil }
+
+    private func keepPlace(in session: Session) {
+        guard session.isSaved, let scroll, scroll.chatID == session.id, scroll.isReady else { return }
+        places.read[session.id] = scroll.place
+    }
+
+    private func finished(_ session: Session) {
+        // The one that was just written, which can be any in the chat
+        guard session.isSaved, session.id != self.session.id,
+              let reply = session.chat.nodes.last(where: { $0.message.role == .assistant && !$0.message.isCheckpoint && ($0.message.finishedAt ?? .distantPast).timeIntervalSinceNow > -5 }) else { return }
+        places.unread[session.id] = reply.id
+    }
+
+    /// These chats are gone
+    private func forget(_ ids: some Sequence<ID>) {
+        drafts.forget(ids)
+        var left = places
+        for id in ids { (left.read[id], left.unread[id]) = (nil, nil) }
+        places = left
     }
 
     // MARK: Private assistants
@@ -155,7 +198,7 @@ extension Route {
     /// Those of private assistants whose time is up. The one that is being read stays until the app is left.
     func deleteOldChats(withOpen: Bool) {
         let open = session, wasSaved = open.isSaved
-        engine.deleteExpired(except: withOpen ? nil : open.id).forEach { drafts.texts[$0] = nil }
+        forget(engine.deleteExpired(except: withOpen ? nil : open.id))
         if wasSaved, engine.sessions[open.id] == nil {
             if editing != nil { endEditing() }
             session = engine.newChat(folder: folder)
@@ -184,11 +227,13 @@ extension Route {
             engine.edit(editing.id, editing.edited(text: session.draft, attachments: session.attachments, reasoning: editedReasoning), in: session)
             return endEditing()
         }
-        let text = session.draft.nonBlank.map { [Part.text($0)] } ?? []
-        let parts = text + session.attachments
-        guard !parts.isEmpty else { return }
+        guard session.draft.nonBlank != nil || !session.attachments.isEmpty else { return }
+        let text = session.quote.map { Markdown.quoting($0, session.draft) } ?? session.draft
+        let parts = (text.nonBlank.map { [Part.text($0)] } ?? []) + session.attachments
         session.draft = ""
         session.attachments = []
+        session.quote = nil
+        drafts.forget([session.id])
         engine.send(parts, in: session, reply: reply)
     }
 
@@ -232,7 +277,7 @@ extension Route {
 
     private func emptyBin() {
         undoing?.cancel()
-        engine.removed.forEach { drafts.texts[$0] = nil }
+        forget(engine.removed)
         engine.emptyBin()
         withAnimation(.snappy) { undo = nil }
     }
@@ -249,6 +294,7 @@ extension Route {
         folder = nil
         undoing?.cancel()
         undo = nil
+        places = Places()
         engine.settings.assistantID = engine.settings.startAssistant.id
         session = engine.newChat()
     }
@@ -256,7 +302,12 @@ extension Route {
     /// Keeps what was typed but not sent, in case iOS ends the app. Nothing of a temporary chat.
     func saveDrafts() {
         guard editing == nil else { return }
-        for other in engine.sessions.values where other.isSaved { drafts.texts[other.id] = other.draft.nonBlank }
+        for other in engine.sessions.values where other.isSaved {
+            drafts.texts[other.id] = other.draft.nonBlank
+            var quotes = drafts.quotes ?? [:]
+            quotes[other.id] = other.quote
+            drafts.quotes = quotes
+        }
         let assistant = session.chat.assistantID, isNew = !session.isSaved && !session.isTemporary, isPrivate = engine.settings.isPrivate(assistant)
         drafts.new = isNew && !isPrivate ? session.draft.nonBlank : nil
         drafts.newIn = drafts.new == nil ? nil : assistant
@@ -273,6 +324,7 @@ extension Route {
         lock.leave()
         emptyBin()
         saveDrafts()
+        keepPlace(in: session)
         engine.saveAll()
         CrashReport.settled()
     }
@@ -288,6 +340,8 @@ extension Route {
 struct Drafts: Codable, Equatable {
     /// By chat
     var texts: [ID: String] = [:]
+    /// What the message is about, by chat
+    var quotes: [ID: String]?
     /// In a chat that has no messages yet
     var new: String?
     /// The assistant of that chat
@@ -296,6 +350,13 @@ struct Drafts: Codable, Equatable {
     var held: [ID: String]?
     /// The chat on screen, if something was typed in it
     var open: ID?
+
+    mutating func forget(_ ids: some Sequence<ID>) {
+        for id in ids {
+            texts[id] = nil
+            quotes?[id] = nil
+        }
+    }
 
     private static var url: URL { Launch.folder.appending(path: CommandLine.arguments.contains("--demo") ? "demo-drafts.json" : "drafts.json") }
 

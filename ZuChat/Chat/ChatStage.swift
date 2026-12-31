@@ -15,6 +15,9 @@ struct ChatStage: UIViewControllerRepresentable {
         let controller = StageController(motion: motion)
         // The end of a long chat is enough to begin with
         controller.scroll.shelf.hidden = max(0, session.chat.nodes.count - 6)
+        controller.scroll.chatID = session.id
+        app.scroll = controller.scroll
+        if let place = app.start(of: session), let index = session.chat.nodes.firstIndex(where: { $0.id == place.row }) { controller.scroll.begins(at: place, index) }
         // Set once: both follow the models by themselves
         controller.rows.rootView = AnyView(part(MessageList(session: session, motion: motion, scroll: controller.scroll)))
         controller.box.rootView = AnyView(part(ChatBox(session: session, motion: motion)))

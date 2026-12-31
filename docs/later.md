@@ -2,7 +2,7 @@
 
 ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
 
-**Now: v0.2 is released (31 December 2026). v0.3 is finished and is being tested for its release.** Begin with [Starting v0.3](#starting-v03).
+**Now: v0.3 is released (31 December 2026).** Next is v1.0, after v0.3 has been used for a while. What is still to be tried on an iPhone is under [About v0.3](#about-v03).
 
 What is wanted after v0.1, whose plan is [next.md](next.md). What is built is described in [project.md](project.md); the notes here are what was asked for.
 
@@ -13,7 +13,7 @@ What is wanted after v0.1, whose plan is [next.md](next.md). What is built is de
 | v0.1.1 | Fixes. Released | [Bugs 1 to 4](bugs.md) |
 | v0.1.2 | One fix. Released | [Bug 5](bugs.md), which is also in the changelog of v0.2. The release stays |
 | v0.2 | Private and safe. Released | 1, 2, 3, 4, 9, 10, 16, 17, 18, and [bug 5](bugs.md): the swipe that closes the sidebar |
-| v0.3 | Setup and everyday use. Next | 5, 6, 8, 11, 12, 13, 14, 15, 19, 20 |
+| v0.3 | Setup and everyday use. Released | 5, 6, 8, 11, 12, 13, 14, 15, 19, 20 |
 | v1.0 | When the app is considered finished | After v0.3 has been used for a while without serious problems |
 
 ## How a release is made
@@ -29,27 +29,7 @@ What is wanted after v0.1, whose plan is [next.md](next.md). What is built is de
 - The agent keeps the plan and notes what is done, so that a fresh session can take over.
 - A build can be tried without a release: `[app]` in the message of a commit keeps the app with its run for a week.
 
-## Starting v0.3
-
-Read [project.md](project.md) first, above all Rules, Building and Releases.
-
-Batches, of which the setup may come before the ghost:
-
-| Batch | Items | Where it starts in the code |
-|---|---|---|
-| 1. Reading a chat | 5, 6, 11 | `TableBlock` in `MarkdownView`, `ChatScroll` and `Shelf`, the menu in `MessageRow` and `SelectedText` |
-| 2. Sidebar and credit | 8, 12, 13 | `DrawerView`, `ChatBox` in `ChatPage` (where `OfflineNotice` is), `Balance` in `OpenRouterPage` |
-| 3. The ghost | 14, 15 | `ChatStage` (the sign of an empty chat), `AppModel.show`, `Engine.close` |
-| 4. Setup | 19, 20 | `Assistant` in the core, `InstructionsPage`, `AddAssistantSheet`, `ModelsPage`, `RootView` |
-
-To know before starting:
-
-- Copying goes through `Clipboard` (`Lock.swift`), so that text of a private assistant stays on this iPhone.
-- Private assistants also count for new things: what a dot for an unread reply may show while one is locked. Which reply is unread is in `Places.unread` already.
-- `Balance` keeps the last answer for two minutes. The line under the message box (13) is to be updated after each reply, so that has to change. A key that may not read the balance and a missing connection look the same there now, and 12 needs to tell them apart.
-- The prompt for titles can be changed already (`TitlePromptPage`), the one for memory cannot (20).
-- Which folder automatic backups go to is in `autobackup.json`, which is not part of a backup.
-- New assistants come from `Assistant.new`. Instructions are `Assistant.systemPrompt`; fields for 19 are new, and the core keeps fields it does not know.
+## About v0.3
 
 Decided by the owner on 31 December 2026:
 
@@ -62,13 +42,15 @@ Decided by the owner on 31 December 2026:
 - 19: the assistant proposes changes on a card in the chat, see "Simple setup of an assistant" below.
 - 20: who sees the first open, and that no model is chosen already, see "First open" below.
 
-To ask the owner:
+Not tried on an iPhone when it was released:
 
-- The version number, before the release (a hard rule). v0.3 is only planned.
+- From v0.2: Face ID, and a backup folder in iCloud Drive.
+- Whether the owner's key may read the balance, and so whether the line under the message box shows it.
+- The fade of the chat under that line, and how the ghost moves.
+- The first open. It shows only in an app without any data.
 
-Left over from v0.2:
+Also:
 
-- Not tried on an iPhone when it was released: Face ID, a backup folder in iCloud Drive, and how the new pages look.
 - The pictures in the readme do not have to be kept up to date (decided by the owner). `docs/images/question.png` still shows the questions as they were before v0.2.
 
 ## The items

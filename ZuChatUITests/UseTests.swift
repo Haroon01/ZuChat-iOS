@@ -27,7 +27,8 @@ final class UseTests: Walk {
         tap("Museums")
         tap("Walking")
         tap("Something else…")
-        let field = app.textFields["Answer"].exists ? app.textFields["Answer"] : app.textViews["Answer"]
+        // Of either kind, once it is there
+        let field = app.textFields["Answer"].waitForExistence(timeout: 5) ? app.textFields["Answer"] : app.textViews["Answer"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         field.tap()

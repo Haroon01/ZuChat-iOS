@@ -32,6 +32,7 @@ It is written in SwiftUI and UIKit for iOS 27, with Apple's own controls and Liq
 **Chats**
 - Replies appear as they are written, and carry on when you leave the app
 - Edit a message, ask for another version of a reply, or fork a chat
+- Continue a reply that was cut off, and retry one that failed
 - Send photos, videos, audio and files
 - Folders, pinned chats and a search through every message
 - Temporary chats that are never saved, unless you decide to keep one
@@ -40,7 +41,9 @@ It is written in SwiftUI and UIKit for iOS 27, with Apple's own controls and Liq
 - As many as you like, each with its own instructions, model, picture and settings
 - A context window you set in tokens, from 500 up to all the model can take
 - A memory that carries over from one chat to the next, which you can read and edit
-- Tools for the calendar, the clipboard, date and time, JavaScript, charts and asking you questions
+- Tools for the calendar, the clipboard, date and time, JavaScript and charts
+- Questions back to you, one card at a time, with answers to tap
+- Private assistants that open with Face ID, stay out of searches and can delete their chats after a time
 
 **Reading**
 - Markdown with tables, code, formulas, diagrams and charts
@@ -66,11 +69,13 @@ A new version installs over the old one and keeps your chats, as long as you sig
 - Chats, memories and settings are kept on your iPhone. There are no analytics and no ads.
 - Your messages go to OpenRouter and to the company that runs the model you chose. Their terms apply.
 - Notifications never show anything from a chat.
-- **A backup contains your API key.** Keep the file to yourself.
+- **A backup contains your API key and all chats, those of private assistants too.** Keep the file to yourself.
 
 ## Backups
 
 ZuChat saves your chats, files and settings in one file, and restores them from it.
+
+It can also make backups by itself, into a folder you choose, every 12 or 24 hours, weekly or monthly. iOS does not let an app work at a set time, so a backup that is due is made when ZuChat is open. Older ones can be deleted by themselves.
 
 ## Build
 

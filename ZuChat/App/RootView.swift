@@ -196,7 +196,7 @@ private struct SwipeReader: UIViewRepresentable {
 
         @objc func moved(_ pan: UIPanGestureRecognizer) {
             #if DEBUG
-            if pan.state != .changed { note("own \(pan.state.rawValue), peeks \(peeks)") }
+            if pan.state != .changed { note("own \(pan.state.rawValue), peeks \(peeks), way \(pan.translation(in: pan.view)), speed \(pan.velocity(in: pan.view))") }
             #endif
             if peeks {
                 switch pan.state {

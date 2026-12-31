@@ -306,6 +306,99 @@ final class UseTests: Walk {
         }
     }
 
+    /// One swipe of a finger on a chat, only written down
+    @MainActor private func probe(_ name: String, from: CGPoint, by way: CGVector, hold: Double = 0.02, speed: Double = 900, before: () -> Void = {}) {
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: from.x, dy: from.y)), end = start.withOffset(way)
+        forget("swipe.txt")
+        before()
+        start.press(forDuration: hold, thenDragTo: end, withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: 0)
+        Thread.sleep(forTimeInterval: 0.8)
+        let isClosed = app.buttons["Conversation list"].isHittable
+        let notes = (try? String(contentsOf: Self.out.appending(path: "swipe.txt"), encoding: .utf8)) ?? "no touch"
+        print("SLIDE \(isClosed ? "closed" : "STAYED") \(name)\nSLIDE   " + notes.replacingOccurrences(of: "\n", with: "\nSLIDE   "))
+        if !isClosed {
+            picture("stayed open, \(name)")
+            // Leaves a menu that came up
+            if app.buttons["Move to Folder"].exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6)).tap() }
+        }
+        openDrawer()
+    }
+
+    @MainActor private func place(of row: String) -> CGPoint {
+        let frame = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch.frame
+        return CGPoint(x: frame.minX + frame.width * 0.75, y: frame.midY)
+    }
+
+    @MainActor func testProbeFingers() {
+        start("--light")
+        openDrawer()
+        let row = place(of: "Rainfall chart")
+        for slant in [0.3, 0.6, 0.9, 1.1, 1.4] {
+            for sign in [1.0, -1] { probe("slant \(slant * sign)", from: row, by: CGVector(dx: -200, dy: 200 * slant * sign)) }
+        }
+        for (way, speed) in [(-60.0, 300.0), (-100, 300), (-100, 900), (-150, 200), (-180, 100)] { probe("short \(way) at \(speed)", from: row, by: CGVector(dx: way, dy: 0), speed: speed) }
+    }
+
+    @MainActor func testProbeHolding() {
+        start("--light")
+        openDrawer()
+        for name in ["Rainfall chart", "Choosing a laptop"] {
+            let row = place(of: name)
+            for hold in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6] { probe("held \(hold) on \(name)", from: row, by: CGVector(dx: -250, dy: 0), hold: hold) }
+        }
+        let row = place(of: "Rainfall chart")
+        // A chat that was pulled aside a little, and let go
+        probe("after a small pull to the right", from: row, by: CGVector(dx: -250, dy: 0)) {
+            let left = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: row.y))
+            left.press(forDuration: 0.03, thenDragTo: left.withOffset(CGVector(dx: 25, dy: 0)), withVelocity: 200, thenHoldForDuration: 0)
+        }
+    }
+
+    /// Without the wait of the tests for everything to be at rest, as a person does not wait either
+    @MainActor private func hurried(_ body: () -> Void) {
+        var old: [(Method, IMP)] = []
+        for type in ["XCUIApplicationProcess", "XCUIApplication"].compactMap(NSClassFromString) {
+            var count: UInt32 = 0
+            guard let methods = class_copyMethodList(type, &count) else { continue }
+            for method in UnsafeBufferPointer(start: methods, count: Int(count)) {
+                let name = NSStringFromSelector(method_getName(method))
+                guard name.lowercased().contains("waitforquiescence") else { continue }
+                print("SLIDE hurried \(name)")
+                let block: @convention(block) (AnyObject) -> Bool = { _ in true }
+                old.append((method, method_setImplementation(method, imp_implementationWithBlock(block))))
+            }
+            free(methods)
+        }
+        body()
+        for (method, code) in old { method_setImplementation(method, code) }
+    }
+
+    @MainActor func testProbeRightAfterAMenu() {
+        start("--light")
+        openDrawer()
+        for name in ["Rainfall chart", "Choosing a laptop"] {
+            let row = place(of: name), other = place(of: "Photo of a flag")
+            let held = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: row.x, dy: row.y)), beside = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6))
+            for wait in [0, 0.15, 0.4, 0.8] {
+                hurried {
+                    probe("\(wait) s after the menu of \(name)", from: wait == 0.15 ? other : row, by: CGVector(dx: -250, dy: 0)) {
+                        held.press(forDuration: 1)
+                        Thread.sleep(forTimeInterval: 0.7)
+                        beside.tap()
+                        Thread.sleep(forTimeInterval: wait)
+                    }
+                }
+            }
+            // The swipe itself is what leaves the menu
+            hurried {
+                probe("with the menu of \(name) open", from: other, by: CGVector(dx: -250, dy: 0)) {
+                    held.press(forDuration: 1)
+                    Thread.sleep(forTimeInterval: 0.7)
+                }
+            }
+        }
+    }
+
     /// Only a part of a long message is lifted for its menu, in its own size
     @MainActor func testMenuOfALongMessage() {
         start("--light")

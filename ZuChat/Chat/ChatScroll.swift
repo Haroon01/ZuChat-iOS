@@ -93,6 +93,8 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     let places = RowStack.Places()
     let shelf = Shelf()
     let grip = Grip()
+    /// Whose messages these are
+    var chatID: ID?
     weak var host: UIView?
     weak var motion: BoxMotion?
     var onScroll: () -> Void = {}
@@ -173,21 +175,39 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     private var selection: (row: ID, end: () -> Void)?
     private var finger = CGPoint.zero
 
-    /// The text of this message can be selected now, starting with the paragraph that was held
-    func selects(in row: ID, onEnd: @escaping () -> Void) {
+    /// The text of this message can be selected now, starting with the paragraph that was held or tapped
+    func selects(in row: ID, afterMenu: Bool = true, onQuote: ((String) -> Void)? = nil, onEnd: @escaping () -> Void) {
         endSelection()
         selection = (row, onEnd)
         let place = finger
         Task {
-            // The menu puts the bubble back first
-            try? await Task.sleep(for: .milliseconds(350))
-            guard selection?.row == row, let host else { return }
-            let texts = selectable(host)
-            for text in texts { text.onEmpty = { [weak self] in self?.endSelection() } }
-            let near = texts.min { away($0, place, host) < away($1, place, host) }
+            guard let texts = await texts(afterMenu), selection?.row == row, let host else { return }
+            for text in texts {
+                text.onEmpty = { [weak self] in self?.endSelection() }
+                text.onQuote = onQuote
+            }
+            let near = nearest(texts, place, host)
             near?.select(at: host.convert(place, to: near))
         }
     }
+
+    /// The paragraph that was held. Its message can be selected for a moment, as only then its text can be asked for.
+    func reads(onEnd: @escaping (String?) -> Void) {
+        endSelection()
+        let place = finger
+        Task {
+            guard let texts = await texts(true), let host, let near = nearest(texts, place, host) else { return onEnd(nil) }
+            onEnd(near.quote(at: host.convert(place, to: near)))
+        }
+    }
+
+    private func texts(_ afterMenu: Bool) async -> [SelectView]? {
+        // The menu puts the bubble back first
+        try? await Task.sleep(for: .milliseconds(afterMenu ? 350 : 60))
+        return host.map(selectable)
+    }
+
+    private func nearest(_ texts: [SelectView], _ place: CGPoint, _ host: UIView) -> SelectView? { texts.min { away($0, place, host) < away($1, place, host) } }
 
     private func away(_ text: UIView, _ place: CGPoint, _ host: UIView) -> Double {
         let frame = text.convert(text.bounds, to: host)
@@ -205,6 +225,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     /// Outside of the bubble it ends. The handles reach over its edge a little.
     private func touched(at place: CGPoint) {
         finger = place
+        shown = nil
         guard let selection else { return }
         guard let row = rows.first(where: { $0.id == selection.row }), place.y > row.minY - 24, place.y < row.maxY + 24 else { return endSelection() }
     }
@@ -242,6 +263,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         if host?.frame.width != bounds.width { host?.frame = CGRect(x: 0, y: 0, width: bounds.width, height: max(high, 1)) }
         limit()
         if wasAtEnd { move(to: last) }
+        showAgain()
         if places.height > 0 { grew() }
     }
 
@@ -259,8 +281,10 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
 
     private var isPlaced = false
     private var isLoading = false
-    /// The message to show, from a search
-    private var target: ID?
+    /// The message to show, from a search or from the last time
+    private var target: Place?
+    /// It was shown and nobody has moved the chat since. Pictures and the bar can still change their height.
+    private var shown: Place?
 
     /// The rows were laid out anew
     func grew() {
@@ -291,12 +315,12 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
                 }
             }
         }
-        if let target, let row = rows.first(where: { $0.id == target }) {
-            self.target = nil
+        if let target, rows.contains(where: { $0.id == target.row }) {
+            (self.target, shown) = (nil, target)
             isAtEnd = false
             (pin, isPinning) = (nil, false)
-            move(to: min(max(first, row.minY - head - 16), last))
         }
+        showAgain()
         load()
         look()
     }
@@ -309,8 +333,29 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
 
     /// Shows a message, whose row may not be there yet
     func show(_ id: ID, at index: Int) {
-        target = id
+        target = .top(of: id)
         if shelf.hidden > index { shelf.hidden = max(0, index - 1) } else { grew() }
+    }
+
+    /// The same before anything is laid out
+    func begins(at place: Place, _ index: Int) {
+        target = place
+        shelf.hidden = min(shelf.hidden, max(0, index - 1))
+    }
+
+    private func showAgain() {
+        guard isPlaced, !isMoved, raised < 0.5, let shown, let row = rows.first(where: { $0.id == shown.row }) else { return }
+        let goal = min(max(first, row.minY - head - shown.offset), last)
+        if contentOffset.y != goal { move(to: goal) }
+    }
+
+    var isReady: Bool { isPlaced && target == nil && !rows.isEmpty }
+
+    /// The first message on screen and where it is, with the box in its place. nil at the end of the chat.
+    var place: Place? {
+        let now: Double = raised > 0.5 ? way?.start ?? Double(contentOffset.y) - raised : Double(contentOffset.y)
+        guard now < high + cover - bounds.height - 40, let row = rows.first(where: { $0.id != nil && $0.maxY > now + head + 1 }), let id = row.id else { return nil }
+        return Place(row: id, offset: row.minY - now - head)
     }
 
     // MARK: Where it is
@@ -363,6 +408,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
 
     /// A finger has it
     private func letGo() {
+        shown = nil
         pin = nil
         isPinning = false
         way = nil
@@ -428,6 +474,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
 
     /// The box leaves the place where it rests, and will go up to this height at most
     func leaves(for top: Double) {
+        shown = nil
         let now = Double(contentOffset.y)
         if let way, abs(way.start + raised * way.share - now) < 2 { return }
         y = now
@@ -524,6 +571,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
 
     func sent(_ id: ID, pins: Bool) {
         stopRolling()
+        shown = nil
         (pin, isPinning) = (pins ? id : nil, pins)
         // It counted from where the chat was before
         way = nil
@@ -557,6 +605,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     /// Goes to the end, also while it still rolls from a flick
     func jump() {
         stopRolling()
+        shown = nil
         (pin, isPinning, reach) = (nil, false, nil)
         isAtEnd = true
         settle()

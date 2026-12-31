@@ -7,6 +7,7 @@ import ZuChatCore
 @MainActor final class BackgroundReplies: NSObject, UNUserNotificationCenterDelegate {
     private let engine: Engine
     var onOpen: (ID) -> Void = { _ in }
+    var onEnd: (Session) -> Void = { _ in }
     private var running: Set<ID> = []
     private var assertion = UIBackgroundTaskIdentifier.invalid
     private var task: BGContinuedProcessingTask?
@@ -76,6 +77,7 @@ import ZuChatCore
 
     private func ended(_ session: Session, failed: Bool) {
         running.remove(session.id)
+        if !failed { onEnd(session) }
         if running.isEmpty {
             UIApplication.shared.isIdleTimerDisabled = false
             finish(success: true)

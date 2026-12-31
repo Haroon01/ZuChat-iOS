@@ -15,6 +15,8 @@ import Observation
     /// What is in the message box, kept while moving between chats
     public var draft = ""
     public var attachments: [Part] = [] { didSet { onAttachments() } }
+    /// A part of a reply that the next message is about
+    public var quote: String?
 
     @ObservationIgnored var task: Task<Void, Never>?
     @ObservationIgnored var saved: Chat?
@@ -207,7 +209,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
     /// Lets go of chats that are not on screen and have nothing running, and of temporary ones for good
     public func close(except id: ID?) {
         for session in sessions.values where session.id != id {
-            if session.isTemporary { discard(session) } else if !session.isRunning, session.draft.isEmpty, session.attachments.isEmpty { sessions[session.id] = nil }
+            if session.isTemporary { discard(session) } else if !session.isRunning, session.draft.isEmpty, session.attachments.isEmpty, session.quote == nil { sessions[session.id] = nil }
         }
     }
 

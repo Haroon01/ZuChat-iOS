@@ -113,6 +113,7 @@ struct MessageList: View {
         .onChange(of: isRunning, initial: true) { scroll.runs(isRunning) }
         .onChange(of: nodes.isEmpty && !isRunning, initial: true) { _, isEmpty in motion.stage?.shows(empty: isEmpty) }
         .task {
+            app.opened(session)
             guard let target = app.target, let index = nodes.firstIndex(where: { $0.messages.contains { $0.id == target } }) else { return }
             app.target = nil
             scroll.show(nodes[index].id, at: index)

@@ -12,6 +12,7 @@ extension EnvironmentValues {
 struct SelectedText: UIViewRepresentable {
     @Environment(\.theme) private var theme
     let text: NSAttributedString
+    var isCode = false
 
     func makeUIView(context: Context) -> SelectView {
         let view = SelectView()
@@ -28,6 +29,7 @@ struct SelectedText: UIViewRepresentable {
 
     func updateUIView(_ view: SelectView, context: Context) {
         view.tintColor = UIColor(theme.accent)
+        view.isCode = isCode
         if !view.attributedText.isEqual(to: text) { view.attributedText = text }
     }
 
@@ -41,6 +43,9 @@ struct SelectedText: UIViewRepresentable {
 final class SelectView: UITextView, UITextViewDelegate, UIEditMenuInteractionDelegate {
     /// Nothing is selected any more
     var onEmpty: () -> Void = {}
+    /// Takes the selected text over into the message box. nil where that is not possible.
+    var onQuote: ((String) -> Void)?
+    var isCode = false
 
     func textViewDidChangeSelection(_ view: UITextView) { if isFirstResponder, selectedRange.length == 0 { onEmpty() } }
 
@@ -50,7 +55,29 @@ final class SelectView: UITextView, UITextViewDelegate, UIEditMenuInteractionDel
         Clipboard.copy(attributedText.attributedSubstring(from: selectedRange).plain)
     }
 
-    private lazy var menu: UIEditMenuInteraction = {
+    /// The menu of iOS, with one more
+    private func menu(_ suggested: [UIMenuElement]) -> UIMenu {
+        guard let onQuote, selectedRange.length > 0 else { return UIMenu(children: suggested) }
+        let text = quote(selectedRange)
+        return UIMenu(children: [UIAction(title: "Quote", image: UIImage(systemName: "text.quote")) { _ in onQuote(text) }] + suggested)
+    }
+
+    func textView(_ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? { menu(suggestedActions) }
+
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? { menu(suggestedActions) }
+
+    private func quote(_ range: NSRange) -> String {
+        let text = attributedText.attributedSubstring(from: range).plain
+        return isCode ? "```\n\(text)\n```" : text
+    }
+
+    /// The paragraph at this point, or all of the code
+    func quote(at point: CGPoint) -> String? {
+        guard let range = paragraph(at: point) else { return nil }
+        return quote(isCode ? NSRange(location: 0, length: attributedText.length) : range).nonBlank
+    }
+
+    private lazy var bubble: UIEditMenuInteraction = {
         let menu = UIEditMenuInteraction(delegate: self)
         addInteraction(menu)
         return menu
@@ -62,21 +89,26 @@ final class SelectView: UITextView, UITextViewDelegate, UIEditMenuInteractionDel
         chosen.isNull ? CGRect(origin: configuration.sourcePoint, size: .zero) : chosen.insetBy(dx: 0, dy: -12)
     }
 
-    /// Selects the paragraph at this point
-    func select(at point: CGPoint) {
-        becomeFirstResponder()
+    private func paragraph(at point: CGPoint) -> NSRange? {
         let place = CGPoint(x: min(max(point.x, 1), bounds.width - 1), y: min(max(point.y, 1), bounds.height - 1))
         let text = attributedText.string as NSString
-        guard text.length > 0, let nearest = closestPosition(to: place) else { return }
+        guard text.length > 0, let nearest = closestPosition(to: place) else { return nil }
         let index = min(offset(from: beginningOfDocument, to: nearest), text.length - 1)
         var range = text.paragraphRange(for: NSRange(location: index, length: 0))
         while range.length > 1, text.character(at: range.upperBound - 1) == 10 { range.length -= 1 }
+        return range
+    }
+
+    /// Selects the paragraph at this point
+    func select(at point: CGPoint) {
+        becomeFirstResponder()
+        guard let range = paragraph(at: point) else { return }
         selectedRange = range
         // With the menu, as after a tap that is held
         guard let start = position(from: beginningOfDocument, offset: range.location), let end = position(from: start, offset: range.length), let whole = textRange(from: start, to: end) else { return }
         chosen = selectionRects(for: whole).map(\.rect).filter { $0.width > 0 }.reduce(CGRect.null) { $0.union($1) }
         let top = firstRect(for: whole)
-        menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: top.midX, y: top.minY)))
+        bubble.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: top.midX, y: top.minY)))
     }
 }
 

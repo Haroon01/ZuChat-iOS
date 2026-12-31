@@ -539,6 +539,108 @@ final class UseTests: Walk {
         picture("use 62 after selecting")
     }
 
+    /// Held, a paragraph goes into the message box. Tapped twice, it can be selected, and quoted from there.
+    @MainActor func testQuoting() {
+        start("--light")
+        openDrawer()
+        tap("Rainfall chart")
+        let reply = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Leeds is wetter'")), remove = app.buttons["Remove Quote"]
+        XCTAssertTrue(reply.firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        reply.firstMatch.press(forDuration: 1)
+        picture("use 63 menu with quote")
+        app.buttons["Quote"].tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "There is no quote")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard did not open")
+        picture("use 64 quote in the box")
+        remove.tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 3), "The quote stayed")
+        app.swipeDown()
+        Thread.sleep(forTimeInterval: 1)
+        let fields = app.textViews.count
+        reply.firstMatch.doubleTap()
+        let quote = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Quote'")).firstMatch
+        XCTAssertTrue(quote.waitForExistence(timeout: 5), "The selected text cannot be quoted")
+        XCTAssertGreaterThan(app.textViews.count, fields, "Nothing is selected")
+        picture("use 65 tapped twice")
+        quote.tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "The selected text was not quoted")
+        app.textViews["message"].typeText("By how much?")
+        tap("Send")
+        waitForReply()
+        XCTAssertFalse(remove.exists, "The quote was not sent")
+        app.swipeDown()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(reply.count, 1, "The quote is not in the message")
+        picture("use 66 sent with a quote")
+    }
+
+    @MainActor func testCopyingATable() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 2)
+        let copy = app.buttons["Copy Table"]
+        for _ in 0..<5 where !(copy.exists && copy.isHittable) { app.swipeDown(velocity: .slow) }
+        Thread.sleep(forTimeInterval: 1)
+        picture("use 67 table")
+        forget("table.txt")
+        copy.tap()
+        XCTAssertEqual(written("table.txt"), "City\tPeople\tArea\nLeeds\t812,000\t552 km²\nYork\t202,800\t272 km²")
+    }
+
+    /// A chat opens where it was being read, also after the app was closed
+    @MainActor func testRememberingThePlace() {
+        start("--light")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 3)
+        app.swipeDown(velocity: .slow)
+        Thread.sleep(forTimeInterval: 2)
+        let mark = app.staticTexts["Leeds"].firstMatch
+        let was = mark.frame.minY
+        picture("use 68 being read")
+        openDrawer()
+        tap("Choosing a laptop")
+        Thread.sleep(forTimeInterval: 1)
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 3)
+        picture("use 69 opened again")
+        XCTAssertEqual(mark.frame.minY, was, accuracy: 4, "It opened somewhere else")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.terminate()
+        start("--light", "--keep")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 3)
+        picture("use 70 after a restart")
+        XCTAssertEqual(mark.frame.minY, was, accuracy: 4, "It opened somewhere else after a restart")
+    }
+
+    /// A reply that came while another chat was open is shown from its start
+    @MainActor func testOpeningAtANewReply() {
+        start("--light")
+        openDrawer()
+        tap("Rainfall chart")
+        let box = app.textViews["message"]
+        box.tap()
+        box.typeText("A brief long reply")
+        tap("Send")
+        openDrawer()
+        tap("Choosing a laptop")
+        Thread.sleep(forTimeInterval: 14)
+        openDrawer()
+        tap("Rainfall chart")
+        Thread.sleep(forTimeInterval: 2)
+        picture("use 71 new reply")
+        let title = app.staticTexts["Part 1: how bread rises"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(title.frame.minY, 80, "Its start is above the screen")
+        XCTAssertLessThan(title.frame.minY, 300, "It is not at the top")
+    }
+
     /// The bar over the chat belongs to its assistant
     @MainActor func testTheHeaderOpensTheAssistant() {
         start("--light")

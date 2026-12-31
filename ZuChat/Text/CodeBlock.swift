@@ -12,7 +12,6 @@ struct CodeBlock: View {
     @State private var isOpen: Bool?
     @State private var isSaving = false
     @State private var showsPreview = false
-    @State private var isCopied = false
 
     private static let collapsedLines = 8
 
@@ -29,14 +28,7 @@ struct CodeBlock: View {
                     button("Preview", "eye") { showsPreview = true }
                 }
                 button("Save", "square.and.arrow.down") { isSaving = true }
-                button("Copy Code", isCopied ? "checkmark" : "square.on.square") {
-                    Clipboard.copy(code)
-                    isCopied = true
-                    Task {
-                        try? await Task.sleep(for: .seconds(1.5))
-                        isCopied = false
-                    }
-                }
+                CopyButton(title: "Copy Code") { Clipboard.copy(code) }
             }
             .padding(.leading, 14)
             .padding(.trailing, 6)
@@ -70,15 +62,7 @@ struct CodeBlock: View {
     }
 
     private func button(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol, action: action)
-            .labelStyle(.iconOnly)
-            .font(.footnote)
-            .frame(width: 32, height: 32)
-            .contentShape(.circle)
-            .buttonStyle(Springy())
-            .padding(3)
-            .foregroundStyle(.secondary)
-            .contentTransition(.symbolEffect(.replace))
+        Button(title, systemImage: symbol, action: action).modifier(SmallIcon())
     }
 
     private static func suffix(_ language: String) -> String {
@@ -88,6 +72,40 @@ struct CodeBlock: View {
         ]
         let name = language.lowercased()
         return names[name] ?? (name.allSatisfy { $0.isLetter || $0.isNumber } ? name : "txt")
+    }
+}
+
+/// A small icon on code or a table
+private struct SmallIcon: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .labelStyle(.iconOnly)
+            .font(.footnote)
+            .frame(width: 32, height: 32)
+            .contentShape(.circle)
+            .buttonStyle(Springy())
+            .padding(3)
+            .foregroundStyle(.secondary)
+            .contentTransition(.symbolEffect(.replace))
+    }
+}
+
+/// Shows for a moment that it was copied
+struct CopyButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var isCopied = false
+
+    var body: some View {
+        Button(title, systemImage: isCopied ? "checkmark" : "square.on.square") {
+            action()
+            isCopied = true
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                isCopied = false
+            }
+        }
+        .modifier(SmallIcon())
     }
 }
 
@@ -123,7 +141,7 @@ private struct CodeText: View {
                 }
                 .padding(14)
             } else {
-                Group { if selectsText { SelectedText(text: TextMaker.code(text, size: size)) } else { Text(text).font(font).lineSpacing(3) } }
+                Group { if selectsText { SelectedText(text: TextMaker.code(text, size: size), isCode: true) } else { Text(text).font(font).lineSpacing(3) } }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(14)
             }
         } else {
@@ -137,7 +155,7 @@ private struct CodeText: View {
                         .padding(.leading, 12)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Group { if selectsText { SelectedText(text: TextMaker.code(text, size: size)) } else { Text(text).font(font).lineSpacing(3) } }.fixedSize().padding(14)
+                    Group { if selectsText { SelectedText(text: TextMaker.code(text, size: size), isCode: true) } else { Text(text).font(font).lineSpacing(3) } }.fixedSize().padding(14)
                 }
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             }

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The ghost in a temporary chat</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--outside:#1a1a1c;--page:#000;--text:#fff;--soft:#8e8e93;--faint:#5b5b60;--box:#1c1c1e;--line:#38383a;--got:#262629;--sent:#0a84ff;--chip:#2c2c2e}
+:root.light{--outside:#dcdce1;--page:#fff;--text:#000;--soft:#6c6c71;--faint:#a9a9af;--box:#f2f2f7;--line:#d1d1d6;--got:#e9e9eb;--sent:#007aff;--chip:#fff}
+body{margin:0;background:var(--outside);color:var(--text);font:17px/22px -apple-system,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 12px 20px}
+button,textarea{font:inherit;color:inherit;border:0;background:none;padding:0}button{cursor:pointer}
+button:focus-visible{outline:2px solid var(--sent);outline-offset:2px}
+#phone{width:min(390px,100%);height:clamp(420px,calc(100dvh - 170px),800px);background:var(--page);border:1px solid var(--line);border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;gap:8px;padding:14px 14px 8px;position:relative;z-index:3}
+.round{width:44px;height:44px;border-radius:22px;background:var(--box);display:grid;place-items:center;flex:none}
+.round svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#who{height:44px;border-radius:22px;background:var(--box);display:flex;align-items:center;gap:9px;padding:0 16px 0 5px;font-size:15px;font-weight:600;margin-right:auto}
+#who i{width:34px;height:34px;border-radius:17px;background:var(--chip);display:grid;place-items:center;font-style:normal}
+#chat{flex:1;min-height:0;position:relative}
+#rows{position:absolute;inset:0;overflow-y:auto;padding:8px 14px 12px;display:flex;flex-direction:column;gap:8px}
+#rows::before{content:"";margin-top:auto}
+.b{max-width:78%;padding:9px 14px;border-radius:20px;overflow-wrap:anywhere;white-space:pre-wrap;flex:none}
+.me{align-self:flex-end;background:var(--sent);color:#fff}.it{align-self:flex-start;background:var(--got)}
+.dots{display:flex;gap:5px;padding:14px}.dots i{width:7px;height:7px;border-radius:4px;background:var(--soft);animation:dot 1.1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,60%,100%{opacity:.35}30%{opacity:1}}
+#sign{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none;color:var(--faint)}
+#label{font-size:15px;transition:opacity .25s}
+#ghost{width:56px;height:68px;overflow:visible}
+#ghost .out{fill:currentColor;fill-rule:evenodd}
+#ghost .eye{fill:currentColor}#ghost .line{fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+#box{margin:0 10px 6px;background:var(--box);border-radius:26px;padding:11px 8px 8px 16px;position:relative;z-index:3}
+#text{display:block;width:100%;resize:none;outline:0;height:22px;max-height:110px;line-height:22px;padding-right:8px}
+#text::placeholder{color:var(--soft)}
+#low{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+#pill{background:var(--chip);border-radius:15px;padding:4px 11px;font-size:13px;margin-left:-6px}
+#send{width:36px;height:36px;border-radius:18px;background:var(--sent);color:#fff;display:grid;place-items:center;transition:opacity .2s}#send:disabled{opacity:.35;cursor:default}
+#send svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#foot{font-size:11px;line-height:14px;color:var(--soft);text-align:center;padding-bottom:12px}
+#mirror{position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:22px;left:0;top:0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:520px}
+.tools button{height:36px;padding:0 14px;border-radius:18px;background:var(--chip);font-size:14px}
+.tools button[aria-pressed=true]{background:var(--sent);color:#fff}
+</style>
+</head>
+<body>
+<div id="phone">
+  <div id="bar">
+    <button class="round" aria-label="Conversation list" disabled><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="4"/><path d="M9.5 4.5v15"/></svg></button>
+    <div id="who"><i>A</i>Assistant</div>
+    <button class="round" id="temp" aria-label="Temporary Chat"><svg viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-1.8L14.3 20 12 18.2 9.700 20l-2.400-1.800z"/><path d="M9.700 10.500v1M14.300 10.500v1"/></svg></button>
+    <button class="round" id="new" aria-label="New conversation"><svg viewBox="0 0 24 24"><path d="M19 13v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4"/><path d="M10 14l.6-2.800L18.400 3.400a1.500 1.500 0 0 1 2.200 2.200L12.800 13.400z"/></svg></button>
+  </div>
+  <div id="chat">
+    <div id="rows"></div>
+    <div id="sign">
+      <svg id="ghost" viewBox="9 -77 69 83" aria-hidden="true"><g id="all">
+        <path class="out" d="M9.000 -42.500C9.000 -61.499 24.401 -76.900 43.400 -76.900C62.399 -76.900 77.800 -61.499 77.800 -42.500C77.800 -31.232 77.800 -19.963 77.800 -8.695C77.800 -0.634 71.577 5.900 63.900 5.900C59.595 5.900 57.955 -2.100 53.650 -2.100C49.345 -2.100 47.705 5.900 43.400 5.900C39.095 5.900 37.455 -2.100 33.150 -2.100C28.845 -2.100 27.205 5.900 22.900 5.900C15.223 5.900 9.000 -0.634 9.000 -8.695C9.000 -19.963 9.000 -31.232 9.000 -42.500Z M15.800 -42.500C15.800 -31.390 15.800 -20.281 15.800 -9.171C15.800 -5.054 18.979 -1.716 22.900 -1.716C27.205 -1.716 28.845 -9.172 33.150 -9.172C37.455 -9.172 39.095 -1.716 43.400 -1.716C47.705 -1.716 49.345 -9.172 53.650 -9.172C57.955 -9.172 59.595 -1.716 63.900 -1.716C67.821 -1.716 71.000 -5.054 71.000 -9.171C71.000 -20.281 71.000 -31.390 71.000 -42.500C71.000 -57.743 58.643 -70.100 43.400 -70.100C28.157 -70.100 15.800 -57.743 15.800 -42.500Z"/>
+        <g id="face"><ellipse class="eye" id="e1"/><ellipse class="eye" id="e2"/><path class="line" id="h1"/><path class="line" id="h2"/></g>
+      </g></svg>
+      <div id="label">Temporary Chat</div>
+    </div>
+  </div>
+  <div id="box">
+    <textarea id="text" rows="1" placeholder="Message" aria-label="Message"></textarea>
+    <div id="mirror"></div>
+    <div id="low"><span id="pill">Model</span><button id="send" aria-label="Send" disabled><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button></div>
+  </div>
+  <div id="foot">AI can make mistakes · $3.98 left</div>
+</div>
+<div class="tools" id="moods" aria-label="Show a mood"></div>
+<div class="tools">
+  <button id="slow" aria-pressed="false">Slow motion</button><button id="still" aria-pressed="false">Reduce Motion</button><button id="light" aria-pressed="false">Light mode</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const text = $('text'), rows = $('rows'), ghost = $('ghost'), sign = $('sign'), label = $('label');
+/* The eyes. wide and open: their size. slant: their upper ends lean towards each other, in degrees. happy: eyes as arcs. tilt: of the whole ghost */
+const moods = {
+  calm:      {wide: 1,    open: 1,    slant: 0,  happy: 0, tilt: 0,  down: 0},
+  worried:   {wide: 1.05, open: 1.1,  slant: 24, happy: 0, tilt: -5, down: 0},
+  surprised: {wide: 1.5,  open: 1.35, slant: 0,  happy: 0, tilt: 0,  down: -2},
+  bored:     {wide: 1.15, open: 0.32, slant: 0,  happy: 0, tilt: 6,  down: 1},
+  beaming:   {wide: 1,    open: 1,    slant: 0,  happy: 1, tilt: 0,  down: 0},
+  sad:       {wide: 1.3,  open: 0.5,  slant: -30, happy: 0, tilt: 4,  down: 5},
+};
+const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+let still = motionQuery.matches, speed = 1, temporary = true, busy = false;
+let mood = 'calm', shown = null, moodEnds = 0, idle = 0, clock = 0, last = performance.now();
+let face = {...moods.calm, x: 0, y: 0}, blink = 0, nextBlink = 2.5, again = false;
+let lift = 0, fade = 1, stretch = 1, reply = 0, run = 0;
+
+const wait = s => new Promise(r => setTimeout(r, s * 1000 / speed));
+function feel(name, seconds) { mood = name; moodEnds = clock + seconds; }
+
+function caret() {
+  const m = $('mirror'), style = getComputedStyle(text);
+  m.style.width = text.clientWidth - parseFloat(style.paddingRight) + 'px';
+  m.textContent = text.value.slice(0, text.selectionEnd);
+  const mark = document.createElement('span'); mark.textContent = '\u200b'; m.append(mark);
+  const field = text.getBoundingClientRect();
+  return {x: field.left + mark.offsetLeft, y: field.top + mark.offsetTop - text.scrollTop + 11};
+}
+
+function draw(now) {
+  const dt = Math.min(0.05, (now - last) / 1000) * speed; last = now; clock += dt; idle += dt;
+  let name = shown || (clock < moodEnds ? mood : idle > 7 ? 'bored' : 'calm');
+  if (still) name = 'calm';
+  const goal = {...moods[name], x: 0, y: 0};
+  if (!still && !busy && name !== 'bored' && document.activeElement === text) {
+    const g = ghost.getBoundingClientRect(), c = caret(), dx = c.x - g.left - g.width / 2, dy = c.y - g.top - g.height / 2, far = Math.hypot(dx, dy) || 1;
+    goal.x = 5 * dx / far * Math.min(1, Math.abs(dx) / 60); goal.y = 4 * dy / far;
+  } else if (name === 'bored' && !still) goal.x = 4 * Math.sin(clock * 0.7);
+  const pull = still ? 1 : 1 - Math.exp(-dt * 13);
+  for (const k in goal) face[k] += (goal[k] - face[k]) * pull;
+
+  nextBlink -= dt;
+  if (nextBlink <= 0) { blink = 0.16; again = !again && Math.random() < 0.25; nextBlink = again ? 0.28 : 2.5 + Math.random() * 3.5; }
+  blink = Math.max(0, blink - dt);
+  const lid = still || !blink ? 1 : Math.max(0.08, Math.abs(blink / 0.08 - 1));
+  const eye = Math.max(0.5, 6.2 * face.open * lid), arc = face.happy;
+  for (const [e, h, cx] of [['e1', 'h1', 32.9], ['e2', 'h2', 53.9]]) {
+    $(e).setAttribute('cx', cx); $(e).setAttribute('cy', -43); $(e).setAttribute('rx', 4.3 * face.wide); $(e).setAttribute('ry', eye);
+    $(e).setAttribute('transform', `rotate(${(cx < 43 ? 1 : -1) * face.slant} ${cx} -43)`);
+    $(e).style.opacity = arc > 0.5 ? 0 : 1; $(h).style.opacity = arc > 0.5 ? 1 : 0;
+    $(h).setAttribute('d', `M${cx - 5.5} -40.500Q${cx} -49 ${cx + 5.5} -40.500`);
+  }
+  $('face').setAttribute('transform', `translate(${face.x} ${face.y + face.down})`);
+  const bob = still ? 0 : 3 * Math.sin(clock * 1.9);
+  ghost.style.transform = `translateY(${bob + lift}px) rotate(${face.tilt}deg) scale(${1 / Math.sqrt(stretch)},${stretch})`;
+  ghost.style.opacity = fade;
+  requestAnimationFrame(draw);
+}
+
+function animate(seconds, step) {
+  const mine = run;
+  return new Promise(done => {
+    let t = 0, before = performance.now();
+    const go = now => { if (mine !== run) return done(); t += (now - before) / 1000 * speed; before = now; step(Math.min(1, t / seconds)); t < seconds ? requestAnimationFrame(go) : done(); };
+    requestAnimationFrame(go);
+  });
+}
+
+function resize() { text.style.height = '22px'; text.style.height = Math.min(110, text.scrollHeight) + 'px'; $('send').disabled = !text.value.trim(); }
+let before = '';
+text.addEventListener('input', () => {
+  const now = text.value; idle = 0; show(null);
+  if (now.length < before.length) feel('worried', 1.1);
+  else if (/!\s*$/.test(now) || (now.length > 140 && before.length <= 140)) feel('surprised', 1.4);
+  else if (mood !== 'surprised') moodEnds = 0;
+  before = now; resize();
+});
+text.addEventListener('focus', () => idle = 0);
+text.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); send(); } });
+$('send').onclick = send;
+
+function bubble(words, kind) { const b = document.createElement('div'); b.className = 'b ' + kind; b.textContent = words; rows.append(b); rows.scrollTop = 1e6; return b; }
+
+async function send() {
+  const words = text.value.trim(); if (!words || busy) return;
+  const field = text.getBoundingClientRect(), first = !rows.children.length; show(null);
+  text.value = before = ''; resize();
+  const b = bubble(words, 'me'), to = b.getBoundingClientRect();
+  if (!still) b.animate([{transform: `translate(${field.left - 14 - to.left}px,${field.top - 9 - to.top}px)`, opacity: .3}, {transform: 'none', opacity: 1}], {duration: 460 / speed, easing: 'cubic-bezier(.2,.9,.25,1)'});
+  if (first) leave();
+  clearTimeout(reply);
+  const d = document.createElement('div');
+  reply = setTimeout(() => {
+    d.className = 'b it dots'; d.innerHTML = '<i></i><i></i><i></i>'; rows.append(d); rows.scrollTop = 1e6;
+    reply = setTimeout(() => { d.remove(); bubble('This is a made-up reply. Tap New conversation at the top right to close the temporary chat.', 'it'); }, 1100 / speed);
+  }, 600 / speed);
+}
+
+/* Beams, ducks a little, and is gone */
+async function leave() {
+  label.style.opacity = 0;
+  if (still) { sign.style.visibility = 'hidden'; return; }
+  busy = true; show('beaming'); const mine = ++run;
+  await animate(.24, t => stretch = 1 - .14 * Math.sin(t * Math.PI / 2));
+  const way = ghost.getBoundingClientRect().bottom - $('phone').getBoundingClientRect().top + 20;
+  await animate(.5, t => { lift = -way * t * t * t; stretch = .86 + .34 * Math.min(1, t * 2); fade = t < .75 ? 1 : 1 - (t - .75) * 4; });
+  if (mine === run) { sign.style.visibility = 'hidden'; busy = false; show(null); }
+}
+
+/* The chat behind it is there and can be used at once */
+async function close_() {
+  clearTimeout(reply); const old = [...rows.children], hadMessages = old.length > 0, mine = ++run;
+  text.value = before = ''; resize();
+  const area = $('chat').getBoundingClientRect();
+  if (hadMessages && !still) {
+    old.map(b => [b, b.getBoundingClientRect()]).forEach(([b, r], i) => {
+      const c = b.cloneNode(true); c.className += ' going';
+      Object.assign(c.style, {position: 'absolute', left: r.left - area.left + 'px', top: r.top - area.top + 'px', width: r.width + 'px', maxWidth: 'none', pointerEvents: 'none'});
+      $('chat').append(c);
+      c.animate([{transform: 'none', opacity: 1, filter: 'blur(0)'}, {transform: `translate(${i % 2 ? 9 : -9}px,-70px) scale(.96)`, opacity: 0, filter: 'blur(5px)'}], {duration: 750 / speed, delay: i * 60 / speed, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'both'}).onfinish = () => c.remove();
+    });
+  }
+  rows.replaceChildren(); temporary = false;
+  if (still) { normal(); return; }
+  busy = true; sign.style.visibility = 'visible'; label.style.opacity = 0; stretch = 1; lift = hadMessages ? 24 : 0; fade = hadMessages ? 0 : 1; show('sad');
+  if (hadMessages) await animate(.25, t => { fade = t; });
+  const from = lift;
+  await animate(1.15, t => { lift = from - 170 * t * t; fade = t < .35 ? 1 : 1 - (t - .35) / .65; });
+  if (mine === run) { busy = false; show(null); normal(); }
+}
+function normal() { lift = 0; stretch = 1; fade = 1; ghost.style.display = 'none'; label.textContent = 'New chat'; label.style.opacity = 1; sign.style.visibility = 'visible'; }
+function begin() {
+  run++; clearTimeout(reply); rows.replaceChildren(); document.querySelectorAll('.going').forEach(e => e.remove()); temporary = true; busy = false; lift = 0; stretch = 1; idle = 0; moodEnds = 0; show(null);
+  ghost.style.display = ''; label.textContent = 'Temporary Chat'; label.style.opacity = 1; sign.style.visibility = 'visible'; fade = 1;
+}
+$('temp').onclick = begin;
+$('new').onclick = () => { if (temporary) close_(); else { rows.replaceChildren(); clearTimeout(reply); normal(); } };
+
+function show(name) { shown = name; document.querySelectorAll('#moods button').forEach(b => b.setAttribute('aria-pressed', !busy && b.dataset.m === name)); }
+for (const m of Object.keys(moods)) {
+  const b = document.createElement('button'); b.dataset.m = m; b.textContent = m[0].toUpperCase() + m.slice(1); b.setAttribute('aria-pressed', false);
+  b.onclick = () => { const off = shown === m; begin(); show(off ? null : m); }; $('moods').append(b);
+}
+const toggle = (id, f) => $(id).onclick = () => { const on = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', on); f(on); };
+toggle('slow', on => speed = on ? .25 : 1); toggle('still', on => still = on); toggle('light', on => document.documentElement.classList.toggle('light', on));
+$('still').setAttribute('aria-pressed', still);
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

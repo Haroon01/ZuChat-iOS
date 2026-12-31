@@ -64,6 +64,20 @@ struct MarkdownTests {
         ])
     }
 
+    @Test func copyingATable() throws {
+        guard case .table(let table)? = blocks("| City | *People* |\n|:--|--:|\n| Leeds & [York](https://a.b/?c=1&d=2) | **812,000** |\n| a<br>b | $x$ |\n| Bath |").first else { throw APIError("No table") }
+        #expect(table.tabbed == "City\tPeople\nLeeds & York\t812,000\na b\t$x$\nBath\t")
+        #expect(table.html.contains("<th>City</th><th style=\"text-align:right\"><i>People</i></th>"))
+        #expect(table.html.contains("<td>Leeds &amp; <a href=\"https://a.b/?c=1&amp;d=2\">York</a></td><td style=\"text-align:right\"><b>812,000</b></td>"))
+        #expect(table.html.contains("<td>a<br>b</td>"))
+    }
+
+    @Test func quoting() {
+        #expect(Markdown.quoting("One\n\nTwo\n", "Why?") == "> One\n>\n> Two\n\nWhy?")
+        #expect(Markdown.quoting("One", "") == "> One")
+        #expect(blocks(Markdown.quoting("One", "Why?")) == [.quote([.paragraph([Run("One")])]), .paragraph([Run("Why?")])])
+    }
+
     @Test func details() {
         #expect(blocks("<details>\n<summary>More <b>here</b></summary>\n\n- a\n\n</details>\n\nend") == [
             .details([Run("More here")], [.list(start: nil, [.init(blocks: [.paragraph([Run("a")])])])]),

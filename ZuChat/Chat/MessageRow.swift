@@ -53,7 +53,7 @@ struct MessageRow: View {
                 }
                 // A reply that is still growing would move under its own menu
                 .modifier(Lifted(id: node.id, isWriting: isWriting, color: isUser ? theme.bubble : display.replyBubble ? theme.reply : theme.background,
-                                 height: node.messages.count > 1 ? 530 : 400, long: { longMenu(message) }) { if hasMenu { menu(message) } })
+                                 height: (node.messages.count > 1 ? 530 : 400) + (isUser ? 0 : 44), long: { longMenu(message) }) { if hasMenu { menu(message) } })
                 .padding(isUser ? .leading : .trailing, isUser ? 56 : display.replyBubble ? 24 : 0)
                 if !message.citations.isEmpty { Citations(citations: message.citations) }
                 if !session.isRunning, let failure = engine.failedReply(in: session.id), failure.nodeID == node.id {
@@ -156,13 +156,19 @@ struct MessageRow: View {
                     bubble(isUser: true, isWide: shown.count > 400, hasTail: isLast) { MarkdownView(text: shown).environment(\.selectsText, isSelecting) }
                         .modifier(Landing(id: node.id))
                         .gesture(TapGesture().onEnded { edit() }, isEnabled: !isSelecting)
-                } else if display.replyBubble, !isInside {
-                    let texts = Markdown.paragraphs(shown)
-                    ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
-                        bubble(isUser: false, isWide: text.count > 400, hasTail: isLast && index == texts.count - 1) { MarkdownView(text: text, isWriting: isGrowing, isFelt: true).environment(\.selectsText, isSelecting) }
-                    }
                 } else {
-                    MarkdownView(text: shown, isWriting: isGrowing, isFelt: true).environment(\.selectsText, isSelecting)
+                    Group {
+                        if display.replyBubble, !isInside {
+                            let texts = Markdown.paragraphs(shown)
+                            ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
+                                bubble(isUser: false, isWide: text.count > 400, hasTail: isLast && index == texts.count - 1) { MarkdownView(text: text, isWriting: isGrowing, isFelt: true).environment(\.selectsText, isSelecting) }
+                            }
+                        } else {
+                            MarkdownView(text: shown, isWriting: isGrowing, isFelt: true).environment(\.selectsText, isSelecting)
+                        }
+                    }
+                    // Past the menu, straight to the paragraph
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { select(afterMenu: false) }, isEnabled: hasMenu)
                 }
             case .image(let url): PictureTile(url: url).frame(maxWidth: 300, alignment: isUser ? .trailing : .leading)
             case .video, .audio, .document: FileChip(part: part)
@@ -210,11 +216,16 @@ struct MessageRow: View {
         let model = engine.model(message.modelID)?.title ?? ModelName.title(slug: message.modelSlug, name: message.modelName)
         var result = [Entries(title: [message.createdAt.formatted(date: .abbreviated, time: .shortened), message.role == .assistant ? model : nil].compactMap { $0 }.joined(separator: " · "), items: [
             Entry(title: "Copy", symbol: "doc.on.doc") { copy(message) },
-            Entry(title: "Select and Copy", symbol: "character.cursor.ibeam", isOff: message.text.isBlank) {
-                guard let scroll else { return }
+            Entry(title: "Select and Copy", symbol: "character.cursor.ibeam", isOff: message.text.isBlank) { select() },
+        ] + (message.role == .assistant ? [
+            Entry(title: "Quote", symbol: "text.quote", isOff: message.text.isBlank || app.editing != nil) {
                 isSelecting = true
-                scroll.selects(in: node.id) { isSelecting = false }
+                scroll?.reads {
+                    isSelecting = false
+                    if let text = $0 { quote(text) }
+                }
             },
+        ] : []) + [
             Entry(title: "Edit", symbol: "pencil", action: edit),
             Entry(title: "Regenerate", symbol: "arrow.clockwise", isOff: session.isRunning) { engine.regenerate(message.id, in: session) },
         ] + (session.isTemporary ? [] : [
@@ -259,6 +270,15 @@ struct MessageRow: View {
         Clipboard.copy(message.text)
         app.confirm()
     }
+
+    /// Afterwards for a paragraph that was held, and at once for one that was tapped twice
+    private func select(afterMenu: Bool = true) {
+        guard let scroll else { return }
+        isSelecting = true
+        scroll.selects(in: node.id, afterMenu: afterMenu, onQuote: node.message.role == .assistant && app.editing == nil ? quote : nil) { isSelecting = false }
+    }
+
+    private func quote(_ text: String) { withAnimation(.snappy) { session.quote = text } }
 
     private func edit() {
         guard !session.isRunning else { return }

@@ -62,8 +62,59 @@ public indirect enum Block: Sendable, Hashable {
     case rule
 }
 
+extension Block.Table {
+    /// For spreadsheets and plain text: a line for each row, with tabs between its cells
+    public var tabbed: String {
+        ([header] + rows).map { row in
+            columns.map { cell(row, $0).map(\.plain).joined().split(whereSeparator: \.isWhitespace).joined(separator: " ") }.joined(separator: "\t")
+        }.joined(separator: "\n")
+    }
+
+    /// For notes and documents, which make a table of their own from it
+    public var html: String {
+        func line(_ row: [[Run]], _ tag: String) -> String {
+            "<tr>" + columns.map { column in
+                let side = switch alignments.indices.contains(column) ? alignments[column] : .leading {
+                case .leading: ""
+                case .center: " style=\"text-align:center\""
+                case .trailing: " style=\"text-align:right\""
+                }
+                return "<\(tag)\(side)>\(cell(row, column).map(\.html).joined())</\(tag)>"
+            }.joined() + "</tr>"
+        }
+        return "<meta charset=\"utf-8\"><table><thead>\(line(header, "th"))</thead><tbody>\(rows.map { line($0, "td") }.joined())</tbody></table>"
+    }
+
+    private var columns: Range<Int> { 0..<max(alignments.count, 1) }
+    private func cell(_ row: [[Run]], _ column: Int) -> [Run] { row.indices.contains(column) ? row[column] : [] }
+}
+
+private extension Run {
+    /// Marks of sources say nothing outside of the chat
+    var isSource: Bool { link != nil && text.hasPrefix("citation,") }
+    var plain: String { isSource ? "" : isMath ? "$\(text)$" : text }
+
+    var html: String {
+        guard !isSource else { return "" }
+        func safe(_ text: String) -> String {
+            text.replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;").replacing("\"", with: "&quot;")
+        }
+        var result = safe(plain).replacing("\n", with: "<br>")
+        for (mark, tag) in [(Style.code, "code"), (.sub, "sub"), (.sup, "sup"), (.underline, "u"), (.strike, "s"), (.italic, "i"), (.bold, "b")] where style.contains(mark) {
+            result = "<\(tag)>\(result)</\(tag)>"
+        }
+        return link.map { "<a href=\"\(safe($0))\">\(result)</a>" } ?? result
+    }
+}
+
 public struct Markdown: Sendable, Hashable {
     public var blocks: [Block]
+
+    /// The text as a quote, with what is said about it below
+    public static func quoting(_ quote: String, _ text: String) -> String {
+        let lines = quote.trimmingCharacters(in: .newlines).split(separator: "\n", omittingEmptySubsequences: false).map { $0.isEmpty ? ">" : "> \($0)" }
+        return (lines.joined(separator: "\n") + "\n\n" + text).trimmingCharacters(in: .newlines)
+    }
 
     public init(_ text: String, maths: Bool = true, quotes: Bool = false) {
         var reader = Reader(maths: maths, quotes: quotes)

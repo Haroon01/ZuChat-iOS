@@ -8,7 +8,7 @@ extension Assistant {
         guard ["chara_card_v2", "chara_card_v3"].contains(spec) else { throw APIError("Unsupported card type: \(spec)") }
         let card = json["data"]
         guard let name = card["name"].string?.nonBlank else { throw APIError("The character card has no name") }
-        self.init(name: name)
+        self = .new(name)
         func section(_ title: String, _ key: String) -> String { "## \(title)\n\(card[key].string?.nonBlank ?? "Empty")" }
         systemPrompt = ([
             "You are roleplaying as \(name).", card["system_prompt"].string?.nonBlank,

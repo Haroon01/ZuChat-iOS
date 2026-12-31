@@ -148,6 +148,8 @@ enum Demo {
         try save("Rainfall chart", [Node(.user("Chart the rainfall in Leeds and London")), Node(reply([Part(.tool(chart)), .text("Leeds is wetter in every month.")]))], days: 1)
         let asks = ToolCall(id: "c", name: LocalTools.askUser, input: #"{"questions":[{"id":"q1","question":"Which budget do you have in mind?","options":["Under £500","£500 to £1,000","More"],"selection_type":"single"}]}"#, approval: .pending)
         try save("Choosing a laptop", [Node(.user("Help me choose a laptop")), Node(reply([Part(.tool(asks))]))], days: 1.1)
+        let many = ToolCall(id: "d", name: LocalTools.askUser, input: #"{"questions":[{"id":"q1","question":"Where to?","options":["The coast","The mountains"],"selection_type":"single"},{"id":"q2","question":"What do you like?","options":["Walking","Museums","Good food"],"selection_type":"multi"},{"id":"q3","question":"Is a car all right?","options":["Yes","No"],"selection_type":"single","allow_other":false},{"id":"q4","question":"Anything else?"}]}"#, approval: .pending)
+        try save("Planning a holiday", [Node(.user("Plan a holiday for me")), Node(reply([Part(.tool(many))]))], days: 1.2)
         try save("Pancakes for four", [Node(.user("Pancakes for four people")), Node(reply([.text("200 g plain flour, 4 eggs, 500 ml milk and a pinch of salt.")]))], days: 0.5, assistant: cook.id)
         if CommandLine.arguments.contains("--private") {
             try save("Hidden rainfall", [Node(.user("A secret about rainfall")), Node(reply([.text("Nobody will hear of it.")]))], days: 0.5, assistant: diary.id)

@@ -101,7 +101,7 @@ struct AddAssistantSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     let onAdd: (Assistant) -> Void
-    @State private var assistant = Assistant()
+    @State private var assistant = Assistant.new()
     @State private var imports = false
     @State private var error: String?
     @FocusState private var isFocused: Bool

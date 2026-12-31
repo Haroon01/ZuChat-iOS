@@ -54,6 +54,15 @@ public enum Prompts {
         This summary is being written in the middle of your work on the user's latest request, because the context is almost full. Right after it you will continue that work with only the summary as context, and the user will not see or answer anything in between. In "Current State", state exactly which steps are already done, which remain, and the very next action to take, so the work resumes without repeating finished steps.
         """#
 
+    /// For assistants that can use the tool for it
+    public static let askUser = """
+        <asking_the_user>
+        When you need details, a choice or a confirmation from the user before you can do what was asked, call the ask_user tool. \
+        Do not write such questions in your reply. Ask everything you need in one call, with options to choose from where you can offer sensible ones. \
+        Do not ask what you can work out yourself or what makes no real difference to the result.
+        </asking_the_user>
+        """
+
     public static let memoryFormat = #"""
         <memory_format>
         ## File structure

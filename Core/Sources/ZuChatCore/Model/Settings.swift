@@ -65,6 +65,12 @@ public struct Assistant: JSONBacked, Identifiable {
     public var raw: JSON
     public init(raw: JSON) { self.raw = raw }
     public init(name: String = "", id: ID = newID()) { raw = ["id": .string(id), "name": .string(name)] }
+    /// One that did not exist before. It can ask questions, which those made earlier only do when it was turned on.
+    public static func new(_ name: String = "", id: ID = newID()) -> Assistant {
+        var assistant = Assistant(name: name, id: id)
+        assistant.localTools = [.time, .askUser]
+        return assistant
+    }
 
     public var id: ID { get { raw["id", default: ""] } set { raw["id", default: ""] = newValue } }
     /// nil follows the default chat model
@@ -160,9 +166,9 @@ public struct Assistant: JSONBacked, Identifiable {
 
     public static let defaultID: ID = "0950e2dc-9bd5-4801-afa3-aa887aa36b4e"
     public static let builtIn: [Assistant] = [
-        Assistant(name: "", id: defaultID),
+        .new(id: defaultID),
         {
-            var assistant = Assistant(name: "Sample Assistant", id: "3d47790c-c415-4b90-9388-751128adb0a0")
+            var assistant = Assistant.new("Sample Assistant", id: "3d47790c-c415-4b90-9388-751128adb0a0")
             assistant.systemPrompt = """
                 You are a helpful assistant, called {{char}}, based on model {{model_name}}.
 

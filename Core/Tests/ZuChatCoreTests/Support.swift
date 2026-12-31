@@ -94,6 +94,8 @@ func testSettings(_ model: ID = "test/model") -> Settings {
     settings.chatModelID = model
     settings.fastModelID = model
     settings.autoTitle = false
+    // Without the questions, which come with instructions of their own
+    for i in settings.assistants.indices { settings.assistants[i].localTools = [.time] }
     return settings
 }
 

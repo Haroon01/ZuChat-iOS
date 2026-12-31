@@ -7,10 +7,51 @@ final class UseTests: Walk {
         openDrawer()
         tap("Choosing a laptop")
         tap("Under £500")
-        tap("Send Answers")
+        tap("Send Answer")
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5) || app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'made-up reply'")).firstMatch.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 5)
         picture("use 1 answered")
+    }
+
+    /// One card after the other, there and back, and nothing is sent before the last one
+    @MainActor func testAnsweringManyQuestions() {
+        start("--light")
+        openDrawer()
+        tap("Planning a holiday")
+        XCTAssertTrue(app.staticTexts["1 of 4"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["What do you like?"].exists)
+        picture("use 1b first question")
+        tap("The coast")
+        XCTAssertTrue(app.staticTexts["2 of 4"].waitForExistence(timeout: 5), "A choice does not go on")
+        XCTAssertFalse(app.buttons["Next"].isEnabled)
+        tap("Museums")
+        tap("Walking")
+        tap("Something else…")
+        let field = app.textFields["Answer"].exists ? app.textFields["Answer"] : app.textViews["Answer"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        field.tap()
+        field.typeText("Trains")
+        picture("use 1c something else")
+        tap("Next")
+        XCTAssertTrue(app.staticTexts["3 of 4"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Something else…"].exists, "It takes no typed answer")
+        tap("Back")
+        XCTAssertTrue(app.staticTexts["2 of 4"].waitForExistence(timeout: 5))
+        tap("Next")
+        tap("Skip")
+        XCTAssertTrue(app.staticTexts["4 of 4"].waitForExistence(timeout: 5))
+        tap("Skip")
+        XCTAssertTrue(app.staticTexts["Your Answers"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Walking, Museums, Trains'")).firstMatch.exists, "The answer was lost")
+        picture("use 1d all answers")
+        // One can still be changed, and leads back to the last card
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Is a car all right?'")).firstMatch.tap()
+        tap("Yes")
+        XCTAssertTrue(app.staticTexts["Your Answers"].waitForExistence(timeout: 5))
+        tap("Send Answers")
+        waitForReply()
+        picture("use 1e answered")
     }
 
     @MainActor func testVersionsAndEditing() {

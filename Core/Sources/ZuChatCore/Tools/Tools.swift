@@ -159,10 +159,12 @@ public enum LocalTools {
         name: askUser,
         description: """
             Ask the user one or more questions when you need clarification, additional information, or confirmation. \
+            The user sees them one at a time and answers them all before you get the answers, so put everything you need into one call. \
             Each question can optionally provide a list of suggested options for the user to choose from. \
-            The user may provide a free-text answer for every question, including single and multi selection questions. \
-            For multi selection questions, custom text can be combined with selected options. \
-            The answers will be returned as a JSON object mapping question IDs to the user's responses.
+            Unless allow_other is false, the user can also write an answer of their own instead of an option, \
+            or in addition to the selected ones for multi selection questions. \
+            The answers will be returned as a JSON object mapping question IDs to the user's responses. \
+            The user can skip a question. The IDs of those are listed under "skipped": do not ask them again, and go on without the answer.
             """,
         schema: .input([
             "questions": .field("array", "List of questions to ask the user", items: .input([
@@ -175,6 +177,9 @@ public enum LocalTools {
                     "Answer type: text (free text input, default), single (select one option or enter custom text), "
                         + "multi (select options and/or enter custom text)",
                     options: ["text", "single", "multi"]
+                ),
+                "allow_other": .field(
+                    "boolean", "Whether the user can write another answer than the options. Default true. Set it to false when only the options make sense, as for yes or no."
                 ),
             ], required: ["id", "question"])),
         ], required: ["questions"]),
@@ -456,25 +461,6 @@ public struct ChartData: Sendable, Hashable {
                 try check(labels.count == points.count, "\(name).values has \(points.count) items but x_axis.data has \(labels.count)")
             }
             series.append(Series(name: item["name"].string?.nonBlank ?? "Series \(i + 1)", color: color, points: points))
-        }
-    }
-}
-
-/// The questions of an ask-user call
-public struct Question: Sendable, Hashable, Identifiable {
-    public enum Kind: String, Sendable { case text, single, multi }
-    public var id: String
-    public var text: String
-    public var options: [String]
-    public var kind: Kind
-
-    public static func list(_ input: JSON) -> [Question] {
-        (input["questions"].array ?? []).enumerated().map { index, item in
-            Question(
-                id: item["id"].content ?? String(index), text: item["question"].string ?? "",
-                options: (item["options"].array ?? []).compactMap(\.content),
-                kind: Kind(rawValue: item["selection_type"].string ?? "") ?? .text
-            )
         }
     }
 }

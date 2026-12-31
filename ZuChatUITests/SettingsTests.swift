@@ -30,6 +30,51 @@ final class SettingsTests: Walk {
         picture("openrouter 3 no key")
     }
 
+    /// Over the message box, until it is closed or the amount in the settings is lower
+    @MainActor func testLowCredit() {
+        start("--light", "--broke")
+        let left = app.staticTexts["$0.62 left"], line = app.staticTexts["AI can make mistakes · $0.62 left"]
+        XCTAssertTrue(left.waitForExistence(timeout: 10), "There is no warning")
+        XCTAssertTrue(line.exists, "The line under the box does not say what is left")
+        XCTAssertTrue(app.buttons["Add Credits"].exists)
+        XCTAssertGreaterThan(line.frame.minY, app.textViews["message"].frame.maxY)
+        picture("credit 1 low")
+        app.buttons["Dismiss"].tap()
+        XCTAssertTrue(left.waitForNonExistence(timeout: 3), "The warning stayed")
+        // Not in a chat that was there before, but in a new one
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(left.exists, "It came back at once")
+        app.swipeDown(velocity: .slow)
+        picture("credit 2 line over a chat")
+        tap("New conversation")
+        XCTAssertTrue(left.waitForExistence(timeout: 3), "A new chat has no warning")
+        openDrawer()
+        tap("Settings")
+        tap("OpenRouter")
+        app.swipeUp()
+        picture("credit 3 settings")
+        app.switches["Low Credit Warning"].switches.firstMatch.tap()
+        back()
+        back()
+        XCTAssertFalse(left.exists, "It is turned off")
+        XCTAssertTrue(line.exists)
+    }
+
+    /// Not every key may read the balance
+    @MainActor func testSecretBalance() {
+        start("--light", "--secretive")
+        XCTAssertTrue(app.staticTexts["AI can make mistakes"].waitForExistence(timeout: 10))
+        openDrawer()
+        tap("Settings")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Unavailable' OR value CONTAINS 'Unavailable'")).firstMatch.waitForExistence(timeout: 5))
+        tap("OpenRouter")
+        Thread.sleep(forTimeInterval: 1)
+        picture("credit 4 unavailable")
+        XCTAssertFalse(app.switches["Low Credit Warning"].firstMatch.isEnabled)
+    }
+
     @MainActor func testAssistants() {
         start("--light")
         openDrawer()

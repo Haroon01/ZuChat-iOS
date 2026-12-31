@@ -21,6 +21,7 @@ struct ChatStage: UIViewControllerRepresentable {
         // Set once: both follow the models by themselves
         controller.rows.rootView = AnyView(part(MessageList(session: session, motion: motion, scroll: controller.scroll)))
         controller.box.rootView = AnyView(part(ChatBox(session: session, motion: motion)))
+        controller.line.rootView = AnyView(part(FinePrint()))
         controller.words = { [app, engine] text in AnyView(Hosted { SentWords(text: text) }.environment(app).environment(engine)) }
         return controller
     }
@@ -35,6 +36,8 @@ struct ChatStage: UIViewControllerRepresentable {
 final class StageController: UIViewController {
     let rows = UIHostingController(rootView: AnyView(EmptyView()))
     let box = UIHostingController(rootView: AnyView(EmptyView()))
+    /// Small print between the box and the edge of the screen
+    let line = UIHostingController(rootView: AnyView(EmptyView()))
     let scroll = ChatScroll()
     private let carrier = Carrier()
     private let label = UILabel()
@@ -60,7 +63,7 @@ final class StageController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        for host in [rows, box] {
+        for host in [rows, box, line] {
             // Where they lie is up to this controller alone
             host.safeAreaRegions = []
             host.view.backgroundColor = .clear
@@ -87,9 +90,14 @@ final class StageController: UIViewController {
         sky.clipsToBounds = false
         note.isUserInteractionEnabled = false
         note.addSubview(sign)
-        for part in [scroll, note, carrier, sky] { view.addSubview(part) }
-        rows.didMove(toParent: self)
-        box.didMove(toParent: self)
+        line.view.isUserInteractionEnabled = false
+        // The chat fades below it, and only there
+        let edge = UIScrollEdgeElementContainerInteraction()
+        edge.scrollView = scroll
+        edge.edge = .bottom
+        line.view.addInteraction(edge)
+        for part in [scroll, note, line.view!, carrier, sky] { view.addSubview(part) }
+        for host in [rows, box, line] { host.didMove(toParent: self) }
         scroll.onScroll = { [weak self] in self?.follow() }
     }
 
@@ -113,6 +121,9 @@ final class StageController: UIViewController {
             sky.frame = bounds
             note.frame = bounds
         }
+        // An iPhone with a home button has no room for it
+        line.view.isHidden = floor < 24
+        line.view.frame = CGRect(x: 0, y: bounds.height - floor - 2, width: bounds.width, height: floor + 2)
         scroll.settle(in: bounds, head: view.safeAreaInsets.top, cover: cover)
         follow()
         placeSign()
@@ -220,6 +231,7 @@ final class StageController: UIViewController {
         carrier.transform = CGAffineTransform(translationX: 0, y: -raised)
         // Stays in the middle of what is left of the page
         sign.transform = CGAffineTransform(translationX: 0, y: -raised / 2)
+        line.view.alpha = 1 - min(raised / 30, 1)
         scroll.ride(raised, glides: glides)
     }
 

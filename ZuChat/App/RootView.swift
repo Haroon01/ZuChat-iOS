@@ -31,6 +31,7 @@ struct RootView: View {
             // Once a day. Without a connection the last list stays, and the sheet with the models says so if there is none yet.
             if phase == .active {
                 Task { try? await engine.checkModels() }
+                Task { await app.credit.update() }
                 app.backups.check()
             }
         }

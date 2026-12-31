@@ -3,9 +3,9 @@ import UserNotifications
 import ZuChatCore
 
 struct SettingsPage: View {
+    @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     @State private var storage: String?
-    @State private var balance: String?
     @State private var asksNotifications = false
 
     var body: some View {
@@ -23,7 +23,7 @@ struct SettingsPage: View {
                 }
             }
             Section {
-                PageLink("OpenRouter", symbol: "cloud", value: settings.apiKey.isBlank ? "Add a key" : balance, .openRouter)
+                PageLink("OpenRouter", symbol: "cloud", value: settings.apiKey.isBlank ? "Add a key" : app.credit.isUnavailable ? "Unavailable" : app.credit.text, .openRouter)
                 PageLink("Models", symbol: "sparkles", value: engine.model(settings.chatModelID)?.title, .models)
                 PageLink("Assistants", symbol: "person.2", value: settings.assistants.count.formatted(), .assistants)
             }
@@ -37,7 +37,7 @@ struct SettingsPage: View {
             }
             Section { PageLink("About", symbol: "info", value: Bundle.main.version, .about) }
         }
-        .task(id: settings.apiKey) { balance = settings.apiKey.isBlank ? nil : try? await Balance.text(engine) }
+        .task(id: settings.apiKey) { await app.credit.update() }
         .task {
             asksNotifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
             let files = engine.store.files

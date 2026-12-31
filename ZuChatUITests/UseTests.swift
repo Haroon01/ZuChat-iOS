@@ -582,7 +582,12 @@ final class UseTests: Walk {
         Thread.sleep(forTimeInterval: 2)
         let copy = app.buttons["Copy Table"]
         for _ in 0..<5 where !(copy.exists && copy.isHittable) { app.swipeDown(velocity: .slow) }
-        Thread.sleep(forTimeInterval: 1)
+        // The diagram below it moves it once it is there
+        for _ in 0..<30 {
+            let was = copy.frame
+            Thread.sleep(forTimeInterval: 3)
+            if copy.frame == was, !app.activityIndicators.firstMatch.exists { break }
+        }
         picture("use 67 table")
         forget("table.txt")
         copy.tap()
@@ -629,10 +634,11 @@ final class UseTests: Walk {
         box.typeText("A brief long reply")
         tap("Send")
         openDrawer()
-        tap("Choosing a laptop")
-        Thread.sleep(forTimeInterval: 14)
-        openDrawer()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rainfall chart'")).firstMatch
+        tap("Choosing a laptop")
+        Thread.sleep(forTimeInterval: 1)
+        openDrawer()
+        for _ in 0..<60 where !row.label.contains("New Reply") { Thread.sleep(forTimeInterval: 1) }
         picture("use 72 unread")
         XCTAssertTrue(row.label.contains("New Reply"), "Nothing marks the new reply: \(row.label)")
         row.tap()

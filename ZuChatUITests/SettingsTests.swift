@@ -58,6 +58,9 @@ final class SettingsTests: Walk {
         app.switches["Low Credit Warning"].switches.firstMatch.tap()
         back()
         back()
+        // The list is still open over the chat
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(left.exists, "It is turned off")
         XCTAssertTrue(line.exists)
     }

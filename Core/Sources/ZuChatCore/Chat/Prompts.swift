@@ -63,6 +63,28 @@ public enum Prompts {
         </asking_the_user>
         """
 
+    static let tracked = "Lists of the user, in their own words. The date behind a line is when it was last changed."
+
+    /// For assistants that can offer changes to them
+    static let proposing = """
+        <changing_the_list>
+        When something in this chat clearly belongs in <tracked_list> or has changed there, such as an entry that is done or something new for one of its groups, offer that change with the \(Proposal.toolName) tool. \
+        Write your reply first and call the tool last. Do not mention the card or ask about it in your reply. \
+        The list is the user's: only work with the groups and the kinds of entries that are there. Never start a new group, and never note facts, preferences or anything else about the user. \
+        Offer one change at a time, only when you are sure, and none that was dismissed before. Most replies need none.
+        </changing_the_list>
+        """
+
+    static let noFollowUps = """
+        Never end a reply with a question, an offer or a suggestion of what to do next: no "Would you like…", "Do you want me to…", "Let me know if…" or anything like them, in any language. \
+        Stop when what was asked is answered. Only ask when you cannot do what was asked without the answer, and then with the ask_user tool if you have it.
+        """
+    static let lessPraise = "Do not praise or flatter the user, their questions or their ideas, and do not open with approval. Be neutral, and say plainly when something is wrong or could be better."
+    static let fewerEmoji = "Hardly ever use emoji, and never as decoration in headings or lists."
+
+    /// Without what a full review adds
+    public static let memory = [consolidationIntro, memoryFormat, consolidationWorkflow].joined(separator: "\n\n")
+
     public static let memoryFormat = #"""
         <memory_format>
         ## File structure

@@ -28,16 +28,21 @@ struct Turn: Sendable {
     }
 
     static func instructions(_ assistant: Assistant, _ chat: Chat, _ memories: [MemoryFile], _ tools: [Tool]) -> String {
-        var text = assistant.allowsChatPrompt ? chat.systemPrompt?.nonBlank ?? assistant.systemPrompt : assistant.systemPrompt
+        var text = ownPrompt(assistant, chat) ?? assistant.instructions
+        if tools.contains(where: { $0.name == Proposal.toolName }) { text += "\n\n" + Prompts.proposing }
         // A model without tools asks in its reply
         if tools.contains(where: { $0.name == LocalTools.askUser }) { text = [text.nonBlank, Prompts.askUser].compactMap(\.self).joined(separator: "\n\n") }
         guard assistant.memory else { return text }
         return text + "\n" + MemoryPrompts.chat(memories) + (chat.isTemporary ? "\n" + Prompts.temporary + "\n" : "")
     }
 
+    /// Instructions of the chat, which count instead of those of its assistant
+    private static func ownPrompt(_ assistant: Assistant, _ chat: Chat) -> String? { assistant.allowsChatPrompt ? chat.systemPrompt?.nonBlank : nil }
+
     static func tools(_ assistant: Assistant, _ chat: Chat, _ model: Model?, _ store: Store, _ device: Device) -> [Tool] {
         guard model?.can(.tool) == true else { return [] }
         var tools = LocalTools.build(assistant.localTools, on: device)
+        if !assistant.writesOwn, !chat.isTemporary, !assistant.setup.tracked.isBlank, ownPrompt(assistant, chat) == nil { tools.append(Proposal.tool(for: assistant.setup)) }
         if assistant.memory { tools += MemoryTools.build(store, bank: assistant.memoryID).filter { !chat.isTemporary || !MemoryTools.writes.contains($0.name) } }
         if assistant.recentChats { tools += [MemoryTools.recentChats(store, assistant.id), MemoryTools.search(store, [assistant.id])] }
         return tools

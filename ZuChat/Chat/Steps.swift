@@ -41,6 +41,8 @@ struct StepsView: View {
                 case .tool(let tool):
                     if tool.name == LocalTools.askUser {
                         QuestionStep(tool: tool, isCard: isCard) { engine.decide(.answered($0), tool: tool.id, in: session) }
+                    } else if tool.name == Proposal.toolName {
+                        ProposalStep(tool: tool, isCard: isCard) { engine.decide($0, tool: tool.id, in: session) }
                     } else {
                         ToolStep(tool: tool, isRunning: isWriting && !tool.isExecuted, isCard: isCard) { engine.decide($0, tool: tool.id, in: session) }
                     }
@@ -89,7 +91,7 @@ struct StepsView: View {
 }
 
 /// The whole width of the card can be tapped, also its edges
-private struct Bar: ViewModifier {
+struct Bar: ViewModifier {
     let isCard: Bool
     func body(content: Content) -> some View {
         let edge = isCard ? 14.0 : 0
@@ -103,7 +105,7 @@ private struct Bar: ViewModifier {
 }
 
 /// The line of a step: icon, title and what is on its right
-private struct StepRow<Extra: View>: View {
+struct StepRow<Extra: View>: View {
     let symbol: String
     var isRunning = false
     let title: String
@@ -276,6 +278,7 @@ private struct ToolStep: View {
         case "conversation_search": "Search history: \(input["query"].string ?? "")"
         case "calendar_query": "Query calendar events"
         case "calendar_create": "Create event: \(input["title"].string ?? "")"
+        case Proposal.toolName: ProposalStep.title(Proposal(input), Proposal.outcome(of: tool))
         case LocalTools.chart: "Display chart" + (input["title"].string.map { ": \($0)" } ?? "")
         default: "Called tool \(tool.name)"
         }

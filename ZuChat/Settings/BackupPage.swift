@@ -83,11 +83,8 @@ struct BackupPage: View {
     private func restore(_ url: URL) {
         work = "Importing…"
         Task {
-            let isOpen = url.startAccessingSecurityScopedResource()
-            defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
             do {
-                let restored = try await engine.restore(url, .init(chats: includesChats, files: includesFiles))
-                app.restored(restored.launches)
+                let restored = try await app.restore(url, .init(chats: includesChats, files: includesFiles))
                 result = "\(restored.chats) chats, \(restored.messages) messages and \(restored.files) files"
             } catch { app.say("The backup could not be restored: \(error.localizedDescription)") }
             work = nil

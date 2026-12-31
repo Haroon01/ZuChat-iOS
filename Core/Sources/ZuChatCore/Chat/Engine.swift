@@ -337,8 +337,20 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     public func decide(_ approval: Approval, tool id: ID, in session: Session) {
         guard !session.isRunning, session.chat.setApproval(approval, tool: id) else { return }
+        func message() -> Message? { session.chat.messages.first { $0.tools.contains { $0.id == id } } }
+        if let tool = message()?.tools.first(where: { $0.id == id }), tool.name == Proposal.toolName { session.chat.finish(id, with: Proposal.answer(settle(tool, for: session.chat.assistantID))) }
         save(session)
-        if !session.chat.isAwaitingApproval { start(session) }
+        // After a change to a list there is nothing more to say
+        if !session.chat.isAwaitingApproval, message()?.endsWithProposals != true { start(session) }
+    }
+
+    /// Changes the list of the user, if they approved
+    private func settle(_ tool: ToolCall, for id: ID) -> Proposal.Outcome {
+        guard tool.approval == .approved else { return .dismissed }
+        var assistant = settings.assistant(id)
+        guard !assistant.writesOwn, let proposal = Proposal(tool.arguments), assistant.setup.apply(proposal) else { return .failed }
+        settings.update(assistant)
+        return .made
     }
 
     public func stop(_ session: Session) { session.task?.cancel() }
@@ -440,7 +452,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
             let (message, ending) = try await agent.run(history)
             show(message, in: replyNode, session)
             guard ending == .paused else {
-                if ending != .awaitingApproval { finishedTurn(session, message, canCompress: canCompress) }
+                if ending != .awaitingApproval || message.endsWithProposals { finishedTurn(session, message, canCompress: canCompress && !message.tools.contains(where: \.isPending)) }
                 return
             }
             finishMessages(session)

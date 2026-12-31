@@ -9,13 +9,17 @@ class Walk: XCTestCase {
     @MainActor func start(_ arguments: String...) { start(arguments) }
 
     @MainActor func start(_ arguments: [String]) {
+        launch(arguments)
+        XCTAssertTrue(app.buttons["Conversation list"].waitForExistence(timeout: 30))
+    }
+
+    @MainActor func launch(_ arguments: [String]) {
         app = XCUIApplication()
         app.launchArguments = ["--demo"] + arguments
         app.launchEnvironment["ZUCHAT_OUT"] = Self.out.path
         app.launchEnvironment["ZUCHAT_ANDROID"] = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "Core/Tests/ZuChatCoreTests/Fixtures/android.db").path
         app.launch()
-        XCTAssertTrue(app.buttons["Conversation list"].waitForExistence(timeout: 30))
     }
 
     /// The app writes what a picture cannot show here

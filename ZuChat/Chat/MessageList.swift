@@ -124,7 +124,7 @@ struct MessageList: View {
         .environment(\.motion, motion)
         .environment(\.chatScroll, scroll)
         .sheet(isPresented: $asksPrompt) {
-            TextEditorSheet(title: "Conversation system prompt", text: session.chat.systemPrompt ?? "", prompt: assistant.systemPrompt.nonBlank ?? "System prompt") {
+            TextEditorSheet(title: "Conversation system prompt", text: session.chat.systemPrompt ?? "", prompt: assistant.instructions.nonBlank ?? "System prompt") {
                 engine.setPrompt($0, in: session)
             }
         }

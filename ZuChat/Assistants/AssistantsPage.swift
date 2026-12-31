@@ -66,7 +66,7 @@ struct AssistantsPage: View {
             AssistantPicture(assistant: assistant, size: 46)
             VStack(alignment: .leading, spacing: 5) {
                 Text(assistant.title).font(.body.weight(.medium)).lineLimit(1)
-                if !isLocked, !assistant.systemPrompt.isBlank { Text(assistant.systemPrompt.trimmed).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
+                if !isLocked, let summary = assistant.summary { Text(summary).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
                 let names = engine.settings.tags.filter { assistant.tags.contains($0.id) }.map(\.name)
                 if assistant.memory && !isLocked || !names.isEmpty {
                     FlowLayout(spacing: 5) {

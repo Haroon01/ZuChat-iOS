@@ -87,6 +87,16 @@ public struct Assistant: JSONBacked, Identifiable {
     public var systemPrompt: String {
         get { raw["systemPrompt", default: ""] } set { raw["systemPrompt", default: ""] = newValue }
     }
+    /// The questions that the instructions are made of
+    public var setup: Setup {
+        get { raw["iosSetup", default: Setup()] } set { raw["iosSetup", default: newValue] = newValue }
+    }
+    /// The instructions are `systemPrompt`, word for word. So they are where some were written before there were questions.
+    public var writesOwn: Bool {
+        get { raw["iosWritesOwn", default: !systemPrompt.isBlank] } set { raw["iosWritesOwn", default: false] = newValue }
+    }
+    /// What is sent
+    public var instructions: String { writesOwn ? systemPrompt : setup.text }
     public var temperature: Double? {
         get { raw["temperature", as: Double.self] } set { raw["temperature", as: Double.self] = newValue }
     }
@@ -384,6 +394,16 @@ public struct Settings: JSONBacked {
     }
     public var titlePrompt: String {
         get { raw["titlePrompt", default: Prompts.title] } set { raw["titlePrompt", default: ""] = newValue }
+    }
+    /// For what sorts and saves memories
+    public var memoryPrompt: String {
+        get { raw["iosMemoryPrompt", default: Prompts.memory] }
+        // Not kept when it is the usual one, so that a better one can come with an update
+        set { raw["iosMemoryPrompt", as: String.self] = newValue == Prompts.memory ? nil : newValue }
+    }
+    /// Whether the first open is over. nil until the app has looked if there is anything in it.
+    public var isWelcomed: Bool? {
+        get { raw["iosWelcomed", as: Bool.self] } set { raw["iosWelcomed", as: Bool.self] = newValue }
     }
     /// In tokens, for assistants without their own. 0 is as much as the model can take.
     public var contextWindow: Int {

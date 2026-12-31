@@ -7,42 +7,85 @@ struct ModelsPage: View {
 
     var body: some View {
         @Bindable var engine = engine
-        let settings = engine.settings, onDevice = settings.titlesOnDevice
         Page("Models") {
-            Section {
-                ModelField(title: "Chats", id: Binding { engine.settings.chatModelID } set: { engine.settings.chatModelID = $0 ?? "" })
-                ModelField(
-                    title: "Titles", id: Binding { engine.settings.fastModelID } set: { engine.settings.fastModelID = $0 ?? "" }, thinking: $engine.settings.fastReasoning,
-                    onDevice: $engine.settings.titlesOnDevice, placeholder: "Model of the Chat"
-                )
-                ModelField(
-                    // Without its own, it thinks as it is told for titles
-                    title: "Memory", id: $engine.settings.memoryModelID, thinking: settings.memoryModelID == nil ? nil : $engine.settings.memoryReasoning,
-                    fallback: onDevice ? settings.chatModelID : settings.fastModelID, other: onDevice ? "Same as Chats" : "Same as Above"
-                )
-            } header: { Text("Used for") } footer: {
-                Text((onDevice ? "Titles are written on this iPhone. When that does not work, the model of the chat writes them, which costs tokens. " : "") + "Each assistant can have a model of its own for its chats.")
-            }
+            ModelSections()
+            Section { SwitchRow("Name Chats Automatically", isOn: $engine.settings.autoTitle) }
             OfferSection()
-            Section {
-                SwitchRow("Name Chats Automatically", isOn: $engine.settings.autoTitle)
-                if !onDevice { PageLink("Prompt for Titles", .titlePrompt) }
-            }
         }
-        .animation(.smooth, value: onDevice)
+    }
+}
+
+/// Also a step of the first open
+struct ModelSections: View {
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        @Bindable var engine = engine
+        let settings = engine.settings, onDevice = settings.titlesOnDevice, problem = AppleModel.problem
+        Section {
+            ModelField(title: "Default Model", id: Binding { engine.settings.chatModelID } set: { engine.settings.chatModelID = $0 ?? "" })
+        } header: { Text("For Your Assistants").textCase(nil) } footer: { Text("New assistants start with this model. Each can have its own.") }
+        Section {
+            ModelField(
+                title: "Title Model", id: Binding { engine.settings.fastModelID } set: { engine.settings.fastModelID = $0 ?? "" }, thinking: $engine.settings.fastReasoning, placeholder: "Model of the Chat"
+            )
+            .disabled(onDevice)
+            .opacity(onDevice ? 0.4 : 1)
+            // It can always be turned off
+            SwitchRow("Use Apple Intelligence", problem, isOn: $engine.settings.titlesOnDevice.animation()).disabled(problem != nil && !onDevice)
+            if !onDevice { prompt("Prompt for Titles", isChanged: settings.titlePrompt != Prompts.title, .titlePrompt) }
+        } header: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("For ZuChat Itself")
+                Text("These do jobs inside the app, in the background.").font(.footnote)
+            }
+            .textCase(nil)
+        } footer: {
+            Text(onDevice ? "Titles are written on your iPhone, free. If that does not work, the model of the chat writes them, which costs tokens." : "Writes the title of each chat. A small model is enough.")
+        }
+        Section {
+            ModelField(
+                // Without its own, it thinks as it is told for titles
+                title: "Memory", id: $engine.settings.memoryModelID, thinking: settings.memoryModelID == nil ? nil : $engine.settings.memoryReasoning,
+                fallback: onDevice ? settings.chatModelID : settings.fastModelID, other: onDevice ? "Default Model" : "Same as Titles"
+            )
+            prompt("Prompt for Memory", isChanged: settings.memoryPrompt != Prompts.memory, .memoryPrompt)
+        } footer: { Text("Sorts and saves what your assistants remember.") }
+    }
+
+    private func prompt(_ name: String, isChanged: Bool, _ route: Route) -> some View {
+        PageLink("Prompt", value: isChanged ? "Edited" : "Default", route).accessibilityLabel(name)
     }
 }
 
 struct TitlePromptPage: View {
     @Environment(Engine.self) private var engine
-
     var body: some View {
         @Bindable var engine = engine
-        Page("Prompt for Titles", isInline: true) {
+        PromptPage(title: "Prompt for Titles", text: $engine.settings.titlePrompt, usual: Prompts.title, note: "{content} stands for the last messages of the chat, and {locale} for the language of the iPhone.")
+    }
+}
+
+struct MemoryPromptPage: View {
+    @Environment(Engine.self) private var engine
+    var body: some View {
+        @Bindable var engine = engine
+        PromptPage(title: "Prompt for Memory", text: $engine.settings.memoryPrompt, usual: Prompts.memory, note: "It also explains how memories are stored, so a change can stop them from being saved. Reset brings back the usual prompt.")
+    }
+}
+
+private struct PromptPage: View {
+    let title: String
+    @Binding var text: String
+    let usual: String
+    let note: String
+
+    var body: some View {
+        Page(title, isInline: true) {
             Section {
-                TextField("Prompt", text: $engine.settings.titlePrompt, axis: .vertical).font(.callout).lineLimit(5...30)
-                Button("Reset") { engine.settings.titlePrompt = Prompts.title }.disabled(engine.settings.titlePrompt == Prompts.title)
-            } footer: { Text("{content} stands for the last messages of the chat, and {locale} for the language of the iPhone.") }
+                Button("Reset") { text = usual }.disabled(text == usual)
+                TextField("Prompt", text: $text, axis: .vertical).font(.callout).lineLimit(5...30)
+            } footer: { Text(note) }
         }
     }
 }
@@ -82,28 +125,20 @@ struct ModelField: View {
     var fallback: ID?
     /// What the list calls that one. Without a name for it, a model has to be chosen.
     var other: String?
-    /// Whether Apple's model does it, where that is possible
-    var onDevice: Binding<Bool>?
     var placeholder = "Select Model"
     @State private var picks = false
 
-    init(
-        title: String, id: Binding<ID?>, thinking: Binding<ReasoningLevel>? = nil, fallback: ID? = nil, other: String? = nil,
-        onDevice: Binding<Bool>? = nil, placeholder: String = "Select Model"
-    ) {
+    init(title: String, id: Binding<ID?>, thinking: Binding<ReasoningLevel>? = nil, fallback: ID? = nil, other: String? = nil, placeholder: String = "Select Model") {
         self.title = title
         _id = id
         self.thinking = thinking
         self.fallback = fallback
         self.other = other
-        self.onDevice = onDevice
         self.placeholder = placeholder
     }
 
-    private var isOnDevice: Bool { onDevice?.wrappedValue == true }
-
     var body: some View {
-        let model = isOnDevice ? nil : engine.model(id)
+        let model = engine.model(id)
         Button { picks = true } label: {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -113,8 +148,8 @@ struct ModelField: View {
                 .layoutPriority(1)
                 Spacer(minLength: 12)
                 HStack(spacing: 5) {
-                    Text(isOnDevice ? "Apple Intelligence" : model?.title ?? other ?? placeholder).truncationMode(.middle)
-                    if !isOnDevice, let thinking = thinking?.wrappedValue, thinking != .auto, (model ?? engine.model(fallback))?.can(.reasoning) == true { Text(thinking.title).layoutPriority(1) }
+                    Text(model?.title ?? other ?? placeholder).truncationMode(.middle)
+                    if let thinking = thinking?.wrappedValue, thinking != .auto, (model ?? engine.model(fallback))?.can(.reasoning) == true { Text(thinking.title).layoutPriority(1) }
                 }
                 .lineLimit(1)
                 .foregroundStyle(.secondary)
@@ -124,19 +159,12 @@ struct ModelField: View {
         }
         .buttonStyle(.plain)
         .listPanel(isPresented: $picks) {
-            ModelPicker(selected: id?.nonBlank ?? fallback, thinking: thinking, choices: choices) {
-                onDevice?.wrappedValue = false
-                id = $0.id
-            }
+            ModelPicker(selected: id?.nonBlank ?? fallback, thinking: thinking, choices: choices) { id = $0.id }
         }
     }
 
     private var choices: [ModelChoice] {
         var choices: [ModelChoice] = []
-        if let onDevice {
-            let problem = AppleModel.problem
-            choices.append(ModelChoice(title: "Apple Intelligence", detail: problem ?? "On this iPhone, free", symbol: "apple.intelligence", isSelected: onDevice.wrappedValue, isEnabled: problem == nil) { onDevice.wrappedValue = true })
-        }
         if let other {
             let model = engine.model(fallback)
             choices.append(ModelChoice(title: other, detail: model?.title, symbol: "sparkles", slug: model?.slug, isSelected: engine.model(id) == nil) { id = nil })

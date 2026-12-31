@@ -11,7 +11,7 @@ What is wanted after v0.1, whose plan is [next.md](next.md). What is built is de
 | Release | Theme | Items |
 |---|---|---|
 | v0.1.1 | Fixes. Released | [Bugs 1 to 4](bugs.md) |
-| v0.1.2 | Not a planned release | Only [bug 5](bugs.md), published just before it was decided to go straight to v0.2, which has it as well. The owner deletes the release and its tag, as GitHub refuses that from a session |
+| v0.1.2 | One fix. Released | [Bug 5](bugs.md), which is also in the changelog of v0.2. The release stays |
 | v0.2 | Private and safe. Released | 1, 2, 3, 4, 9, 10, 16, 17, 18, and [bug 5](bugs.md): the swipe that closes the sidebar |
 | v0.3 | Setup and everyday use. Next | 5, 6, 7, 8, 11, 12, 13, 14, 15, 19, 20 |
 | v1.0 | When the app is considered finished | After v0.3 has been used for a while without serious problems |
@@ -60,7 +60,7 @@ To ask the owner:
 Left over from v0.2:
 
 - Not tried on an iPhone when it was released: Face ID, a backup folder in iCloud Drive, and how the new pages look.
-- `docs/images/question.png` in the readme shows the questions as they were before v0.2. A new picture comes from `testAnsweringManyQuestions`.
+- The pictures in the readme do not have to be kept up to date (decided by the owner). `docs/images/question.png` still shows the questions as they were before v0.2.
 
 ## The items
 

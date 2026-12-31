@@ -12,12 +12,12 @@ final class PrivateTests: Walk {
         app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", name)).firstMatch.tap()
     }
 
-    /// Two ways to look for "rainfall"
-    @MainActor private func search(everywhere: Bool) {
+    /// Looks for "rainfall" in the chats of all assistants
+    @MainActor private func searchEverywhere() {
         app.textFields["search"].tap()
         app.typeText("rainfall")
         Thread.sleep(forTimeInterval: 1)
-        app.buttons[everywhere ? "All Assistants" : "Current Assistant"].tap()
+        app.buttons["All Assistants"].tap()
         Thread.sleep(forTimeInterval: 1)
     }
 
@@ -26,7 +26,7 @@ final class PrivateTests: Walk {
     @MainActor func testOpeningAPrivateAssistant() {
         start("--light", "--private")
         openDrawer()
-        search(everywhere: true)
+        searchEverywhere()
         XCTAssertTrue(row("Rainfall chart").exists)
         XCTAssertFalse(row("Hidden rainfall").exists, "A search of all assistants found a private chat")
         tap("Clear")

@@ -338,7 +338,12 @@ struct DrawerView: View {
         let days = days, reminder = BackupCard.isDue(engine.settings.backupReminder)
         return ScrollViewReader { reader in
             List {
-                if reminder.0, !hidesReminder {
+                if let problem = app.backups.problem {
+                    BackupProblemCard(problem: problem)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 8, trailing: 12))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                } else if reminder.0, !hidesReminder {
                     BackupCard(days: reminder.days) { withAnimation { hidesReminder = true } }
                         .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 8, trailing: 12))
                         .listRowBackground(Color.clear)

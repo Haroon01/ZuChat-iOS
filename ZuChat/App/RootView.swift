@@ -26,7 +26,10 @@ struct RootView: View {
         .onChange(of: phase, initial: true) {
             if phase == .background { app.left() }
             // Once a day. Without a connection the last list stays, and the sheet with the models says so if there is none yet.
-            if phase == .active { Task { try? await engine.checkModels() } }
+            if phase == .active {
+                Task { try? await engine.checkModels() }
+                app.backups.check()
+            }
         }
     }
 }
@@ -63,6 +66,7 @@ private struct Destination: View {
         case .codeBlocks: CodeBlocksPage()
         case .chats: ChatsPage()
         case .backup: BackupPage()
+        case .autoBackup: AutoBackupPage()
         case .storage: StoragePage()
         case .files: FilesPage()
         case .about: AboutPage()

@@ -1010,6 +1010,36 @@ final class UseTests: Walk {
         XCTAssertTrue(app.buttons["Conversation list"].isHittable)
     }
 
+    /// One is due at the start and lands in the folder
+    @MainActor func testAutomaticBackup() {
+        start("--light", "--autobackup")
+        let folder = Self.out.appending(path: "backups").path
+        for _ in 0..<40 where (try? FileManager.default.contentsOfDirectory(atPath: folder))?.isEmpty != false { Thread.sleep(forTimeInterval: 0.5) }
+        XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: folder))?.filter { $0.hasSuffix(".zip") }.count, 1, "There is no backup in the folder")
+        openDrawer()
+        XCTAssertFalse(app.staticTexts["Automatic Backup Failed"].exists)
+        tap("Settings")
+        tap("Backup")
+        tap("Automatic Backup")
+        XCTAssertTrue(app.staticTexts["backups"].waitForExistence(timeout: 5), "The folder is not shown")
+        picture("backup 1 automatic")
+        app.switches["Delete Old Backups"].switches.firstMatch.tap()
+        XCTAssertTrue(app.sliders["Keep"].waitForExistence(timeout: 5))
+        picture("backup 2 keeping some")
+    }
+
+    /// Without its folder it says so in the list of chats, and nothing is lost
+    @MainActor func testAutomaticBackupWithoutItsFolder() {
+        start("--light", "--autobackup", "--gone")
+        openDrawer()
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Automatic Backup Failed'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "The backup failed in silence")
+        picture("backup 3 failed")
+        card.tap()
+        XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 5))
+        picture("backup 4 the page after a failure")
+    }
+
     @MainActor func testBackupsRestore() {
         forget("backup.txt")
         start("--light", "--backup")

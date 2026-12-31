@@ -7,7 +7,7 @@ enum Route: Hashable {
     case assistants, assistant(ID), instructions(ID), memory(ID), tools(ID), advanced(ID)
     case memoryFile(bank: ID, path: String?)
     case appearance, codeBlocks, chats
-    case backup, storage, files, about
+    case backup, autoBackup, storage, files, about
 }
 
 /// What is on screen
@@ -29,6 +29,7 @@ enum Route: Hashable {
     var problem: String?
     let peek = TimePeek()
     let connection = Connection()
+    let backups: AutoBackups
     /// Chats that were just deleted and can come back
     private(set) var undo: Int?
     @ObservationIgnored private var undoing: Task<Void, Never>?
@@ -38,6 +39,7 @@ enum Route: Hashable {
     init(_ engine: Engine) {
         self.engine = engine
         background = BackgroundReplies(engine)
+        backups = AutoBackups(engine)
         session = engine.newChat()
         UserDefaults.standard.set(launches + 1, forKey: "launches")
         background.onOpen = { [weak self] id in Task { await self?.open(id) } }

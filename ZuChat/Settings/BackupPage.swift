@@ -24,6 +24,7 @@ struct BackupPage: View {
                 Button("Restore a Backup") { opens = true }
                 LabeledContent("Last Backup", value: last == 0 ? "Never" : Date(millis: last).formatted(date: .abbreviated, time: .shortened))
             } footer: { Text("A backup is one file, which you can keep where you like. Backups of ZuChat for Android can be restored too.") }
+            Section { PageLink("Automatic Backup", value: app.backups.plan.isOn ? app.backups.problem == nil ? app.backups.plan.interval.title : "Failed" : "Off", .autoBackup) }
             Section {
                 SwitchRow("Include Chats", isOn: $includesChats)
                 SwitchRow("Include Files", isOn: $includesFiles)

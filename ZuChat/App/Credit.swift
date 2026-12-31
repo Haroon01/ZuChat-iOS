@@ -107,17 +107,32 @@ struct CreditNotice: View {
     }
 }
 
-/// Under the message box
-struct FinePrint: View {
-    @Environment(AppModel.self) private var app
+/// Under the message box. A label of UIKit, as iOS fades a chat only below what it knows.
+final class FinePrint: UIView {
+    var text: () -> String = { "" }
+    private let label = UILabel()
 
-    var body: some View {
-        Text(["AI can make mistakes", app.credit.text.map { "\($0) left" }].compactMap { $0 }.joined(separator: " · "))
-            .font(.system(size: 11))
-            .monospacedDigit()
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .padding(.top, 5)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        label.textColor = .secondaryLabel
+        label.textAlignment = .center
+        addSubview(label)
     }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// Comes again when the credit changes, which iOS watches by itself
+    override func updateProperties() {
+        super.updateProperties()
+        label.text = text()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        label.frame = CGRect(x: 0, y: 5, width: bounds.width, height: label.font.lineHeight.rounded(.up))
+    }
+
+    static func words(_ credit: Credit) -> String { ["AI can make mistakes", credit.text.map { "\($0) left" }].compactMap { $0 }.joined(separator: " · ") }
 }

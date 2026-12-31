@@ -77,11 +77,13 @@ private struct StepPage<Content: View>: View {
                     if let detail { Text(detail).foregroundStyle(.secondary) }
                 }
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                // The corners of a row would cut off its last line
+                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 14, trailing: 4))
             }
             content
         }
         .safeAreaBar(edge: .bottom) { BigButton(button, action: onDone).disabled(!canGoOn) }
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 }
 

@@ -699,8 +699,8 @@ final class UseTests: Walk {
             Thread.sleep(forTimeInterval: 1)
             XCTAssertTrue(title.exists, "The sheet went away after \(way) points")
         }
-        // On the list as well, as it is at its start
-        app.buttons["Sample Assistant"].firstMatch.coordinate(withNormalizedOffset: middle)
+        // On the list as well, as it is at its start. From the row above, as iOS lets a short pull spring back on a slow Mac.
+        app.buttons["Sample Assistant"].firstMatch.coordinate(withNormalizedOffset: middle).withOffset(CGVector(dx: 0, dy: -64))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)), withVelocity: 900, thenHoldForDuration: 0)
         XCTAssertTrue(title.waitForNonExistence(timeout: 4), "The sheet did not close")
         XCTAssertTrue(button.isHittable)
@@ -1258,6 +1258,7 @@ final class UseTests: Walk {
         XCTAssertTrue(app.buttons["Enter App"].waitForExistence(timeout: 20))
         picture("use 9 safe mode")
         app.buttons["Enter App"].tap()
-        XCTAssertTrue(app.buttons["Conversation list"].waitForExistence(timeout: 20))
+        // Without the demo there is nothing in the app, so it welcomes
+        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 20))
     }
 }

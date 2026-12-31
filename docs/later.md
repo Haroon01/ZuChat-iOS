@@ -51,11 +51,21 @@ To know before starting:
 - Which folder automatic backups go to is in `autobackup.json`, which is not part of a backup.
 - New assistants come from `Assistant.new`. Instructions are `Assistant.systemPrompt`; fields for 19 are new, and the core keeps fields it does not know.
 
+Decided by the owner on 31 December 2026:
+
+- 6: a chat with a new reply opens at that reply, any other where it was being read.
+- 11: a quote is sent as a Markdown quote above the message.
+- 12: the warning starts at $1. Without a balance to read, see "When the key may not read the balance" below.
+- 14 and 15: the ghost has no mouth. The old mockup is gone and a new one was made, see "The touches" below.
+- 20: who sees the first open, and that no model is chosen already, see "First open" below.
+
 To ask the owner:
 
 - The version number, before the release (a hard rule). v0.3 is only planned.
-- For 14 and 15, the mockup "ZuChat touches playground". It is not among the owner's artifacts as of 31 December 2026, so there is only the text below. "ZuChat first open" (19 and 20) is there.
-- For 12, the amount below which the warning shows at first. None was agreed.
+- 7: the down arrow is only there once the end of the chat is out of sight, so at the end there is nothing to hold.
+- 8: the sidebar shows the chats of one assistant. Where a dot for a chat of another one is seen, and what it shows of a private one.
+- 19: how the assistant proposes a change to "What should I keep track of?".
+- 14 and 15: whether the new mockup is right.
 
 Left over from v0.2:
 
@@ -142,7 +152,7 @@ To take care of when it is built:
 
 - A direct link to the page of openrouter.ai for adding credits, not only to its front page. The warning uses it.
 - One line above the message box: what is left, "Add Credits" and an x.
-- It shows only below an amount the user sets, and can be turned off. In dollars, as OpenRouter bills.
+- It shows only below an amount the user sets, $1 at first, and can be turned off. In dollars, as OpenRouter bills.
 - Below that amount it shows:
   - at once when the balance first drops below it,
   - in every new chat,
@@ -156,7 +166,7 @@ To take care of when it is built:
 
 When the key may not read the balance:
 
-- Settings show "Credit balance unavailable" where the balance is.
+- Settings show "Unavailable" where the balance is.
 - The low credit warning is off, and its settings are greyed out.
 - The line under the message box (13) says only "AI can make mistakes".
 - Every other place that shows the balance leaves it out.
@@ -176,9 +186,18 @@ The lock click (16) is in v0.2.
 
 - All quiet, without sound, and still when Reduce Motion is on.
 - The ghost is a small muted outline, without eyebrows. It bobs, blinks now and then, and its eyes follow the text cursor.
-- Its mouth shows how it feels: worried while text is deleted, surprised at a long message or one ending in "!", bored after a pause. On send it beams and shoots up while the message goes into the chat.
-- When the temporary chat is closed (15), it looks sad as it floats away.
-- The look and movement agreed are those of the mockup "ZuChat touches playground".
+- It has no mouth. Its eyes and a slight tilt show how it feels: worried while text is deleted, surprised at a long message or one ending in "!", bored after a pause. On send it beams and shoots up while the message goes into the chat.
+- When the temporary chat is closed (15), it looks sad as it floats away. The new chat can be used at once.
+- As in the new mockup, which the owner has not approved yet. Sizes count from the eyes of the symbol `ghost`; a slant turns the left eye clockwise and the right one the other way:
+
+| Mood | Eyes, width and height | Slant | Tilt |
+|---|---|---|---|
+| Calm | 1, 1 | 0° | 0° |
+| Worried | 1.05, 1.1 | 24° | -5° |
+| Surprised | 1.5, 1.35 | 0° | 0° |
+| Bored | 1.15, 0.32 | 0° | 6° |
+| Beaming | arcs, as in ^^ | 0° | 0° |
+| Sad | 1.3, 0.5 | -30° | 4° |
 
 ## Questions (17 and 18), in v0.2
 
@@ -213,10 +232,12 @@ The instructions are built from these fields. All can be left empty. The fields 
 
 ## First open (20)
 
+- It is only for an app without any data. A flag in the settings says that it was shown, and is set once it was. The flag is part of a backup, so a restored one ends it as well.
+
 1. Welcome: the logo, "Your assistants, on your iPhone.", "Get Started" and "Restore a Backup".
 2. "Connect OpenRouter": the key, checked at once, "Get a key". It says when the key does not work or has no credit.
-3. "Choose Your Models". "You can change these later in Settings." All are chosen already:
-   - "For Your Assistants": "Default Model". "New assistants start with this model. Each can have its own."
+3. "Choose Your Models". "You can change these later in Settings."
+   - "For Your Assistants": "Default Model", which is not chosen yet. "New assistants start with this model. Each can have its own."
    - "For ZuChat Itself": "These do jobs inside the app, in the background."
      - "Title Model", directly below it the switch "Use Apple Intelligence", then "Prompt". "Writes the title of each chat. A small model is enough." With the switch on, the model's row is grey, the prompt row is hidden and the line reads "Titles are written on your iPhone, free." Where Apple Intelligence is not available, the switch is grey and says why.
      - "Memory", then "Prompt". "Sorts and saves what your assistants remember."
@@ -229,4 +250,4 @@ Then a new chat with the chosen model.
 - The settings use the same switch for Apple Intelligence, in place of its row in the list of models.
 - Restoring goes from the first screen to the file and then into the app. After it, the folder for automatic backups (1) is chosen again.
 - No tour, and no permissions asked before they are needed.
-- The look is that of the mockup "ZuChat first open".
+- The look is that of the mockup "ZuChat first open", except that no default model is chosen.

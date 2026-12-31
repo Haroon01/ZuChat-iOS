@@ -249,6 +249,30 @@ final class UseTests: Walk {
         XCTAssertTrue(app.buttons["Conversation list"].isHittable, "The list did not close")
     }
 
+    /// A swipe to the left closes the list, also a short or slow one, on the chat that is open and right after a menu
+    @MainActor func testClosingTheListWithASwipe() {
+        start("--light")
+        openDrawer()
+        tap("Choosing a laptop")
+        Thread.sleep(forTimeInterval: 1)
+        openDrawer()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choosing a laptop'")).firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
+        for (name, way, speed, closes) in [("long", -250.0, 900.0, true), ("short", -100, 300, true), ("slow", -150, 200, true), ("very slow", -180, 100, true), ("given up", -45, 150, false), ("after a menu", -150, 300, true)] {
+            if name == "after a menu" {
+                row.press(forDuration: 1)
+                XCTAssertTrue(app.buttons["Move to Folder"].waitForExistence(timeout: 5), "There is no menu")
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6)).tap()
+            }
+            forget("swipe.txt")
+            row.press(forDuration: 0.02, thenDragTo: row.withOffset(CGVector(dx: way, dy: 0)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: 0)
+            Thread.sleep(forTimeInterval: 0.8)
+            let notes = (try? String(contentsOf: Self.out.appending(path: "swipe.txt"), encoding: .utf8)) ?? "it was not noticed"
+            print("SLIDE \(name): " + notes.replacingOccurrences(of: "\n", with: "; "))
+            XCTAssertEqual(app.buttons["Conversation list"].isHittable, closes, "\(name): \(notes)")
+            openDrawer()
+        }
+    }
+
     /// Only a part of a long message is lifted for its menu, in its own size
     @MainActor func testMenuOfALongMessage() {
         start("--light")

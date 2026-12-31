@@ -2,7 +2,7 @@
 
 ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
 
-**Now: v0.2 is released (31 December 2026). v0.3 is being made: batch 1 (5, 6, 11) is in, the others have not been started.** Begin with [Starting v0.3](#starting-v03).
+**Now: v0.2 is released (31 December 2026). v0.3 is finished and is being tested for its release.** Begin with [Starting v0.3](#starting-v03).
 
 What is wanted after v0.1, whose plan is [next.md](next.md). What is built is described in [project.md](project.md); the notes here are what was asked for.
 

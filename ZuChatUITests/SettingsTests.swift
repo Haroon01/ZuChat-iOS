@@ -65,31 +65,6 @@ final class SettingsTests: Walk {
         XCTAssertTrue(line.exists)
     }
 
-    @MainActor func testFades() {
-        for way in ["soft", "hard", "mask"] {
-            for look in ["light", "dark"] {
-                start("--\(look)", "--fade=\(way)")
-                openDrawer()
-                tap("Everything Markdown can do")
-                Thread.sleep(forTimeInterval: 3)
-                app.swipeDown(velocity: .slow)
-                picture("fade \(way) \(look)")
-            }
-            guard way != "mask" else { continue }
-            launch(["--fresh", "--light", "--fade=\(way)"])
-            tap("Get Started")
-            let key = app.secureTextFields["API Key"]
-            key.tap()
-            key.typeText("demo-key")
-            XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 10))
-            picture("fade \(way) key")
-            tap("Continue")
-            tap("Continue")
-            Thread.sleep(forTimeInterval: 1)
-            picture("fade \(way) step")
-        }
-    }
-
     /// Not every key may read the balance
     @MainActor func testSecretBalance() {
         start("--light", "--secretive")

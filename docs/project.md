@@ -54,7 +54,7 @@ or from selected text, which a double tap starts too. A copied table is put on t
 
 `Credit` knows what is left to spend. It asks at the start, when the app comes back (at most every two minutes) and twice after each reply, as the bill can be late. Not every key may read the balance:
 then the settings say "Unavailable" and everything else leaves it out. When the warning over the message box shows is decided by `CreditWarning` in the core. The line under the box (`FinePrint`) belongs to the
-stage and not to the box, so that it stays where it is while the keyboard comes over it.
+stage and not to the box, so that it stays where it is while the keyboard comes over it. It is a label of UIKit: iOS fades the chat only below those, not below text of SwiftUI.
 
 Temporary chats (`Chat.isTemporary`) are ordinary sessions that `Engine.save` never writes down. `Engine.close` deletes them with their files as soon as
 another chat is on screen, and `Engine.keep` turns one into a normal chat. Only the names of their files are written down (`temporary.json`), so that

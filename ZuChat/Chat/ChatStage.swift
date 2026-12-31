@@ -40,9 +40,6 @@ final class StageController: UIViewController {
     /// Small print between the box and the edge of the screen
     let line = FinePrint()
     let scroll = ChatScroll()
-    private let page = UIView()
-    private let shade = CAGradientLayer()
-    private static let trial = CommandLine.arguments.first { $0.hasPrefix("--fade=") }?.dropFirst(7) ?? "soft"
     private let carrier = Carrier()
     private let label = UILabel()
     private let ghost = GhostView()
@@ -97,10 +94,8 @@ final class StageController: UIViewController {
         let edge = UIScrollEdgeElementContainerInteraction()
         edge.scrollView = scroll
         edge.edge = .bottom
-        if Self.trial == "mask" { page.layer.mask = shade } else { line.addInteraction(edge) }
-        if Self.trial == "hard" { scroll.bottomEdgeEffect.style = .hard }
-        page.addSubview(scroll)
-        for part in [page, note, line, carrier, sky] { view.addSubview(part) }
+        line.addInteraction(edge)
+        for part in [scroll, note, line, carrier, sky] { view.addSubview(part) }
         for host in [rows, box] { host.didMove(toParent: self) }
         scroll.onScroll = { [weak self] in self?.follow() }
     }
@@ -141,14 +136,10 @@ final class StageController: UIViewController {
             box.view.frame = carrier.bounds
             sky.frame = bounds
             note.frame = bounds
-            page.frame = bounds
         }
         // An iPhone with a home button has no room for it
         line.isHidden = floor < 24
         line.frame = CGRect(x: 0, y: bounds.height - floor - 2, width: bounds.width, height: floor + 2)
-        shade.frame = bounds
-        shade.colors = [UIColor.black.cgColor, UIColor.clear.cgColor]
-        shade.locations = [NSNumber(value: 1 - (floor + 34) / max(bounds.height, 1)), NSNumber(value: 1 - (floor - 4) / max(bounds.height, 1))]
         scroll.settle(in: bounds, head: view.safeAreaInsets.top, cover: cover)
         follow()
         placeSign()

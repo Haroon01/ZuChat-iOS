@@ -13,7 +13,7 @@ What is wanted after v0.1, whose plan is [next.md](next.md). What is built is de
 | v0.1.1 | Fixes. Released | [Bugs 1 to 4](bugs.md) |
 | v0.1.2 | One fix. Released | [Bug 5](bugs.md), which is also in the changelog of v0.2. The release stays |
 | v0.2 | Private and safe. Released | 1, 2, 3, 4, 9, 10, 16, 17, 18, and [bug 5](bugs.md): the swipe that closes the sidebar |
-| v0.3 | Setup and everyday use. Next | 5, 6, 7, 8, 11, 12, 13, 14, 15, 19, 20 |
+| v0.3 | Setup and everyday use. Next | 5, 6, 8, 11, 12, 13, 14, 15, 19, 20 |
 | v1.0 | When the app is considered finished | After v0.3 has been used for a while without serious problems |
 
 ## How a release is made
@@ -33,11 +33,11 @@ What is wanted after v0.1, whose plan is [next.md](next.md). What is built is de
 
 Read [project.md](project.md) first, above all Rules, Building and Releases.
 
-Batches, as a suggestion that was not agreed with the owner:
+Batches, of which the setup may come before the ghost:
 
 | Batch | Items | Where it starts in the code |
 |---|---|---|
-| 1. Reading a chat | 5, 6, 7, 11 | `TableBlock` in `MarkdownView`, `ChatScroll` and `Shelf`, `EndArrow` in `MessageList`, the menu in `MessageRow` and `SelectedText` |
+| 1. Reading a chat | 5, 6, 11 | `TableBlock` in `MarkdownView`, `ChatScroll` and `Shelf`, the menu in `MessageRow` and `SelectedText` |
 | 2. Sidebar and credit | 8, 12, 13 | `DrawerView`, `ChatBox` in `ChatPage` (where `OfflineNotice` is), `Balance` in `OpenRouterPage` |
 | 3. The ghost | 14, 15 | `ChatStage` (the sign of an empty chat), `AppModel.show`, `Engine.close` |
 | 4. Setup | 19, 20 | `Assistant` in the core, `InstructionsPage`, `AddAssistantSheet`, `ModelsPage`, `RootView` |
@@ -56,16 +56,15 @@ Decided by the owner on 31 December 2026:
 - 6: a chat with a new reply opens at that reply, any other where it was being read.
 - 11: a quote is sent as a Markdown quote above the message.
 - 12: the warning starts at $1. Without a balance to read, see "When the key may not read the balance" below.
-- 14 and 15: the ghost has no mouth. The old mockup is gone and a new one was made, see "The touches" below.
+- 7 is turned down.
+- 8: a dot beside the chats in the list, and nowhere else. Chats of other assistants get none that could be seen.
+- 14 and 15: the ghost has no mouth. The old mockup is gone; the new one, which is agreed, is [ghost-mockup.html](ghost-mockup.html).
+- 19: the assistant proposes changes on a card in the chat, see "Simple setup of an assistant" below.
 - 20: who sees the first open, and that no model is chosen already, see "First open" below.
 
 To ask the owner:
 
 - The version number, before the release (a hard rule). v0.3 is only planned.
-- 7: the down arrow is only there once the end of the chat is out of sight, so at the end there is nothing to hold.
-- 8: the sidebar shows the chats of one assistant. Where a dot for a chat of another one is seen, and what it shows of a private one.
-- 19: how the assistant proposes a change to "What should I keep track of?".
-- 14 and 15: whether the new mockup is right.
 
 Left over from v0.2:
 
@@ -82,7 +81,6 @@ Left over from v0.2:
 | 4 | v0.2, done | Offline notice | "No connection" before sending, with the text kept until the iPhone is online again |
 | 5 | v0.3 | Copy a table | In one step, pasting cleanly into Numbers or Notes |
 | 6 | v0.3 | Remember the place in a chat | A long chat opens where it was being read, not at its end |
-| 7 | v0.3 | Jump between your messages | Hold the down arrow to reach the question before, in a long chat |
 | 8 | v0.3 | Mark unread replies | A dot in the sidebar for a reply that finished while another chat was open |
 | 9 | v0.2, done | Private mode for an assistant | One switch per assistant. See below |
 | 10 | v0.2, done | Default assistant at a cold start | A setting for the assistant the app opens on. A private assistant cannot be chosen |
@@ -97,7 +95,7 @@ Left over from v0.2:
 | 19 | v0.3 | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |
 | 20 | v0.3 | First open | A short setup, or restoring a backup. See below |
 
-Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, interactive widgets (tick lists, sortable tables, recipe servings, quiz, flashcards) and their choice of currency, suggested replies and tapping a time to start a timer.
+Turned down: web search (too expensive), Siri integration, Shortcuts actions, reading a reply aloud, comparing models, a thought cloud on the assistant's picture, tools for reminders and the location, image generation, interactive widgets (tick lists, sortable tables, recipe servings, quiz, flashcards) and their choice of currency, jumping between your messages (7), suggested replies and tapping a time to start a timer.
 
 ## Automatic backup (1), in v0.2
 
@@ -188,7 +186,7 @@ The lock click (16) is in v0.2.
 - The ghost is a small muted outline, without eyebrows. It bobs, blinks now and then, and its eyes follow the text cursor.
 - It has no mouth. Its eyes and a slight tilt show how it feels: worried while text is deleted, surprised at a long message or one ending in "!", bored after a pause. On send it beams and shoots up while the message goes into the chat.
 - When the temporary chat is closed (15), it looks sad as it floats away. The new chat can be used at once.
-- As in the new mockup, which the owner has not approved yet. Sizes count from the eyes of the symbol `ghost`; a slant turns the left eye clockwise and the right one the other way:
+- As in [ghost-mockup.html](ghost-mockup.html), which is agreed. Sizes count from the eyes of the symbol `ghost`; a slant turns the left eye clockwise and the right one the other way:
 
 | Mood | Eyes, width and height | Slant | Tilt |
 |---|---|---|---|
@@ -225,6 +223,8 @@ The instructions are built from these fields. All can be left empty. The fields 
 | Things that change with time | "What should I keep track of?" |
 
 - "What should I keep track of?" holds a short list, one item to a line, with the date it was last changed. The assistant can propose a change, which is made only when approved.
+- The field is free text, and the user may write anything in it. A change is proposed on a card in the chat with Approve and Dismiss, in the words of what is there: "Add to your backlog?", "Have you watched this?"
+- The assistant only works with the lists the user made: it adds to one, moves something or takes it out. It never starts a list or writes down facts of its own, which is what memory is for.
 - Switches: "Follow-up Questions", "Less Praise" and "Fewer Emoji". With follow-ups off, the instructions strictly forbid offers and questions at the end of a reply. A question that is needed to do the task can still be asked with Ask User (17, 18).
 - An "Advanced" row holds "See What's Sent" and "Write It Myself". The second shows the raw instructions. An assistant that has instructions now starts there, and nothing of it is rewritten.
 - "See What's Sent" shows what is built before it is used.

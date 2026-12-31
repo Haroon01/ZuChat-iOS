@@ -109,7 +109,8 @@ private struct Home: View {
 
     private func ended(_ speed: Double) {
         app.isSliding = false
-        let open = slide.progress + speed * 0.18 / width > 0.5, isNew = open != app.isDrawerOpen
+        // A quarter of the way is enough to close the list: a short or slow swipe sprang back, as if it had not been noticed
+        let open = slide.progress + speed * 0.18 / width > (app.isDrawerOpen ? 0.75 : 0.5), isNew = open != app.isDrawerOpen
         settle(open, speed: speed / width)
         if isNew { Task { slide.tap() } }
     }
@@ -196,7 +197,7 @@ private struct SwipeReader: UIViewRepresentable {
 
         @objc func moved(_ pan: UIPanGestureRecognizer) {
             #if DEBUG
-            if pan.state != .changed { note("own \(pan.state.rawValue), peeks \(peeks), way \(pan.translation(in: pan.view)), speed \(pan.velocity(in: pan.view))") }
+            if pan.state == .ended || pan.state == .cancelled { note("own \(pan.state.rawValue), peeks \(peeks), way \(pan.translation(in: pan.view)), speed \(pan.velocity(in: pan.view))") }
             #endif
             if peeks {
                 switch pan.state {
@@ -261,18 +262,6 @@ private struct SwipeReader: UIViewRepresentable {
             guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
             let path = folder + "/swipe.txt", old = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
             try? (old + "\(Int(CACurrentMediaTime() * 1000)) open \(isOpen()): \(text)\n").write(toFile: path, atomically: true, encoding: .utf8)
-        }
-
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            note("touch on \(touch.view.map { "\(type(of: $0))" } ?? "nothing")")
-            // Which others have the touch, and how far they are
-            for delay in [0.08, 0.2] {
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                    let all = (touch.gestureRecognizers ?? []).filter { $0.state != .possible }.map { "\(type(of: $0)) on \($0.view.map { "\(type(of: $0))" } ?? "nothing") \($0.state.rawValue)" }
-                    self?.note("after \(delay): own \(self?.pan.state.rawValue ?? -1), " + all.joined(separator: ", "))
-                }
-            }
-            return true
         }
         #endif
 

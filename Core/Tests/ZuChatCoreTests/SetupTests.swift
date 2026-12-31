@@ -60,8 +60,8 @@ import Testing
             #expect(after(json) == nil)
         }
         var setup = setup()
-        #expect(setup.apply(Proposal(proposal("move", "Dune", below: "Watched:"))!, on: "2026-05-05"))
-        #expect(setup.days["Dune"] == "2026-05-05" && setup.days["Alien"] == "2026-01-01")
+        let isMade = setup.apply(Proposal(proposal("move", "Dune", below: "Watched:"))!, on: "2026-05-05")
+        #expect(isMade && setup.days["Dune"] == "2026-05-05" && setup.days["Alien"] == "2026-01-01")
     }
 
     private func start(_ answers: FakeTransport.Answer...) async throws -> (Engine, Session, FakeTransport) {

@@ -157,7 +157,8 @@ struct MessageRow: View {
                         .modifier(Landing(id: node.id))
                         .gesture(TapGesture().onEnded { edit() }, isEnabled: !isSelecting)
                 } else {
-                    Group {
+                    // The one of SwiftUI, as there is another in here
+                    SwiftUI.Group {
                         if display.replyBubble, !isInside {
                             let texts = Markdown.paragraphs(shown)
                             ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
@@ -275,7 +276,9 @@ struct MessageRow: View {
     private func select(afterMenu: Bool = true) {
         guard let scroll else { return }
         isSelecting = true
-        scroll.selects(in: node.id, afterMenu: afterMenu, onQuote: node.message.role == .assistant && app.editing == nil ? quote : nil) { isSelecting = false }
+        var onQuote: ((String) -> Void)?
+        if node.message.role == .assistant, app.editing == nil { onQuote = { quote($0) } }
+        scroll.selects(in: node.id, afterMenu: afterMenu, onQuote: onQuote) { isSelecting = false }
     }
 
     private func quote(_ text: String) { withAnimation(.snappy) { session.quote = text } }

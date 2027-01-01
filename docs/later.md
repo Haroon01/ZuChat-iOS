@@ -233,3 +233,25 @@ Then a new chat with the chosen model.
 - Restoring goes from the first screen to the file and then into the app. After it, the folder for automatic backups (1) is chosen again.
 - No tour, and no permissions asked before they are needed.
 - The look is that of the mockup "ZuChat first open", except that no default model is chosen.
+
+## Prompt caching, wanted, no version yet
+
+Chats with Claude cost too much: the whole history goes out again with every message, and no `cache_control` marker is sent,
+which [OpenRouter requires](https://openrouter.ai/docs/guides/best-practices/prompt-caching) for Claude and some Qwen models. Most others cache by themselves.
+
+Agreed:
+
+- For Claude and the Qwen models that need the marker.
+- On by default, with a switch for each assistant.
+- The cache lasts 5 minutes by default; an assistant can have 1 hour, for chats that are returned to slowly.
+- Beside the switch, the catch: writing to the cache costs a little more than ordinary input, and an unused cache never pays that back.
+  Switching it off is recommended only for assistants with short chats, such as single questions.
+- The chat shows when its cache expires, so that it is known before sending whether the cache is still warm.
+- Nothing else new is shown: the usage line and Statistics already have the cached tokens.
+
+To settle or check when it is built:
+
+- OpenRouter's rules then: which models need the marker, the prices of writing and reading, the shortest prompt that is cached, and which providers honour the 1 hour.
+- Where the markers go, so that instructions, tools and history are reused. A chat must start the same in every request (`Turn.request`):
+  a memory that was written changes the instructions, and with them the whole cache.
+- Where the expiry is shown. It is an estimate: counted from the last request, as each use starts the time again, and the provider may drop the cache earlier.

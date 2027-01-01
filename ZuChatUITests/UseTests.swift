@@ -172,11 +172,9 @@ final class UseTests: Walk {
     @MainActor func testWorkWhileTheListOpens() {
         start("--light", "--frames")
         for chat in ["", "Pinned", "Many short messages", "One long reply", "Three long replies", ""] {
-            openDrawer()
-            switch chat {
-            case "": tap("New conversation")
-            case "Pinned": tap("Everything Markdown can do")
-            default: tap(chat)
+            if chat.isEmpty { app.buttons["New conversation"].tap() } else {
+                openDrawer()
+                tap(chat == "Pinned" ? "Everything Markdown can do" : chat)
             }
             Thread.sleep(forTimeInterval: 3)
             if !chat.isEmpty { picture("use 90 \(chat)") }

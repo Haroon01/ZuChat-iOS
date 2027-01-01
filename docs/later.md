@@ -2,7 +2,7 @@
 
 ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
 
-**Now: v0.3 is released (31 December 2026).** Next is v1.0, after v0.3 has been used for a while. What is still to be tried on an iPhone is under [About v0.3](#about-v03).
+**Now: v0.3 is released (31 December 2026).** Next is v1.0, after v0.3 has been used for a while. What is still to be tried on an iPhone is under [About v0.3](#about-v03). Open: [bug 6](bugs.md#120-hz), the app does not reach 120 Hz everywhere.
 
 What is wanted after v0.1, whose plan is [next.md](next.md). What is built is described in [project.md](project.md); the notes here are what was asked for.
 

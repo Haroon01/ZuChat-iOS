@@ -11,8 +11,9 @@ Reported on the finished build after v0.1.
 | 5 | Sidebar | A swipe to the left sometimes does not close it. Reported on the selected chat and after a chat's menu, but it was the same everywhere: a short or slow swipe sprang back, as it had to come about half the way. A quarter is enough now. Still as iOS has it: a finger that rests on a chat for about 0.4 seconds opens its menu, and a swipe on a chat that shows its pin only puts that chat back. Test: `testClosingTheListWithASwipe` | v0.1.2 |
 | 6 | Everywhere, seen on the sidebar | Swiping the sidebar open drops frames and is clearly not at 120 Hz. Reported on v0.3, with a long chat or a long reply on screen. **The whole app has to reach 120 Hz, in every interaction, and let the screen drop to 1 Hz when nothing moves.** See [120 Hz](#120-hz) | Open |
 | 7 | A chat, while a reply is written | The iPhone taps along with the words, up to 13 times a second, which is annoying. Remove it altogether, with its switch "Haptics While Writing" under Settings, Chats (`ChatScroll.pulse`, `isFelt` and `onLetters` in `MarkdownView`, `Pace` and `MessageRow`, `display.haptics`). A backup that still has the setting must restore as before. The other haptics stay, such as those of the sidebar and of holding Send. Until then the switch turns it off | Open |
+| 8 | A chat, message box | Swiping the box up to make it larger, or down to make it smaller, makes the messages behind it jump a little. They should not move at all. Reported on v0.3. See [the chat behind the box](#the-chat-behind-the-box) | Open |
 
-Bugs 6 and 7 are open.
+Bugs 6, 7 and 8 are open.
 
 ## 120 Hz
 
@@ -30,9 +31,24 @@ Read from the code, not yet measured on an iPhone:
 - **Most likely: nothing asks for 120 Hz while the finger is down.** `Slide.start` and `Slide.move` only set the place of the sheet. The clock starts in `Slide.settle`, once the finger is gone. This is the same for an empty chat.
 - It may come on top that the whole chat is drawn again in each frame: the sheet cuts its round corners off everything in it, and the glass of the bar and the box and the two soft or hard edges of the chat lie in it. The last quarter of the way also has a blur over the whole screen (`SheetController.focus`).
 - At the start and the end of a swipe `AppModel.isSliding` changes, and all glass made with `touchGlass` is made again. The keyboard is closed in the same moment. That could cost the first frame.
-- A longer chat has more rows in one view, as they are not dropped when they leave the screen. Moving the sheet lays out nothing again as far as the code shows. The branch `sidebar-frames` has a test that measures the work in each frame for chats of different lengths (`testWorkWhileTheListOpens`).
+- A longer chat has more rows in one view, as they are not dropped when they leave the screen. Moving the sheet lays out nothing again as far as the code shows.
 
-To tell them apart on the iPhone: swipe over an empty new chat. If it is as rough there, the length is not the cause.
+What the app works on each frame under the finger was measured on a simulator of GitHub (1 January 2027, branch `sidebar-frames`, `testWorkWhileTheListOpens`), three swipes for each chat. In milliseconds; a frame at 120 Hz has 8.3:
+
+| Chat | The slowest tenth begins at | Frames |
+|---|---|---|
+| Empty, once the app had warmed up | 12, 12, 14 | 191 to 233 |
+| 120 short messages | 13, 13, 12 | 146 to 177 |
+| One long reply | 54, 16, 50 | 77 to 115 |
+| Three long replies | 115, 50, 116 | 24 to 53 |
+
+- Long replies seem to make it worse, many short messages do not. Why is not known yet.
+- After the finger is gone there is next to no work, below 1 ms.
+- These simulators are slow and the numbers vary a lot, so they only compare the chats with each other. They do not show whether the iPhone draws at 120 Hz, or how long its graphics take. The test itself ended as failed, as it took longer than its 4 minutes; all numbers were there by then.
+
+So there are probably two causes: nothing asks for 120 Hz, and long replies cost extra.
+
+To tell them apart on the iPhone: swipe over an empty new chat. If it is as rough there, the length is not the only cause.
 
 ### What moves without asking for 120 Hz
 
@@ -75,6 +91,29 @@ Rates that are proposed. A finger on the screen still gets 120 Hz meanwhile, as 
 2. The sidebar first, then the others in the table.
 3. What moves by itself asks for its own rate, as above, and for nothing when it cannot be seen.
 4. Try it on the iPhone, with an empty chat and a very long one. The simulators of GitHub draw 60 times a second at most and say nothing about the graphics of an iPhone. Xcode's Instruments (Animation Hitches) would show what is left, but needs a Mac with the iPhone connected; without one, the app would have to count its own frames.
+
+## The chat behind the box
+
+Bug 8. Read from the code, not yet seen in a test or confirmed on an iPhone.
+
+The chat makes room for the normal box, and a larger box is meant to just reach over it. Two changes have to cancel out for that in every frame: `Taller` makes the box higher by what it was stretched, and `ReachesUp` takes the same amount off its height again (`BoxMotion.swift`). `ChatBox` measures what is left and tells the chat.
+
+Likely causes, the most likely first:
+
+1. **The two changes are not always in step.** iOS sometimes draws one part with the old value and only catches up a moment later, which is known from before and is why `BoxMotion.remind` exists. The measured height is then wrong for a moment. `StageController.sized` takes any difference over half a point for a real one, and `ChatScroll.covers` moves a chat that is at its end there in 0.25 seconds, and then back. This would show mostly after letting go, while the box goes on by itself.
+2. **The same while a reply is written**, and shortly after: the chat then follows its end in each frame (`ChatScroll.step`), and the end depends on that height.
+3. **Near the keyboard,** if the jump comes with the swipe that brings up the keyboard. The box gives way a little past the keyboard and takes the chat along and back (`BoxMotion.lift`). It also goes to the height the keyboard had the last time, and corrects itself when the real one is different.
+
+To tell them apart on the iPhone: scroll a long chat up a little, then make the box larger and smaller. If nothing jumps there, it is 1 or 2, as only a chat at its end is moved.
+
+It is right that the chat moves when the normal box changes its height, such as with another line of text.
+
+No test would have noticed: `testStretchingTheMessageBox` only looks at the box, and `testTheBoxLeavesTheChatInPlace` only at where the chat is in the end.
+
+To fix it:
+
+1. The box reports its height without the stretch from one place, so that there is nothing to cancel out. Ignoring the height while the box is stretched would be simpler, but would miss real changes.
+2. A test that looks at the place of the chat in every frame while the box grows and shrinks, at the end of a chat, scrolled up, and while a reply is written.
 
 ## Seen once in a test, cause not known
 

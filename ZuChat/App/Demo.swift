@@ -84,7 +84,6 @@ enum Demo {
         cook.systemPrompt = "You help with recipes. Use metric units and UK ingredients."
         cook.tags = [tags[1].id]
         cook.memory = true
-        cook.gradient = true
         settings.assistants.append(cook)
         var diary = Assistant(name: "Diary")
         if CommandLine.arguments.contains("--private") {

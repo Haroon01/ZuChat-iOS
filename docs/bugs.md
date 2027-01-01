@@ -50,18 +50,29 @@ Scrolling, sheets, menus and the keyboard are moved by iOS itself. Whether they 
 
 | What | Where |
 |---|---|
-| The moving colours behind a chat, 20 times a second for as long as the chat is open | `MovingGradient` in `ChatPage.swift` |
 | The ghost, 60 times a second for as long as an empty temporary chat is open, also while it only waits | `GhostView.wake` |
 | While a reply is written, 120 times a second, also between two pieces of text and when the chat is scrolled up | `ChatScroll.tick`. `Pace`, which brings in the letters, does stop in between |
 | The three dots, as often as the screen can | `TypingDots` in `MessageRow.swift` |
 
 An ordinary chat at rest should have none of these. That is to be checked too.
 
+None of these may hold the screen at 120 Hz (decided by the owner). The moving colours behind a chat were one of them; they are removed.
+
+Rates that are proposed. A finger on the screen still gets 120 Hz meanwhile, as the highest rate that is asked for counts:
+
+| What | Rate |
+|---|---|
+| The dots | 30. They only fade slowly |
+| The ghost while it floats, blinks or looks around | 30, and nothing at all once it has been left alone for a while |
+| The ghost while it follows what is typed | 60 |
+| The ghost when it flies off or floats away | 120, for less than two seconds |
+| The chat while a reply is written | 120 only while it really moves, nothing in between |
+
 ### To fix it
 
 1. One place that asks for 120 Hz, which every movement tells when it begins and when it has come to rest. Not a clock that always runs.
 2. The sidebar first, then the others in the table.
-3. The ghost, the colours and the dots ask for as little as they need, and stop when they cannot be seen.
+3. What moves by itself asks for its own rate, as above, and for nothing when it cannot be seen.
 4. Try it on the iPhone, with an empty chat and a very long one. The simulators of GitHub draw 60 times a second at most and say nothing about the graphics of an iPhone. Xcode's Instruments (Animation Hitches) would show what is left, but needs a Mac with the iPhone connected; without one, the app would have to count its own frames.
 
 ## Seen once in a test, cause not known

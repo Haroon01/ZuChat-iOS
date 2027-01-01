@@ -48,7 +48,6 @@ struct AssistantPage: View {
             Section {
                 BackgroundPicker(background: assistant.background)
                 if value.background != nil { SliderRow(title: "Opacity", value: assistant.backgroundOpacity, range: 0...1, step: 0.05) }
-                SwitchRow("Moving Colours", isOn: assistant.gradient)
             }
             Section {
                 SwitchRow("Private", isOn: Binding { value.isPrivate } set: { setPrivate($0) })

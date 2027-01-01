@@ -13,7 +13,7 @@ Reported on the finished build after v0.1.
 | 7 | A chat, while a reply is written | The iPhone taps along with the words, up to 13 times a second, which is annoying. Remove it altogether, with its switch "Haptics While Writing" under Settings, Chats (`ChatScroll.pulse`, `isFelt` and `onLetters` in `MarkdownView`, `Pace` and `MessageRow`, `display.haptics`). A backup that still has the setting must restore as before. The other haptics stay, such as those of the sidebar and of holding Send. Until then the switch turns it off | Open |
 | 8 | A chat, message box | Swiping the box up to make it larger, or down to make it smaller, makes the messages behind it jump a little. They should not move at all. Reported on v0.3. See [the chat behind the box](#the-chat-behind-the-box) | Open |
 | 9 | Opening a locked assistant | Face ID comes straight over the list of assistants. Once it is done, a padlock covers the whole screen for about a second and then goes. The padlock should come first, and open when Face ID is done. Reported on v0.3. See [opening a locked assistant](#opening-a-locked-assistant) | Open |
-| 10 | Sidebar, after the settings | Back from the settings, the sidebar is closed: the whole chat stays blurred on its way, and the blur then goes all at once. It should be gone after the first quarter of the way, as it is without a visit to the settings. Reported on v0.3. See [the blur after the settings](#the-blur-after-the-settings) | Open |
+| 10 | Sidebar, after the settings | Back from the settings, the sidebar is closed: the whole chat stays blurred on its way, and the blur then goes all at once. It should be gone after the first quarter of the way, as it is without a visit to the settings. Reported on v0.3. It does not happen every time. See [the blur after the settings](#the-blur-after-the-settings) | Open, to look into |
 
 Bugs 6 to 10 are open.
 
@@ -157,11 +157,15 @@ When Face ID fails or is cancelled, the padlock screen stays, with "Unlock" to t
 
 ## The blur after the settings
 
-Bug 10. Read from the code, not yet seen in a test or confirmed on an iPhone.
+Bug 10. To look into and fix: whatever the cause is, it must not happen.
+
+The owner saw it but cannot bring it back reliably. Their guess is that it takes a while deep in the settings, perhaps with something changed there, before going back.
+
+What follows is read from the code, not yet seen in a test or confirmed on an iPhone.
 
 iOS has no blur of a chosen strength. `BlurView` starts an animation towards a full blur and holds it at 12 percent. Closing the sidebar turns that back to 0 in the first quarter of the way (`SheetController.focus`).
 
-**Most likely: after the settings that animation no longer has hold of the blur.**
+**Possible: after the settings that animation no longer has hold of the blur.**
 
 - While a page is open, iOS takes the chat and the sidebar off the screen. When they come back, `BlurView.didMoveToWindow` calls `renew`, which makes a new animation at once, in the middle of the change of pages.
 - An animation that is started so early may be dropped by iOS, or be finished at once. The blur is then there, but `focus` has no effect on it.
@@ -169,15 +173,23 @@ iOS has no blur of a chosen strength. `BlurView` starts an animation towards a f
 
 Without a visit to the settings none of this happens: the blur was ended properly when the sidebar had opened (`rest`), and a new animation is made as it closes. After `renew` nothing calls `rest`.
 
-It should then be the same after any other page that is opened from the sidebar. `renew` also runs when the app was left and comes back, and when it changes between light and dark, so those may show it too.
+`renew` runs after every visit to a page, so this alone does not explain why it only happens sometimes. Either it depends on the exact moment, or something else has to come on top. To try, with the sidebar open before and after:
 
-To tell on the iPhone: come back from the settings, pull the sidebar half closed and hold it there. The chat should be sharp. If it is blurred, the finger has no effect on the blur, and this is the cause.
+- A short visit to the settings, and a long one several pages deep.
+- Changing between light and dark there, or having iOS do it. `renew` runs then too, while the blur is off the screen.
+- Leaving the app while the settings are open, and coming back. The same.
+- Changing something else under Appearance.
+- Going back with the button, and with a swipe.
+
+To tell on the iPhone when it happens again: come back from the settings, pull the sidebar half closed and hold it there. The chat should be sharp. If it is blurred, the finger has no effect on the blur, and this is the cause.
 
 To fix it:
 
 1. Every movement of the sidebar starts with a new animation, never with one from before.
 2. Back from a page, the blur is set only once the change of pages is done, and is then ended as after opening (`rest`).
-3. A test that holds the sidebar half closed after the settings and compares the chat with the same without them. The same after the app was left.
+3. A test that holds the sidebar half closed after the settings and compares the chat with the same without them, for each of the ways above.
+
+The first two are worth doing even if it cannot be brought back, as they remove the weak spot. It can only be called fixed once it has been brought back in a test, or has stayed away on the iPhone for a while.
 
 ## Seen once in a test, cause not known
 

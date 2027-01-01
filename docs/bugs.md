@@ -56,7 +56,7 @@ Scrolling, sheets, menus and the keyboard are moved by iOS itself. Whether they 
 
 An ordinary chat at rest should have none of these. That is to be checked too.
 
-None of these may hold the screen at 120 Hz (decided by the owner). The moving colours behind a chat were one of them; the branch `no-moving-colours` removes them.
+None of these may hold the screen at 120 Hz (decided by the owner). The moving colours behind a chat are one of them, and are to be removed altogether, with their switch "Moving Colours" (also decided): `MovingGradient` in `ChatPage.swift`, the switch in `AssistantPage.swift`, and `testTheBarOverMovingColours`. They draw 20 times a second for as long as the chat is open. The branch `no-moving-colours` has a first version, not tested and not merged.
 
 Rates that are proposed. A finger on the screen still gets 120 Hz meanwhile, as the highest rate that is asked for counts:
 

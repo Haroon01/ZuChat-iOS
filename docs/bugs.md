@@ -151,7 +151,7 @@ The tests cannot notice it. They answer in place of Face ID (`Demo.face`), so th
 
 The curtain has the background colour of the app, so it is black in dark mode and light in light mode.
 
-Not decided: what happens when Face ID fails or is cancelled. Proposed: the padlock screen stays, with "Unlock" to try again and "Cancel" to go back to where the assistant was tapped.
+When Face ID fails or is cancelled, the padlock screen stays, with "Unlock" to try again and "Cancel" to go back to where the assistant was tapped (decided by the owner).
 
 ## Seen once in a test, cause not known
 

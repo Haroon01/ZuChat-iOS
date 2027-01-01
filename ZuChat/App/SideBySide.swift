@@ -201,6 +201,7 @@ extension UISpringTimingParameters {
         sheet?.focus(now)
         #if DEBUG
         record()
+        meter.start()
         #endif
     }
 
@@ -224,6 +225,10 @@ extension UISpringTimingParameters {
         }
         let now = sheet.visible, distance = end - now
         stop()
+        #if DEBUG
+        meter.stop("finger.txt")
+        meter.start()
+        #endif
         sheet.isMoving = true
         sheet.place(now)
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(distance) > 0.001 ? speed / distance : 0))
@@ -244,6 +249,7 @@ extension UISpringTimingParameters {
         Task {
             try? await Task.sleep(for: .seconds(0.9))
             write()
+            meter.stop("settle.txt")
         }
         #endif
     }
@@ -260,6 +266,7 @@ extension UISpringTimingParameters {
     /// And its corner radius there
     private var corners: [String] = []
     private var link: CADisplayLink?
+    private let meter = WorkMeter()
 
     private func record() {
         guard link == nil, ProcessInfo.processInfo.environment["ZUCHAT_OUT"] != nil else { return }

@@ -141,6 +141,14 @@ enum Demo {
             Node(reply([.text("Three horizontal bands: teal, indigo and orange.")])),
         ], days: 0.2)
 
+        // To see what the length of a chat costs while the sidebar opens
+        if CommandLine.arguments.contains("--frames") {
+            func long(_ parts: Int) -> Message { reply([.text((1...parts).map { DemoTransport.long.replacing("#PART", with: "Part \($0)") }.joined(separator: "\n\n"))]) }
+            try save("One long reply", [Node(.user("Bread"))] + [Node(long(16))], days: 0.01)
+            try save("Three long replies", (0..<3).flatMap { _ in [Node(.user("Bread")), Node(long(16))] }, days: 0.02)
+            try save("Many short messages", (0..<60).flatMap { [Node(.user("Question \($0)")), Node(reply([.text("A short answer.")]))] }, days: 0.03)
+        }
+
         let thinking = Part(.reasoning(Reasoning("**Checking the formula**\nThe quadratic formula covers both roots.", createdAt: .now.addingTimeInterval(-9), finishedAt: .now.addingTimeInterval(-4.6))))
         var time = ToolCall(id: "a", name: "get_time_info", input: "{}", output: [.text(#"{"time":"10:30"}"#)])
         time.startedAt = .now.addingTimeInterval(-4)
@@ -264,7 +272,7 @@ private struct DemoTransport: Transport {
     }
 
     /// One part of a long reply, with a bit of everything
-    private static let long = """
+    fileprivate static let long = """
     # #PART: how bread rises
 
     Bread rises because *yeast* makes gas. There are **three** things to know, each with its own rules:

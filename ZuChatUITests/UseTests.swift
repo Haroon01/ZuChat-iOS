@@ -168,6 +168,31 @@ final class UseTests: Walk {
         XCTAssertTrue(app.buttons["Conversation list"].isHittable)
     }
 
+    /// Opens the list slowly over chats of different lengths, and prints how long the app works on each frame
+    @MainActor func testWorkWhileTheListOpens() {
+        start("--light", "--frames")
+        for chat in ["", "Pinned", "Many short messages", "One long reply", "Three long replies", ""] {
+            openDrawer()
+            switch chat {
+            case "": tap("New conversation")
+            case "Pinned": tap("Everything Markdown can do")
+            default: tap(chat)
+            }
+            Thread.sleep(forTimeInterval: 3)
+            if !chat.isEmpty { picture("use 90 \(chat)") }
+            for turn in 1...3 {
+                for name in ["finger.txt", "settle.txt"] { forget(name) }
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.35))
+                from.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.35)), withVelocity: 200, thenHoldForDuration: 0.05)
+                print("WORK \(chat.isEmpty ? "empty" : chat) \(turn), finger: \(written("finger.txt") ?? "nothing")")
+                print("WORK \(chat.isEmpty ? "empty" : chat) \(turn), settle: \(written("settle.txt") ?? "nothing")")
+                XCTAssertTrue(app.buttons["Statistics"].waitForExistence(timeout: 5))
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+                Thread.sleep(forTimeInterval: 1.5)
+            }
+        }
+    }
+
     /// The list and the chat stay as they are under a page
     @MainActor func testPagesLeaveTheDrawerOpen() {
         start("--light")

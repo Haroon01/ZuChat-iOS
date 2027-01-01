@@ -12,8 +12,9 @@ Reported on the finished build after v0.1.
 | 6 | Everywhere, seen on the sidebar | Swiping the sidebar open drops frames and is clearly not at 120 Hz. Reported on v0.3, with a long chat or a long reply on screen. **The whole app has to reach 120 Hz, in every interaction, and let the screen drop to 1 Hz when nothing moves.** See [120 Hz](#120-hz) | Open |
 | 7 | A chat, while a reply is written | The iPhone taps along with the words, up to 13 times a second, which is annoying. Remove it altogether, with its switch "Haptics While Writing" under Settings, Chats (`ChatScroll.pulse`, `isFelt` and `onLetters` in `MarkdownView`, `Pace` and `MessageRow`, `display.haptics`). A backup that still has the setting must restore as before. The other haptics stay, such as those of the sidebar and of holding Send. Until then the switch turns it off | Open |
 | 8 | A chat, message box | Swiping the box up to make it larger, or down to make it smaller, makes the messages behind it jump a little. They should not move at all. Reported on v0.3. See [the chat behind the box](#the-chat-behind-the-box) | Open |
+| 9 | Opening a locked assistant | Face ID comes straight over the list of assistants. Once it is done, a padlock covers the whole screen for about a second and then goes. The padlock should come first, and open when Face ID is done. Reported on v0.3. See [opening a locked assistant](#opening-a-locked-assistant) | Open |
 
-Bugs 6, 7 and 8 are open.
+Bugs 6 to 9 are open.
 
 ## 120 Hz
 
@@ -114,6 +115,43 @@ To fix it:
 
 1. The box reports its height without the stretch from one place, so that there is nothing to cancel out. Ignoring the height while the box is stretched would be simpler, but would miss real changes.
 2. A test that looks at the place of the chat in every frame while the box grows and shrinks, at the end of a chat, scrolled up, and while a reply is written.
+
+## Opening a locked assistant
+
+Bug 9. What the owner wants (1 January 2027):
+
+1. A locked assistant is tapped.
+2. The screen with the padlock comes.
+3. Face ID asks, over that screen.
+4. Once it is done, the padlock moves and clicks open.
+5. The screen with the padlock goes smoothly, and the app is there again.
+
+### Why it is the other way round
+
+Read from the code, not confirmed on an iPhone.
+
+- **Nothing covers the screen before Face ID.** The sheet of assistants calls `Lock.open`, which asks at once. The assistant is only selected afterwards, and the curtain (`AppModel.curtain`) only comes for what is already on screen. The padlock that opens is the tiny one on the assistant's picture, where it is hardly seen.
+- **The padlock afterwards is most likely the cover for the app switcher, by mistake.** It comes when the app is `inactive` with something private on screen, except while Face ID asks (`isAsking`). Face ID makes the app `inactive` too. iOS seems to give the answer a moment before the app is active again. `isAsking` is off by then, and 0.42 seconds later the private assistant is selected: private, inactive and not asking, so the cover comes until iOS reports the app as active.
+
+To tell on the iPhone: that cover is a grey padlock alone. The real locked screen also has the name of the assistant and the button "Unlock".
+
+The same mistake is possible in other places: after five minutes away, where the locked screen would be swapped for the grey padlock before it goes, and when a private assistant is opened while another one is on screen.
+
+The tests cannot notice it. They answer in place of Face ID (`Demo.face`), so the app never becomes `inactive`.
+
+### To fix it
+
+1. `Lock.open` first brings the curtain for the assistant that was tapped, and Face ID asks once that is on screen.
+2. The app counts as asking until it is active again, not only until the answer is there. In the background it stays covered in any case.
+3. The padlock opens, with its click, only when the app is active again. Now it could do so while Face ID is still in front of it.
+4. The assistant is selected and the sheet closed under the curtain, so that neither is seen. Then the curtain goes.
+5. It stays one and the same view from the first moment to the last. `CurtainWindow.show` makes a new one for each change now, which would cut off the padlock's movement.
+6. The same for every way in: the sheet, the settings of a private assistant (`LockedPage`), deleting one, and coming back after five minutes.
+7. A test in which the app is `inactive` for a moment after the answer.
+
+The curtain has the background colour of the app, so it is black in dark mode and light in light mode.
+
+Not decided: what happens when Face ID fails or is cancelled. Proposed: the padlock screen stays, with "Unlock" to try again and "Cancel" to go back to where the assistant was tapped.
 
 ## Seen once in a test, cause not known
 

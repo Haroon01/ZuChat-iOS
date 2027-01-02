@@ -52,17 +52,20 @@ Neutral greys only, with no blue in them. No gradients, and no shadows but the r
 - Each: a circle of 56 pt, the logo 30 pt in it, 6 pt, the name in 12 pt (line 16 pt).
 - Eight, in this order: Claude, OpenAI, Gemini, DeepSeek, Qwen, Mistral, Grok, Meta. Meta stands where "More" was first.
 - Chosen: a ring of 2.5 pt around the circle, and the name in the accent colour and semibold. Others are regular and secondary.
-- Logos keep their colours. The black ones turn white (OpenAI, Grok, Xiaomi). Kimi is inverted with its blue kept, which leaves a white tile:
+- Logos keep their colours. The black ones turn white (OpenAI, Grok, Xiaomi, Thinking Machines). Kimi is inverted with its blue kept, which leaves a white tile:
   worth a white mark of its own when built.
 
 ## "Show all"
 
 - A bar across the foot of the card, 48 pt high, 12 pt below the logos, with a line above it from edge to edge.
 - "Show all" in 15 pt, 8 pt, a chevron down of 14 pt (line 3 pt), all in the accent colour.
-- Open, the card grows downwards and what is below moves with it: 0.4 s, curve (0.32, 0.72, 0, 1). The chevron turns over in the same time.
+- Open, the card grows downwards, up to 526 pt with the bar, and no further. The logos then scroll inside it, the first eight with the rest,
+  and the bar stays where it is. At that height five rows fit. Closing goes back to the top of the logos.
+- What is below moves with it: 0.4 s, curve (0.32, 0.72, 0, 1). The chevron turns over in the same time.
   The words become "Show fewer".
 - The other companies follow in the same grid, 14 pt below the first eight and 4 pt above the bar: Cohere, Perplexity, NVIDIA, Kimi, Z.ai,
-  MiniMax, ByteDance, Xiaomi, StepFun, Tencent. Which ones there are comes from OpenRouter's list.
+  MiniMax, ByteDance, Xiaomi, StepFun, Tencent, Thinking Machines ("Thinking M."), SenseNova, InternLM, LongCat. Which ones there are
+  comes from OpenRouter's list.
 
 ## Models
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 import ZuChatCore
 
 /// The companies with their logos: eight, and all of them once the card is open. Then it scrolls by itself, and the sheet goes on where it ends.
@@ -104,11 +105,25 @@ struct CompaniesCard: View {
     }
 }
 
-/// Gives the finger on to the scroll view around it at the ends, and still bounces there after a flick. UIKit only gives it on where nothing can
-/// stretch, and a touch during the bounce would hold the logos, so there is no stretching while a finger moves them.
+/// Gives the finger on to the scroll view around it at the ends, and still bounces there after a flick.
+/// An experiment: three ways to do that.
 private struct HandsOn: UIViewRepresentable {
+    /// Says when a finger comes down, before anything moves
+    final class Touch: UIGestureRecognizer {
+        var onDown: () -> Void = {}
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            onDown()
+            state = .failed
+        }
+    }
+
     final class Finder: UIView {
+        private static let way = ["--hand-off", "--hand-touch", "--hand-own"].first { CommandLine.arguments.contains($0) } ?? "--hand-began"
         private weak var scroll: UIScrollView?
+        private weak var outer: UIScrollView?
+        private let touch = Touch()
+        private let clock = FrameClock("sheet")
+        private var start = 0.0, outerStart = 0.0, isBeyond = false
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -120,26 +135,108 @@ private struct HandsOn: UIViewRepresentable {
             find()
         }
 
-        func find() {
-            var view = superview
+        private func around(_ view: UIView) -> UIScrollView? {
+            var view = view.superview
             while let current = view, !(current is UIScrollView) { view = current.superview }
-            guard let found = view as? UIScrollView, found !== scroll else { return }
+            return view as? UIScrollView
+        }
+
+        func find() {
+            guard let found = around(self), found !== scroll else { return }
             scroll?.panGestureRecognizer.removeTarget(self, action: #selector(moved))
             found.panGestureRecognizer.addTarget(self, action: #selector(moved))
             scroll = found
+            outer = around(found)
+            say("found \(Self.way) \(type(of: found)) in \(outer.map { "\(type(of: $0))" } ?? "nothing")")
+            outer?.panGestureRecognizer.addTarget(self, action: #selector(outerMoved))
+            if Self.way == "--hand-off" { found.bounces = false }
+            if Self.way == "--hand-touch" {
+                touch.onDown = { [weak self] in self?.hold() }
+                found.addGestureRecognizer(touch)
+            }
+        }
+
+        private func say(_ text: String) {
+            #if DEBUG
+            if CommandLine.arguments.contains("--many-models") { Demo.step(text, in: "logos.txt") }
+            #endif
+        }
+
+        private func range(_ view: UIScrollView) -> ClosedRange<Double> {
+            let top = -view.adjustedContentInset.top
+            return top...max(top, view.contentSize.height + view.adjustedContentInset.bottom - view.bounds.height)
+        }
+
+        private func limit(_ place: Double, _ range: ClosedRange<Double>) -> Double { min(max(place, range.lowerBound), range.upperBound) }
+
+        /// No stretching while a finger moves it. What was stretched goes back by itself.
+        private func hold() {
+            guard let scroll else { return }
+            clock.stop()
+            let place = limit(scroll.contentOffset.y, range(scroll))
+            say("down at \(scroll.contentOffset.y.rounded())")
+            scroll.bounces = false
+            if place != scroll.contentOffset.y { UIView.animate(springDuration: 0.35, bounce: 0, options: .allowUserInteraction) { scroll.contentOffset.y = place } }
+        }
+
+        @objc private func outerMoved(_ finger: UIPanGestureRecognizer) {
+            if finger.state == .began { clock.stop() }
+            if finger.state != .changed { say("outer finger \(finger.state.rawValue) at \((outer?.contentOffset.y ?? 0).rounded())") }
         }
 
         @objc private func moved(_ finger: UIPanGestureRecognizer) {
             guard let scroll else { return }
+            if finger.state != .changed {
+                say("finger \(finger.state.rawValue) moved \(finger.translation(in: nil).y.rounded()) at \(scroll.contentOffset.y.rounded()), outer \((outer?.contentOffset.y ?? 0).rounded()), bounces \(scroll.bounces)")
+            }
+            switch Self.way {
+            case "--hand-off": break
+            case "--hand-touch": if [.ended, .cancelled, .failed].contains(finger.state) { scroll.bounces = true }
+            case "--hand-own": own(finger, scroll)
+            default:
+                if finger.state == .began { hold() }
+                if [.ended, .cancelled, .failed].contains(finger.state) { scroll.bounces = true }
+            }
+        }
+
+        private func own(_ finger: UIPanGestureRecognizer, _ scroll: UIScrollView) {
+            guard let outer else { return }
             switch finger.state {
             case .began:
-                let top = -scroll.adjustedContentInset.top, end = max(top, scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height)
-                let place = min(max(scroll.contentOffset.y, top), end)
-                scroll.bounces = false
-                // Touched during the bounce: that goes on by itself, and the finger already moves the sheet
-                if place != scroll.contentOffset.y { UIView.animate(springDuration: 0.35, bounce: 0, options: .allowUserInteraction) { scroll.contentOffset.y = place } }
-            case .ended, .cancelled, .failed: scroll.bounces = true
+                hold()
+                start = limit(scroll.contentOffset.y, range(scroll)) + finger.translation(in: nil).y
+                outerStart = outer.contentOffset.y
+                isBeyond = false
+            case .changed:
+                let wanted = start - finger.translation(in: nil).y, place = limit(wanted, range(scroll)), rest = wanted - place
+                isBeyond = isBeyond || rest != 0
+                guard isBeyond else { return }
+                scroll.contentOffset.y = place
+                outer.contentOffset.y = limit(outerStart + rest, range(outer))
+            case .ended, .cancelled, .failed:
+                let wanted = start - finger.translation(in: nil).y
+                if isBeyond, wanted != limit(wanted, range(scroll)) { coast(outer, -finger.velocity(in: nil).y) } else { scroll.bounces = true }
             default: break
+            }
+        }
+
+        /// Goes on as iOS does after a finger, and bounces at the end
+        private func coast(_ outer: UIScrollView, _ speed: Double) {
+            guard abs(speed) > 50 else { return }
+            let range = range(outer)
+            var speed = speed, place = outer.contentOffset.y, edge: Double?, time = 0.0
+            clock.start { [weak self, weak outer] passed in
+                guard let self, let outer else { return }
+                if let edge {
+                    time += passed
+                    outer.contentOffset.y = edge + speed * time * exp(-12 * time)
+                    if time > 0.8 { self.clock.stop() }
+                } else {
+                    place += speed * 0.5 * (1 - exp(-2 * passed))
+                    speed *= exp(-2 * passed)
+                    if range.contains(place) { outer.contentOffset.y = place } else { edge = self.limit(place, range) }
+                    if abs(speed) < 8 { self.clock.stop() }
+                }
             }
         }
     }

@@ -224,6 +224,35 @@ final class ModelTests: Walk {
         XCTAssertEqual(claude.frame.minY, top, accuracy: 1)
     }
 
+    @MainActor func testHandBegan() { film() }
+    @MainActor func testHandOff() { film("--hand-off") }
+    @MainActor func testHandTouch() { film("--hand-touch") }
+    @MainActor func testHandOwn() { film("--hand-own") }
+
+    /// An experiment: what one finger does with the logos and the sheet
+    @MainActor private func film(_ way: String...) {
+        start(["--dark", "--grey", "--many-models"] + way)
+        pill.tap()
+        tap("Show all")
+        Thread.sleep(forTimeInterval: 1)
+        let bar = app.buttons["Show fewer"].firstMatch, claude = app.buttons["Claude"].firstMatch, x = app.windows.firstMatch.frame.midX
+        let low = bar.frame.minY - 30, high = claude.frame.minY + 20, zero = app.coordinate(withNormalizedOffset: .zero)
+        func drag(_ text: String, _ from: Double, _ to: Double, _ speed: Double = 300, hold: Double = 0.3) {
+            forget("logos.txt")
+            zero.withOffset(CGVector(dx: x, dy: from)).press(forDuration: 0.05, thenDragTo: zero.withOffset(CGVector(dx: x, dy: to)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: hold)
+            Thread.sleep(forTimeInterval: 1.5)
+            let lines = (written("logos.txt") ?? "").split(separator: "\n").map { $0.replacingOccurrences(of: "logos ", with: "L").replacingOccurrences(of: "sheet ", with: "S") }
+            print("HAND \(way.joined()) \(text): \(lines.joined(separator: " | "))")
+        }
+        for turn in 1...3 { drag("up \(turn)", low, high) }
+        for turn in 1...3 { drag("down \(turn)", high + 60, low) }
+        drag("flick 1", low, high, 2500, hold: 0)
+        drag("flick 2", low, high, 2500, hold: 0)
+        drag("flick back 1", high + 60, low, 2500, hold: 0)
+        drag("flick back 2", high + 60, low, 2500, hold: 0)
+        print("HAND \(way.joined()) Claude at \(claude.frame.minY), the sheet is \(title.exists ? "there" : "gone")")
+    }
+
     /// A flick goes beyond the last logos and springs back, and the next finger still moves the sheet
     @MainActor func testTheLogosBounce() {
         open("--dark", "--grey", "--many-models")

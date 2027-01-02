@@ -1,6 +1,6 @@
 # Model sheet: grouping a company's models
 
-Agreed on 2 January 2027, not built yet. Part of [bug 13](bugs.md#companies-and-model-names), with the companies' own names and full model names.
+Agreed on 2 January 2027, built for v0.4.1. Part of [bug 13](bugs.md#companies-and-model-names), with the companies' own names and full model names.
 The layout and the icons of the [model sheet](model-sheet.md) stay.
 
 <img src="images/model-grouping.png" width="900" alt="Google as the sheet opens, scrolled down, with Previous Versions open, and with a folded model in use">
@@ -73,7 +73,20 @@ all of which make text. Batch variants were left out.
 | Z.ai | GLM 5.4, 5.3 Flash, 5.3 FlashX, 5.3 FlashX Legal, 5.3 Prime |
 | MiniMax | MiniMax M4, M3.1 Flash |
 
-## To settle or check when it is built
+## Settled when it was built
+
+- The dearest main model comes first, by the price of a message. Equal ones keep OpenRouter's order, one without a price comes last, and a variant stands directly after its model.
+  In the groups the order is OpenRouter's, the newest first.
+- The table above comes out the same. The app's own names have a space: "Qwen 3.8 Max Prime", "GPT 6.3 Astra".
+- Versions count as decimal numbers: Grok 4.20 is older than 4.7, as at xAI. A company that goes from 4.9 to 4.10 would be read wrongly.
+- A version with a letter (4o, 5V) is never new once the company has a higher plain one, and goes to "Previous Versions".
+- "Nano Banana 2 (Gemini 3.1 Flash Image)" is "Nano Banana 2": what stands in brackets is a second name. It is still found by both.
+- A company without any main model, by these rules, has one plain list.
+- A model chosen in an open group shows its abilities and thinking strength there. "In Use" comes on top once the group is closed or the sheet opens again, as it would otherwise push what was just tapped away.
+- So that a part of a row always shows at the bottom edge when the sheet opens, the gap above the models grows or shrinks by what is needed (`SheetRest`), mostly a few points.
+- Names, families and dates were checked on the whole list of that day, 399 models without the batch variants.
+
+## What was to settle
 
 - The order within the main list: the largest model first. The price per message (`Model.price`) is the proposed measure, as the app cannot know
   the sizes of names such as Argon and Neon.

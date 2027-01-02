@@ -296,12 +296,22 @@ private struct DemoTransport: Transport {
         ("liquid/lfm-3", "LiquidAI: LFM 3"), ("upstage/solar-pro-4", "Upstage: Solar Pro 4"), ("writer/palmyra-x5", "Writer: Palmyra X5"), ("rekaai/reka-flash-3", "Reka AI: Reka Flash 3"), ("sakana/fugu", "Sakana: Fugu"),
     ]
 
+    /// A company whose models are in groups, and one that has a single name for all of them: with "--groups"
+    private static let grouped: [(slug: String, name: String, price: (String, String), makes: String)] = [
+        ("gemini-4-argon", "Gemini 4 Argon", ("0.000004", "0.00002"), "text"), ("gemini-4-neon", "Gemini 4 Neon", ("0.000002", "0.00001"), "text"), ("gemini-3.8-flash", "Gemini 3.8 Flash", ("0.0000005", "0.000003"), "text"),
+        ("gemini-3.1-pro-preview-customtools", "Gemini 3.1 Pro Preview Custom Tools", ("0.000002", "0.000012"), "text"), ("gemini-3.1-pro-preview", "Gemini 3.1 Pro Preview", ("0.000002", "0.000012"), "text"),
+        ("gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite", ("0.0000001", "0.0000004"), "text"), ("gemini-3.7-flash", "Gemini 3.7 Flash", ("0.0000005", "0.000003"), "text"), ("gemini-3-argon", "Gemini 3 Argon", ("0.000003", "0.00002"), "text"),
+        ("gemini-2.5-flash", "Gemini 2.5 Flash", ("0.0000003", "0.000002"), "text"), ("lyria-4", "Lyria 4", ("0.000001", "0.000001"), #"text","audio"#), ("nano-banana-2", "Nano Banana 2 (Gemini 3.1 Flash Image)", ("0.0000005", "0.000003"), #"image","text"#),
+        ("gemma-4-31b-it", "Gemma 4 31B", ("0.0000001", "0.0000004"), "text"), ("gemini-flash-latest", "Gemini Flash Latest", ("0.0000005", "0.000003"), "text"),
+    ].map { ("google/" + $0.0, "Google: " + $0.1, $0.2, $0.3) }
+
     /// In the form of OpenRouter's own list
     static var list: Data {
-        var all: [(slug: String, name: String, price: (String, String))] = models.map { ($0.slug, $0.name, ("0.000003", "0.000015")) }
-        if CommandLine.arguments.contains("--many-models") { all += more }
+        var all: [(slug: String, name: String, price: (String, String), makes: String)] = models.map { ($0.slug, $0.name, ("0.000003", "0.000015"), "text") }
+        if CommandLine.arguments.contains("--many-models") { all += more.map { ($0.slug, $0.name, $0.price, "text") } }
+        if CommandLine.arguments.contains("--groups") { all += grouped }
         let entries = all.map {
-            #"{"id":"\#($0.slug)","name":"\#($0.name)","pricing":{"prompt":"\#($0.price.0)","completion":"\#($0.price.1)","input_cache_read":"0.0000003"},"context_length":200000,"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"supported_parameters":["tools"\#($0.slug.hasPrefix("cohere") ? "" : #","reasoning""#)],"endpoints":["/api/v1/chat/completions"]}"#
+            #"{"id":"\#($0.slug)","name":"\#($0.name)","pricing":{"prompt":"\#($0.price.0)","completion":"\#($0.price.1)","input_cache_read":"0.0000003"},"context_length":200000,"architecture":{"input_modalities":["text","image"],"output_modalities":["\#($0.makes)"]},"supported_parameters":["tools"\#($0.slug.hasPrefix("cohere") ? "" : #","reasoning""#)],"endpoints":["/api/v1/chat/completions"]}"#
         }
         return Data(#"{"data":[\#(entries.joined(separator: ","))]}"#.utf8)
     }

@@ -38,7 +38,9 @@ iOS draws 120 times a second only for its own scrolling. For everything else `Sm
 Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS.
 So are the assistants (`AssistantsSheet`), as tall as their list up to three quarters of the screen, and pulled up they fill it.
 `ModelName` in the core takes a model's name apart, and `ModelFolder` sorts by company. Neither knows any models; they go by OpenRouter's
-own names and by the ids. Only which companies come first, and four names that people know better (Claude, Gemini, Grok, Kimi), are written down. Under its company a model is `Item.short`, among others `Item.full`.
+own names and by the ids. Only which companies come first, and four names that stand for their company in an icon (Claude, Gemini, Grok, Kimi), are written down. Under its company a model is `Item.name`, among others `Item.full`.
+`ModelGroups` says which models of a company are its main ones (`ModelFolder.main`) and which are folded (`groups`), by the rules of [model-grouping.md](model-grouping.md). Its short list of model families is
+the only other place that knows names. `ModelGroupTests` tries the rules on OpenRouter's real names, kept in `Fixtures/models.txt`.
 The sheet with the models is `ModelPicker`, its design [model-sheet.md](model-sheet.md). The logos (`CompaniesCard`) scroll by themselves inside it, and `HandsOn` gives the finger on to the sheet where they end, which iOS does not do.
 The dollar signs of a model are `Price.step`. Names that make no sense to them stay as they are. The interface only ever shows `Model.title`, or `ModelName.title` for a name
 saved with a message; a test goes through its source for that.

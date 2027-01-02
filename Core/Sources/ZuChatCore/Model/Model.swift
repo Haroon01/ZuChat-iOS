@@ -21,12 +21,16 @@ public struct Model: Sendable, Hashable, Identifiable {
     let parts: ModelName?
     public var input: [Modality] = [.text]
     public var output: [Modality] = [.text]
+    /// Pictures, sound or video as well as text
+    public var makesMedia = false
     public var abilities: [Ability] = []
     /// 0 when it is not known
     public var contextLength = 0
     public var price: Price?
     /// Answers at once, as a chat needs it
     public var canChat = true
+    /// When OpenRouter added it, in seconds since 1970
+    var created = 0
     /// For jobs that are answered later, at about half the price
     public var isBatch = false
     /// Not in the list of OpenRouter any more
@@ -47,10 +51,12 @@ public struct Model: Sendable, Hashable, Identifiable {
         parts = model.parts
         input = model.input
         output = model.output
+        makesMedia = model.makesMedia
         abilities = model.abilities
         contextLength = model.contextLength
         price = model.price
         canChat = model.canChat
+        created = model.created
         isBatch = model.isBatch
         isGone = model.isGone
     }

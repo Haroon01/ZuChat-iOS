@@ -61,7 +61,7 @@ struct CompaniesCard: View {
                 Group {
                     if folder.isOther { Image(systemName: "ellipsis").font(.system(size: 22, weight: .semibold)).foregroundStyle(.secondary) } else {
                         // Some companies are only known by their models
-                        ModelIcon(name: [folder.name, folder.key, folder.items.first?.model.slug ?? ""].first { ModelIcon.icon($0) != nil } ?? folder.name, size: 30)
+                        ModelIcon(name: [folder.familiar, folder.key, folder.items.first?.model.slug ?? ""].first { ModelIcon.icon($0) != nil } ?? folder.name, size: 30)
                     }
                 }
                 .frame(width: Self.circle, height: Self.circle)

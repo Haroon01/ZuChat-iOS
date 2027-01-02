@@ -8,7 +8,7 @@ final class ModelTests: Walk {
     @MainActor private func open(_ arguments: String...) {
         start(arguments)
         pill.tap()
-        XCTAssertTrue(app.buttons["Claude"].waitForExistence(timeout: 10), "There are no companies")
+        XCTAssertTrue(app.buttons["Anthropic"].waitForExistence(timeout: 10), "There are no companies")
         Thread.sleep(forTimeInterval: 1)
     }
 
@@ -20,7 +20,7 @@ final class ModelTests: Walk {
         picture("models 1 light")
         XCTAssertTrue(app.staticTexts["Balance $12.42"].waitForExistence(timeout: 5), "The balance is missing")
         // Four in a row, in this order
-        let names = ["Claude", "OpenAI", "Gemini", "DeepSeek", "Qwen", "Mistral", "Grok", "Meta"], frames = names.map { app.buttons[$0].firstMatch.frame }
+        let names = ["Anthropic", "OpenAI", "Google", "DeepSeek", "Qwen", "Mistral", "xAI", "Meta"], frames = names.map { app.buttons[$0].firstMatch.frame }
         for (place, frame) in frames.enumerated() {
             XCTAssertEqual(frame.minY, frames[place / 4 * 4].minY, accuracy: 1, "\(names[place]) is in another row")
             if place % 4 > 0 { XCTAssertGreaterThan(frame.minX, frames[place - 1].maxX - 1, "\(names[place]) is in the wrong order") }
@@ -28,25 +28,141 @@ final class ModelTests: Walk {
         }
         XCTAssertGreaterThan(frames[4].minY, frames[0].maxY)
         // It opens where the model in use is
-        XCTAssertTrue(app.buttons["Claude"].firstMatch.isSelected)
-        XCTAssertTrue(model("Sonnet").isSelected && !model("Haiku").isSelected)
-        XCTAssertEqual(model("Haiku").value as? String, "Price 3 of 5")
-        XCTAssertEqual(model("Haiku").frame.height, 52, accuracy: 1)
+        XCTAssertTrue(app.buttons["Anthropic"].firstMatch.isSelected)
+        XCTAssertTrue(model("Claude Sonnet").isSelected && !model("Claude Haiku").isSelected)
+        XCTAssertEqual(model("Claude Haiku").value as? String, "Price 3 of 5")
+        XCTAssertEqual(model("Claude Haiku").frame.height, 52, accuracy: 1)
 
-        app.buttons["Gemini"].firstMatch.tap()
-        XCTAssertTrue(model("Pro").waitForExistence(timeout: 3))
-        XCTAssertFalse(model("Sonnet").exists, "The models of two companies are there")
-        XCTAssertTrue(app.buttons["Gemini"].firstMatch.isSelected && !app.buttons["Claude"].firstMatch.isSelected)
+        app.buttons["Google"].firstMatch.tap()
+        XCTAssertTrue(model("Gemini Pro").waitForExistence(timeout: 3))
+        XCTAssertFalse(model("Claude Sonnet").exists, "The models of two companies are there")
+        XCTAssertTrue(app.buttons["Google"].firstMatch.isSelected && !app.buttons["Anthropic"].firstMatch.isSelected)
         XCTAssertFalse(app.buttons["Favourite"].exists, "Something is open under a model that is not chosen")
-        model("Pro").tap()
+        model("Gemini Pro").tap()
         XCTAssertTrue(app.buttons["Favourite"].waitForExistence(timeout: 3), "Nothing opened under the chosen model")
         Thread.sleep(forTimeInterval: 1)
-        XCTAssertTrue(title.exists && model("Pro").isSelected, "Choosing closed the sheet")
+        XCTAssertTrue(title.exists && model("Gemini Pro").isSelected, "Choosing closed the sheet")
         for ability in ["Pictures", "Tools", "Thinking"] { XCTAssertTrue(app.staticTexts[ability].exists, "\(ability) is missing") }
         picture("models 2 another company")
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Chat Model: Gemini (Pro)"].waitForExistence(timeout: 5), "The model was not chosen")
+    }
+
+    /// A company with many models: the main ones open, and the others in groups that open in place
+    @MainActor func testGroups() {
+        open("--dark", "--grey", "--groups")
+        app.buttons["Google"].firstMatch.tap()
+        let argon = model("Gemini 4 Argon"), old = model("Gemini 3.7 Flash"), previous = app.buttons["Previous Versions"].firstMatch, media = app.buttons["Image and Audio"].firstMatch, other = app.buttons["Other Models"].firstMatch
+        XCTAssertTrue(argon.waitForExistence(timeout: 3))
+        argon.tap()
+        // It opens with Google at the next time, which has more than fits
+        reopen(argon)
+        picture("models 17 groups")
+        somethingIsCutOff()
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        picture("models 18 groups below")
+        // The dearest first, and the variant after its model
+        let main = ["Gemini 4 Argon", "Gemini 3.1 Pro Preview", "Gemini 3.1 Pro Preview Custom Tools", "Gemini 4 Neon", "Gemini 3.8 Flash", "Gemini 3.5 Flash Lite"].map { model($0).frame.minY }
+        XCTAssertEqual(main, main.sorted())
+        let long = model("Gemini 3.1 Pro Preview Custom Tools"), window = app.windows.firstMatch.frame
+        XCTAssertTrue(long.frame.height >= 52 && long.frame.maxX <= window.maxX, "A long name has no room")
+        for (group, count) in [(previous, 3), (media, 2), (other, 3)] { XCTAssertEqual(group.value as? String, "\(count) models, closed") }
+        XCTAssertTrue(previous.frame.maxY <= media.frame.minY + 1 && media.frame.maxY <= other.frame.minY + 1)
+        XCTAssertFalse(old.exists)
+
+        // Open in place: what was tapped stays where it is
+        let place = previous.frame.minY
+        previous.tap()
+        XCTAssertTrue(old.waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(previous.value as? String, "3 models, open")
+        XCTAssertEqual(previous.frame.minY, place, accuracy: 2, "The title moved away from the finger")
+        XCTAssertTrue(old.frame.minY >= previous.frame.maxY - 1 && old.frame.maxY <= media.frame.minY + 1, "The models are not under their title")
+        picture("models 18b open")
+        // Chosen there, it shows everything there, and nothing comes in above it. What was under the model before is gone, so it may move up.
+        let row = old.frame.minY
+        old.tap()
+        XCTAssertTrue(app.buttons["Favourite"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1)
+        picture("models 19 chosen in a group")
+        XCTAssertTrue(old.isSelected && !app.staticTexts["In Use"].exists)
+        XCTAssertTrue(old.frame.minY <= row + 2 && old.isHittable, "The chosen model moved away from the finger")
+        // With its group closed it stands on top
+        previous.tap()
+        XCTAssertTrue(app.staticTexts["In Use"].waitForExistence(timeout: 3))
+
+        reopen(old)
+        picture("models 20 in use")
+        somethingIsCutOff()
+        let title = app.staticTexts["In Use"].firstMatch
+        XCTAssertTrue(title.exists && old.isSelected)
+        XCTAssertTrue(title.frame.maxY <= old.frame.minY && old.frame.maxY <= argon.frame.minY, "It is not on top")
+        XCTAssertTrue(app.buttons["Favourite"].firstMatch.frame.maxY <= argon.frame.minY && app.buttons["Thinking strength"].firstMatch.frame.maxY <= argon.frame.minY)
+        // Any other company has nothing of it
+        app.buttons["OpenAI"].firstMatch.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(previous.exists, "A company with two models has groups")
+        app.buttons["Google"].firstMatch.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        argon.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 3), "A main model stands on top as well")
+    }
+
+    /// Search and favourites know every model, folded or not
+    @MainActor func testFoldedModelsAreFound() {
+        open("--light", "--groups")
+        let search = app.textFields["Search"].firstMatch
+        search.tap()
+        search.typeText("gemma 31b")
+        let gemma = model("Google Gemma 4 31B")
+        XCTAssertTrue(gemma.waitForExistence(timeout: 3))
+        gemma.tap()
+        let star = app.buttons["Favourite"].firstMatch
+        XCTAssertTrue(star.waitForExistence(timeout: 3))
+        if !star.isSelected { star.tap() }
+        app.buttons["Clear"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["In Use"].waitForExistence(timeout: 3), "It does not show what was found")
+        XCTAssertTrue(app.buttons["Google"].firstMatch.isSelected && model("Gemma 4 31B").isSelected)
+        picture("models 21 found in a group")
+        app.buttons["Favourites"].firstMatch.tap()
+        XCTAssertTrue(gemma.waitForExistence(timeout: 3) && gemma.isSelected)
+        app.buttons["Favourites"].firstMatch.tap()
+        // The names of models that are in a group, and the second name of one that is not shown
+        search.tap()
+        search.typeText("flash image")
+        XCTAssertTrue(model("Google Nano Banana 2").waitForExistence(timeout: 3))
+    }
+
+    /// Nothing of the groups is cut off with the largest text
+    @MainActor func testGroupsWithLargeText() {
+        open("--light", "--groups", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+        app.buttons["Google"].firstMatch.tap()
+        let previous = app.buttons["Previous Versions"].firstMatch, width = app.windows.firstMatch.frame.width
+        for _ in 0..<12 where !(previous.exists && previous.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(previous.isHittable)
+        XCTAssertTrue(previous.frame.minX >= 0 && previous.frame.maxX <= width)
+        picture("models 22 groups with large text")
+        previous.tap()
+        for _ in 0..<4 where !(model("Gemini 3.7 Flash").exists && model("Gemini 3.7 Flash").isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(model("Gemini 3.7 Flash").isHittable)
+    }
+
+    /// The sheet as it opens the next time
+    @MainActor private func reopen(_ chosen: XCUIElement) {
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        pill.tap()
+        XCTAssertTrue(chosen.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// A row goes on beyond the bottom edge, which says that there is more
+    @MainActor private func somethingIsCutOff() {
+        let edge = app.windows.firstMatch.frame.maxY
+        let rows = app.buttons.allElementsBoundByIndex.filter { $0.label.hasPrefix("Gemini") || ["Previous Versions", "Image and Audio", "Other Models"].contains($0.label) }.map { ($0.label, $0.frame) }
+        XCTAssertTrue(rows.contains { edge - $0.1.minY >= 18 && $0.1.maxY - edge >= 6 }, "Nothing says that there is more: the edge is at \(edge), the rows at \(rows)")
     }
 
     /// Set under the chosen model, but not for a model that cannot think
@@ -61,9 +177,9 @@ final class ModelTests: Walk {
         app.buttons["Low"].firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Thinking strength' AND value == 'Low'")).firstMatch.waitForExistence(timeout: 3))
         // The strength stays, whichever model is chosen
-        app.buttons["Gemini"].firstMatch.tap()
+        app.buttons["Google"].firstMatch.tap()
         XCTAssertTrue(strength.waitForNonExistence(timeout: 3), "It is there without the chosen model")
-        model("Pro").tap()
+        model("Gemini Pro").tap()
         XCTAssertTrue(strength.waitForExistence(timeout: 3))
         XCTAssertEqual(strength.value as? String, "Low")
         tap("Show all")
@@ -81,11 +197,11 @@ final class ModelTests: Walk {
     /// Grey in the sheet, and an alert in place of a message that nobody would answer
     @MainActor func testAnOfflineModel() {
         open("--light", "--offline")
-        app.buttons["Grok"].firstMatch.tap()
-        XCTAssertTrue(model("4").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == '4' AND value == 'Offline'")).firstMatch.waitForExistence(timeout: 5), "The model that is offline does not say so")
+        app.buttons["xAI"].firstMatch.tap()
+        XCTAssertTrue(model("Grok 4").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Grok 4' AND value == 'Offline'")).firstMatch.waitForExistence(timeout: 5), "The model that is offline does not say so")
         picture("models 5 offline")
-        XCTAssertFalse(model("4").isEnabled, "A model that is offline can be chosen")
+        XCTAssertFalse(model("Grok 4").isEnabled, "A model that is offline can be chosen")
         app.buttons["Close"].firstMatch.tap()
         let box = app.textViews["message"]
         XCTAssertTrue(box.waitForExistence(timeout: 5))
@@ -122,7 +238,7 @@ final class ModelTests: Walk {
         list.tap()
         let first = model("Claude Sonnet"), second = model("OpenAI GPT 5")
         XCTAssertTrue(first.waitForExistence(timeout: 3) && second.exists, "The favourites have no whole names")
-        XCTAssertFalse(app.buttons["Gemini"].exists, "The companies are still there")
+        XCTAssertFalse(app.buttons["Google"].exists, "The companies are still there")
         XCTAssertTrue(second.isSelected && list.isSelected)
         picture("models 7 favourites")
         XCTAssertLessThan(first.frame.minY, second.frame.minY)
@@ -133,7 +249,7 @@ final class ModelTests: Walk {
         star.tap()
         XCTAssertTrue(second.waitForNonExistence(timeout: 3), "It is still a favourite")
         list.tap()
-        XCTAssertTrue(app.buttons["Gemini"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Google"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["OpenAI"].firstMatch.isSelected, "It went to another company")
     }
 
@@ -144,7 +260,7 @@ final class ModelTests: Walk {
         search.tap()
         search.typeText("mini openai")
         XCTAssertTrue(model("OpenAI GPT 5 Mini").waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Results"].exists && !app.buttons["Gemini"].exists && !model("OpenAI GPT 5").exists)
+        XCTAssertTrue(app.staticTexts["Results"].exists && !app.buttons["Google"].exists && !model("OpenAI GPT 5").exists)
         picture("models 9 results")
         model("OpenAI GPT 5 Mini").tap()
         XCTAssertTrue(app.buttons["Favourite"].waitForExistence(timeout: 3))
@@ -160,7 +276,7 @@ final class ModelTests: Walk {
     @MainActor func testAllCompanies() {
         open("--dark", "--grey", "--many-models")
         XCTAssertFalse(app.buttons["Cohere"].exists, "A company beyond the first eight is there")
-        let heading = app.staticTexts["Claude"].firstMatch, closed = heading.frame.minY, claude = app.buttons["Claude"].firstMatch, top = claude.frame.minY
+        let heading = app.staticTexts["Anthropic"].firstMatch, closed = heading.frame.minY, claude = app.buttons["Anthropic"].firstMatch, top = claude.frame.minY
         tap("Show all")
         XCTAssertTrue(app.buttons["Show fewer"].waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 1)
@@ -213,14 +329,16 @@ final class ModelTests: Walk {
         }
 
         // One from further down takes the eighth place while the card is closed
-        tap("Kimi")
-        XCTAssertTrue(app.buttons["Kimi"].firstMatch.isSelected)
+        let moonshot = app.buttons["Moonshot AI"].firstMatch
+        for _ in 0..<8 where !(moonshot.exists && moonshot.isHittable && moonshot.frame.maxY < bar.frame.minY) { drag(low, low - 90) }
+        moonshot.tap()
+        XCTAssertTrue(app.buttons["Moonshot AI"].firstMatch.isSelected)
         bar.tap()
         XCTAssertTrue(app.buttons["Show all"].waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 1)
         picture("models 13 eighth")
-        XCTAssertTrue(app.buttons["Kimi"].firstMatch.exists && !app.buttons["Meta"].exists && !app.buttons["Cohere"].exists)
-        XCTAssertEqual(app.buttons["Kimi"].firstMatch.frame.minY, app.buttons["Qwen"].firstMatch.frame.minY, accuracy: 1)
+        XCTAssertTrue(app.buttons["Moonshot AI"].firstMatch.exists && !app.buttons["Meta"].exists && !app.buttons["Cohere"].exists)
+        XCTAssertEqual(app.buttons["Moonshot AI"].firstMatch.frame.minY, app.buttons["Qwen"].firstMatch.frame.minY, accuracy: 1)
         XCTAssertEqual(claude.frame.minY, top, accuracy: 1)
     }
 
@@ -256,7 +374,7 @@ final class ModelTests: Walk {
         open("--dark", "--grey", "--many-models")
         tap("Show all")
         Thread.sleep(forTimeInterval: 1)
-        let x = app.windows.firstMatch.frame.midX, low = app.buttons["Show fewer"].firstMatch.frame.minY - 30, high = app.buttons["Claude"].firstMatch.frame.minY + 20
+        let x = app.windows.firstMatch.frame.midX, low = app.buttons["Show fewer"].firstMatch.frame.minY - 30, high = app.buttons["Anthropic"].firstMatch.frame.minY + 20
         func drag(_ speed: Double, hold: Double) {
             let zero = app.coordinate(withNormalizedOffset: .zero)
             zero.withOffset(CGVector(dx: x, dy: low)).press(forDuration: 0.05, thenDragTo: zero.withOffset(CGVector(dx: x, dy: high)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: hold)
@@ -287,11 +405,11 @@ final class ModelTests: Walk {
         XCTAssertTrue(app.buttons["home-model"].waitForExistence(timeout: 3), "The model without a company is missing")
         app.buttons["Show fewer"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Other"].firstMatch.isSelected)
-        tap("Claude")
-        for (name, price) in [("Nine", "Price 1 of 5"), ("Ten", "Price 5 of 5"), ("Eleven", "Free")] {
+        tap("Anthropic")
+        for (name, price) in [("Claude Nine", "Price 1 of 5"), ("Claude Ten", "Price 5 of 5"), ("Claude Eleven", "Free")] {
             XCTAssertEqual(model(name).value as? String, price)
         }
-        XCTAssertEqual(model("Twelve").value as? String ?? "", "", "A price that varies is shown")
+        XCTAssertEqual(model("Claude Twelve").value as? String ?? "", "", "A price that varies is shown")
         picture("models 14 prices")
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)), withVelocity: 1500, thenHoldForDuration: 0)
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "A swipe does not close it")
@@ -302,7 +420,7 @@ final class ModelTests: Walk {
         open("--light", "--many-models", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
         picture("models 15 large text")
         let width = app.windows.firstMatch.frame.width
-        for name in ["Claude", "OpenAI", "Close", "Favourites"] {
+        for name in ["Anthropic", "OpenAI", "Close", "Favourites"] {
             let frame = app.buttons[name].firstMatch.frame
             XCTAssertTrue(frame.minX >= 0 && frame.maxX <= width, "\(name) does not fit")
         }

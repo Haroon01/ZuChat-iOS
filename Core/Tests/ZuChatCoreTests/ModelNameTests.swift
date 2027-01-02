@@ -32,7 +32,6 @@ struct ModelNameTests {
         #expect(folders[0].matching("meta scout").count == 1)
     }
 
-    /// Two models never look the same
     /// OpenRouter gives one company two names
     @Test func aCompanyIsThereOnce() {
         let folders = ModelFolder.sort([Model(slug: "bytedance/ui-tars-1.5-7b", name: "ByteDance: UI-TARS 7B"), Model(slug: "bytedance-seed/seed-2.0-mini", name: "ByteDance Seed: Seed 2.0 Mini")]).folders
@@ -40,10 +39,11 @@ struct ModelNameTests {
         #expect(folders.first?.items.map(\.full) == ["ByteDance UI TARS 7B", "ByteDance Seed 2.0 Mini"])
     }
 
+    /// Two models never look the same
     @Test func doubles() {
         let folder = ModelFolder.sort([Model(slug: "lab/one-1", name: "Lab: One 1"), Model(slug: "lab/one-1.0", name: "Lab: One 1")]).folders[0]
         #expect(folder.items.map(\.title) == ["Lab: One 1", "Lab: One 1"])
-        #expect(folder.items.map(\.short) == ["Lab: One 1", "Lab: One 1"] && folder.items.map(\.full) == folder.items.map(\.short))
+        #expect(folder.items.map(\.name) == ["Lab: One 1", "Lab: One 1"] && folder.items.map(\.full) == folder.items.map(\.name))
     }
 
     /// The best known companies come first, whatever OpenRouter calls them, and then the alphabet
@@ -51,7 +51,7 @@ struct ModelNameTests {
         let models = [("zeta/z-1", "Zeta: Z 1"), ("meta-llama/llama-4", "Meta: Llama 4"), ("x-ai/grok-4.6", "SpaceXSI: Grok 4.6"), ("alpha/a-1", "Alpha: A 1"), ("google/gemini-5", "Google: Gemini 5"),
                       ("anthropic/claude-6", "Anthropic: Claude 6"), ("meta/muse-1", "Meta: Muse 1"), ("openai/gpt-5", "OpenAI: GPT-5"), ("beta/b-1", "Beta: B 1")].map { Model(slug: $0.0, name: $0.1) }
         let folders = ModelFolder.sort(models).folders
-        #expect(folders.map(\.name) == ["Claude", "OpenAI", "Gemini", "Grok", "Meta", "Alpha", "Beta", "Zeta"])
+        #expect(folders.map(\.name) == ["Anthropic", "OpenAI", "Google", "xAI", "Meta", "Alpha", "Beta", "Zeta"])
         #expect(folders[4].items.count == 2)
         // Found by the raw name and the id as well, and by both names of the company
         #expect(folders[3].matching("spacexsi").count == 1 && folders[3].matching("x-ai/grok").count == 1)
@@ -62,34 +62,47 @@ struct ModelNameTests {
     @Test func theFirstEight() {
         let keys = ["cohere", "meta", "x-ai", "mistralai", "qwen", "moonshotai", "deepseek", "google", "openai", "anthropic"]
         let names = ModelFolder.sort(keys.map { Model(slug: "\($0)/thing-1") }).folders.map(\.name)
-        #expect(names == ["Claude", "OpenAI", "Gemini", "DeepSeek", "Qwen", "Mistral", "Grok", "Meta", "Cohere", "Kimi"])
+        #expect(names == ["Anthropic", "OpenAI", "Google", "DeepSeek", "Qwen", "Mistral", "xAI", "Meta", "Cohere", "Moonshot AI"])
     }
 
-    /// The company stands above its models, so their names go without it. Where companies are mixed, the whole name is there.
+    /// Every row has the whole name, without brackets. Where companies are mixed, it says whose a model is when the name does not.
     @Test(arguments: [
-        ("anthropic/claude-opus-5", "Anthropic: Claude Opus 5", "Opus 5", "Claude Opus 5"), ("google/gemini-2.5-pro", "Google: Gemini 2.5 Pro", "2.5 Pro", "Gemini 2.5 Pro"),
+        ("anthropic/claude-opus-5", "Anthropic: Claude Opus 5", "Claude Opus 5", "Claude Opus 5"), ("google/gemini-4-argon", "Google: Gemini 4 Argon", "Gemini 4 Argon", "Gemini 4 Argon"),
         ("google/gemma-4-31b-it", "Google: Gemma 4 31B", "Gemma 4 31B", "Google Gemma 4 31B"), ("openai/gpt-5-mini", "OpenAI: GPT-5 Mini", "GPT 5 Mini", "OpenAI GPT 5 Mini"),
-        ("x-ai/grok-4", "SpaceXSI: Grok 4", "4", "Grok 4"), ("mistralai/mistral-large", "Mistral: Mistral Large", "Large", "Mistral Large"),
-        ("minimax/minimax-m2", "MiniMax: MiniMax M2", "M2", "MiniMax M2"), ("qwen/qwen3-coder:free", "Qwen: Qwen3 Coder (free)", "3 Coder (Free)", "Qwen 3 Coder (Free)"),
+        ("x-ai/grok-4", "SpaceXSI: Grok 4", "Grok 4", "Grok 4"), ("mistralai/mistral-large", "Mistral: Mistral Large", "Mistral Large", "Mistral Large"),
+        ("minimax/minimax-m2", "MiniMax: MiniMax M2", "MiniMax M2", "MiniMax M2"), ("qwen/qwen3-coder:free", "Qwen: Qwen3 Coder (free)", "Qwen 3 Coder Free", "Qwen 3 Coder Free"),
         ("meta-llama/llama-4-scout", "Meta: Llama 4 Scout", "Llama 4 Scout", "Meta Llama 4 Scout"), ("cohere/command-a", "Cohere: Command A", "Command A", "Cohere Command A"),
+        ("openai/gpt-4o-2024-11-20", "OpenAI: GPT-4o (2024-11-20)", "GPT 4o 20 Nov 2024", "OpenAI GPT 4o 20 Nov 2024"), ("moonshotai/kimi-k3", "MoonshotAI: Kimi K3", "Kimi K3", "Kimi K3"),
+        // A second name for the same model would only make it longer
+        ("google/gemini-3.1-flash-image", "Google: Nano Banana 2 (Gemini 3.1 Flash Image)", "Nano Banana 2", "Google Nano Banana 2"),
         // Only whole words, and something has to be left
         ("mistralai/mistralish-1", "Mistral: Mistralish 1", "Mistralish 1", "Mistral Mistralish 1"), ("sakana/sakana", "Sakana: Sakana", "Sakana", "Sakana"),
     ])
-    func namesInTheSheet(_ slug: String, _ name: String, _ short: String, _ full: String) throws {
+    func namesInTheSheet(_ slug: String, _ name: String, _ row: String, _ full: String) throws {
         let item = try #require(ModelFolder.sort([Model(slug: slug, name: name)]).folders.first?.items.first)
-        #expect(item.short == short && item.full == full)
+        #expect(item.name == row && item.full == full)
+    }
+
+    /// A company has its own name, and its icon may be that of its models
+    @Test func companyNames() {
+        let models = [("google/gemini-5", "Google: Gemini 5"), ("anthropic/claude-6", "Anthropic: Claude 6"), ("x-ai/grok-5", "SpaceXSI: Grok 5"), ("moonshotai/kimi-k3", "MoonshotAI: Kimi K3"), ("openai/gpt-6", "OpenAI: GPT-6")]
+        let folders = ModelFolder.sort(models.map { Model(slug: $0.0, name: $0.1) }).folders
+        #expect(folders.map(\.name) == ["Anthropic", "OpenAI", "Google", "xAI", "Moonshot AI"])
+        #expect(folders.map(\.familiar) == ["Claude", "OpenAI", "Gemini", "Grok", "Kimi"])
+        // Found under all its names
+        #expect(folders[4].matching("moonshotai").count == 1 && folders[4].matching("moonshot kimi").count == 1)
     }
 
     /// Favourites have the same names as in the list, also with an ending that only chooses a server
     @Test func itemsOfAList() throws {
         let list = ModelList([Model(slug: "google/gemini-2.5-pro", name: "Google: Gemini 2.5 Pro"), Model(slug: "lab/one-1", name: "Lab: One 1"), Model(slug: "lab/one-1.0", name: "Lab: One 1"), Model(slug: "home")], checked: .now)
         #expect(list.item(try #require(list.model("google/gemini-2.5-pro"))).full == "Gemini 2.5 Pro")
-        #expect(list.item(try #require(list.model("google/gemini-2.5-pro:nitro"))).full == "Gemini 2.5 Pro (Nitro)")
+        #expect(list.item(try #require(list.model("google/gemini-2.5-pro:nitro"))).full == "Gemini 2.5 Pro Nitro")
         #expect(list.item(Model(slug: "lab/one-1")).full == "Lab: One 1" && list.item(Model(slug: "home")).full == "home")
-        #expect(list.folder(of: Model(slug: "google/gemini-2.5-pro:nitro"))?.name == "Gemini" && list.folder(of: Model(slug: "home"))?.name == "Other")
+        #expect(list.folder(of: Model(slug: "google/gemini-2.5-pro:nitro"))?.name == "Google" && list.folder(of: Model(slug: "home"))?.name == "Other")
         #expect(list.folder(of: Model(slug: "nobody/x-1")) == nil)
         // Those whose names say no company come at the end
-        #expect(list.companies.map(\.name) == ["Gemini", "Lab", "Other"] && list.companies.last?.isOther == true)
+        #expect(list.companies.map(\.name) == ["Google", "Lab", "Other"] && list.companies.last?.isOther == true)
         #expect(ModelList([Model(slug: "lab/one-1")], checked: .now).companies.count == 1)
     }
 
@@ -130,7 +143,7 @@ struct ModelNameTests {
         for _ in 0..<10 { _ = try ModelList(data, checked: .now) }
         let list = try ModelList(data, checked: .now), (folders, others) = (list.folders, list.others)
         print("LIVE \(list.models.count) models read in \((ContinuousClock.now - start) / 11)")
-        let lines = folders.flatMap { f in f.items.map { "\($0.model.slug)\t\(f.name)\t\($0.title)\t\($0.model.name)" } } + others.map { "OTHER \($0.title)" }
+        let lines = folders.flatMap { f in ([("Main", f.main)] + f.groups.map { ($0.kind.rawValue, $0.items) }).flatMap { place, items in items.map { "\(f.name)\t\(place)\t\($0.name)\t\($0.model.name)" } } } + others.map { "OTHER \($0.title)" }
         try lines.joined(separator: "\n").write(toFile: ProcessInfo.processInfo.environment["MODELS"]! + ".txt", atomically: true, encoding: .utf8)
     }
 }

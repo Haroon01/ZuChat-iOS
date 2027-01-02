@@ -24,10 +24,17 @@ struct ModelPicker: View {
     @State private var query = ""
     /// The company that is open. Until another one is tapped, that of the model in use.
     @State private var company: String?
+    /// The groups of that company that are open
+    @State private var opened: Set<ModelFolder.Group.Kind> = []
+    /// The model in use was chosen in an open group. It shows everything there, and nothing comes in above it and moves it away from the finger.
+    @State private var isChosenInGroup = false
     @State private var showsFavourites = false
     @State private var showsAll = false
     /// Of the height under the title bar, without the lowest quarter of the sheet, which stays for the models
     @State private var room = 0.0
+    @State private var rest = SheetRest()
+    /// Above the models, so that the sheet opens with a part of a row at its bottom edge, which says that there is more
+    @State private var nudge = 0.0
     @State private var problem: String?
 
     var body: some View {
@@ -99,8 +106,7 @@ struct ModelPicker: View {
     // MARK: Companies
 
     private func browser(_ model: Model?, _ chosen: Model?) -> some View {
-        let companies = engine.models.companies, own = model.flatMap { engine.models.folder(of: $0) }
-        let folder = companies.first { $0.id == company } ?? own ?? companies.first
+        let companies = engine.models.companies, folder = shownFolder(model)
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if engine.settings.apiKey.isBlank {
@@ -112,14 +118,33 @@ struct ModelPicker: View {
                         .background(theme.card, in: .rect(cornerRadius: ModelSheet.corner))
                 }
                 ForEach(choices) { choice($0, model) }
-                CompaniesCard(companies: companies, chosen: folder?.id, room: room - 8, isOpen: $showsAll) { company = $0 }
-                if let folder { models(folder.name, folder.items, chosen, name: \.short).id(folder.id) }
+                CompaniesCard(companies: companies, chosen: folder?.id, room: room - 8, isOpen: $showsAll) { show($0, from: folder) }
+                if let folder {
+                    VStack(alignment: .leading, spacing: 14) {
+                        // It must not take a search to see what is in use
+                        if let chosen, !isChosenInGroup, folder.isFolded(chosen), let item = folder.items.first(where: { $0.model.slug == chosen.slug }) { models("In Use", [item], chosen, name: \.name) }
+                        models(folder.name, folder.main, chosen, name: \.name)
+                        if !folder.groups.isEmpty { groups(folder, chosen) }
+                    }
+                    .padding(.top, nudge)
+                    .id(folder.id)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
+            .coordinateSpace(.named(SheetRest.space))
+            .onGeometryChange(for: Double.self) { $0.size.height } action: { rest.end = $0 }
         }
         .filmed("sheet")
+        .onGeometryChange(for: Double.self) { $0.size.height + $0.safeAreaInsets.bottom } action: { rest.edge = $0 }
+        .task {
+            // Once, when the sheet has its size. Later a shift would only be in the way.
+            guard !rest.isDone else { return }
+            try? await Task.sleep(for: .milliseconds(50))
+            rest.isDone = true
+            nudge = rest.nudge
+        }
         // The keyboard takes from one what it adds to the other
         .onGeometryChange(for: Double.self) { view in
             let below = view.size.height + view.safeAreaInsets.bottom
@@ -149,6 +174,46 @@ struct ModelPicker: View {
         .background(theme.card, in: .rect(cornerRadius: ModelSheet.corner))
     }
 
+    /// The one whose models are shown
+    private func shownFolder(_ model: Model?) -> ModelFolder? {
+        let companies = engine.models.companies
+        return companies.first { $0.id == company } ?? model.flatMap { engine.models.folder(of: $0) } ?? companies.first
+    }
+
+    private func show(_ id: String?, from folder: ModelFolder?) {
+        if id != folder?.id { (opened, isChosenInGroup) = ([], false) }
+        company = id
+    }
+
+    // MARK: Groups
+
+    /// What is not among the main models, folded up
+    private func groups(_ folder: ModelFolder, _ chosen: Model?) -> some View {
+        let starred = Set(favourites.map(\.slug)), first = folder.groups.first?.kind
+        // Not a lazy one: inside another stack it changes the place of the sheet when it grows
+        return VStack(spacing: 0) {
+            ForEach(folder.groups) { group in
+                let isOpen = opened.contains(group.kind)
+                if group.kind != first { ModelLine() }
+                GroupRow(title: group.kind.rawValue, count: group.items.count, isOpen: isOpen) {
+                    withAnimation(.snappy) {
+                        if isOpen { opened.remove(group.kind) } else { opened.insert(group.kind) }
+                        if isOpen, let chosen, group.items.contains(where: { $0.model.slug == chosen.slug }) { isChosenInGroup = false }
+                    }
+                }
+                .modifier(Placed(rest: rest, name: group.kind.rawValue))
+                if isOpen {
+                    ForEach(group.items) { item in
+                        ModelLine()
+                        row(item, item.name, chosen, starred, showsIcon: false, isInGroup: true).background(item.model.slug == chosen?.slug ? ModelSheet.chosen : .clear)
+                    }
+                }
+            }
+        }
+        .background(theme.card)
+        .clipShape(.rect(cornerRadius: ModelSheet.corner))
+    }
+
     // MARK: Lists
 
     private func results(_ chosen: Model?) -> some View {
@@ -163,14 +228,14 @@ struct ModelPicker: View {
 
     private func models(_ title: String, _ items: [ModelFolder.Item], _ chosen: Model?, name: KeyPath<ModelFolder.Item, String>, showsIcon: Bool = false) -> some View {
         let starred = Set(favourites.map(\.slug)), first = items.first?.id
+        let rows = ForEach(items) { item in
+            if item.id != first { ModelLine() }
+            row(item, item[keyPath: name], chosen, starred, showsIcon: showsIcon).background(item.model.slug == chosen?.slug ? ModelSheet.chosen : .clear).modifier(Placed(rest: rest, name: title + item.id))
+        }
         return VStack(alignment: .leading, spacing: 7) {
             heading(title)
-            LazyVStack(spacing: 0) {
-                ForEach(items) { item in
-                    if item.id != first { ModelLine() }
-                    row(item, item[keyPath: name], chosen, starred, showsIcon: showsIcon).background(item.model.slug == chosen?.slug ? ModelSheet.chosen : .clear)
-                }
-            }
+            // Results can be very many
+            Group { if showsIcon { LazyVStack(spacing: 0) { rows } } else { VStack(spacing: 0) { rows } } }
             .background(theme.card)
             .clipShape(.rect(cornerRadius: ModelSheet.corner))
         }
@@ -209,12 +274,17 @@ struct ModelPicker: View {
         Text(title).font(.headline).foregroundStyle(Color.secondary).padding(.leading, 16).accessibilityAddTraits(.isHeader)
     }
 
-    private func row(_ item: ModelFolder.Item, _ name: String, _ chosen: Model?, _ starred: Set<String>, showsIcon: Bool) -> some View {
+    private func row(_ item: ModelFolder.Item, _ name: String, _ chosen: Model?, _ starred: Set<String>, showsIcon: Bool, isInGroup: Bool = false) -> some View {
         let slug = item.model.slug, isFavourite = starred.contains(slug)
         return ModelRow(model: item.model, name: name, showsIcon: showsIcon, isChosen: slug == chosen?.slug, isFavourite: isFavourite, thinking: thinking) {
             // It stays open, for what can be set under the model
-            withAnimation(.snappy) { onSelect(item.model) }
-            company = engine.models.folder(of: item.model)?.id
+            let new = engine.models.folder(of: item.model), wasOnTop = !isChosenInGroup && chosen.map { new?.isFolded($0) == true } == true
+            show(new?.id, from: shownFolder(engine.model(selected)))
+            withAnimation(.snappy) {
+                // What is on top already only changes its model
+                isChosenInGroup = isInGroup && !wasOnTop
+                onSelect(item.model)
+            }
         } onStar: {
             // Worked out first, as the settings cannot be read while they change
             let same = Set(engine.settings.favourites.filter { engine.model($0)?.slug == slug })
@@ -238,6 +308,42 @@ struct ModelPicker: View {
 
     private func load() async {
         do { try await engine.checkModels(now: true) } catch { if !Task.isCancelled { problem = error.localizedDescription } }
+    }
+}
+
+/// How the sheet lies when it opens, measured once
+@MainActor final class SheetRest {
+    nonisolated static let space = "models"
+    /// From the top of what scrolls: each row, the end, and where the screen ends
+    var rows: [String: ClosedRange<Double>] = [:], end = 0.0, edge = 0.0
+    var isDone = false
+
+    /// The smallest shift that leaves a part of a row at the edge, large enough to see its name and small enough to see that it is cut off.
+    /// None when nothing is beyond the edge.
+    var nudge: Double {
+        guard end - 24 > edge else { return 0 }
+        // Up is allowed for a few points only, as the gap there has no more
+        let shifts: [Double] = (0...36).map(Double.init).flatMap { $0 <= 6 ? [-$0, $0] : [$0] }
+        for shift in shifts {
+            for row in rows.values {
+                let seen: Double = edge - row.lowerBound - shift, hidden: Double = row.upperBound + shift - edge
+                if seen >= 20, hidden >= 8 { return shift }
+            }
+        }
+        return 0
+    }
+}
+
+/// Tells where a row lies when the sheet opens
+private struct Placed: ViewModifier {
+    let rest: SheetRest
+    let name: String
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: ClosedRange<Double>.self) { view in
+            let frame = view.frame(in: .named(SheetRest.space))
+            return frame.minY...frame.maxY
+        } action: { if !rest.isDone { rest.rows[name] = $0 } }
     }
 }
 

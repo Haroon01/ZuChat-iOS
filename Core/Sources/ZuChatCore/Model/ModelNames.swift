@@ -9,8 +9,10 @@ public struct ModelName: Sendable, Hashable {
     /// The company in OpenRouter's words, which its models may not all have
     let official: String?
     public let title: String
-    /// The same without the brackets around its kind: "Gemini 3.1 Flash Lite"
+    /// The same without any brackets: "Gemini 3.1 Flash Lite"
     let plain: String
+    /// What `plain` is made of
+    let words: [Word]
 
     /// For a model that is no longer there, from the id or name saved with a message or in the statistics
     public static func title(slug: String?, name: String? = nil) -> String? {
@@ -28,29 +30,38 @@ public struct ModelName: Sendable, Hashable {
         self.key = String(key)
         let name = name.trimmed
         func letters(_ text: some StringProtocol) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+        let found: (title: String, words: [Word])
         if let colon = name.range(of: ": "), colon.lowerBound > name.startIndex, let title = Self.title(name[colon.upperBound...]) {
             official = String(name[..<colon.lowerBound])
-            (self.title, plain) = title
+            found = title
         } else if name.isEmpty || name == slug || name == id {
             official = nil
             let parts = id.split(separator: ":")
             guard let first = parts.first, let title = Self.title(first, tags: parts.dropFirst().map(String.init), isID: true) else { return nil }
-            (self.title, plain) = title
+            found = title
         } else if letters(name) == letters(id), let title = Self.title(name[...]) {
             official = nil
-            (self.title, plain) = title
+            found = title
         } else {
             // Somebody's own name for it
             official = nil
-            (title, plain) = (name, name)
+            (title, plain, words) = (name, name, [Word(text: name)])
+            return
         }
+        (title, words) = found
+        plain = Self.join(words)
     }
 
     // MARK: Words
 
-    private struct Word { var text: String; var isVersion = false, isDetail = false }
+    struct Word: Sendable, Hashable {
+        var text: String
+        var isVersion = false, isDetail = false, isDate = false, isSize = false
+    }
 
-    private static func title(_ text: Substring, tags: [String] = [], isID: Bool = false) -> (title: String, plain: String)? {
+    private static func join(_ words: some Sequence<Word>) -> String { words.map(\.text).joined(separator: " ") }
+
+    private static func title(_ text: Substring, tags: [String] = [], isID: Bool = false) -> (title: String, words: [Word])? {
         var text = text, tags = tags
         while text.last == ")", let open = text.lastIndex(of: "(") {
             tags.insert(String(text[text.index(after: open)...].dropLast()), at: 0)
@@ -61,10 +72,9 @@ public struct ModelName: Sendable, Hashable {
         guard !words.isEmpty else { return nil }
         // The name goes up to its version. Without one it ends before the first word that only says which kind it is.
         let end = words.firstIndex(where: \.isVersion).map { $0 + 1 } ?? words.firstIndex(where: \.isDetail) ?? words.count
-        func join(_ words: some Sequence<Word>) -> String { words.map(\.text).joined(separator: " ") }
-        let kind = join(words[end...]), others = tags.map { join(Self.words($0[...], isID: isID)) }.filter { !$0.isEmpty }
-        func brackets(_ parts: [String]) -> String { parts.isEmpty ? "" : " (\(parts.joined(separator: ", ")))" }
-        return (join(words[..<end]) + brackets((kind.isEmpty ? [] : [kind]) + others), join(words[...]) + brackets(others))
+        let others = tags.map { Self.words($0[...], isID: isID) }.filter { !$0.isEmpty }, kinds = (end < words.count ? [Array(words[end...])] : []) + others
+        // Without the brackets, a second name for the same model would only make the first one longer: "Nano Banana 2 (Gemini 3.1 Flash Image)"
+        return (join(words[..<end]) + (kinds.isEmpty ? "" : " (\(kinds.map(join).joined(separator: ", ")))"), words + others.filter { !$0.contains(where: \.isVersion) }.joined())
     }
 
     private static func words(_ text: Substring, isID: Bool) -> [Word] {
@@ -74,24 +84,24 @@ public struct ModelName: Sendable, Hashable {
             let part = parts[index], next = index + 1 < parts.count ? parts[index + 1] : "", third = index + 2 < parts.count ? parts[index + 2] : ""
             index += 1
             if let year = year(part), let month = month(next), let day = number(third, 2, 1...31) {
-                words.append(Word(text: "\(day) \(month) \(year)", isDetail: true))
+                words.append(Word(text: "\(day) \(month) \(year)", isDetail: true, isDate: true))
                 index += 2
             } else if part.count == 8, let year = year(part.prefix(4)), let month = month(part.dropFirst(4).prefix(2)), let day = number(part.suffix(2), 2, 1...31) {
-                words.append(Word(text: "\(day) \(month) \(year)", isDetail: true))
+                words.append(Word(text: "\(day) \(month) \(year)", isDetail: true, isDate: true))
             } else if let month = month(part), let year = year(next) {
-                words.append(Word(text: "\(month) \(year)", isDetail: true))
+                words.append(Word(text: "\(month) \(year)", isDetail: true, isDate: true))
                 index += 1
             } else if let month = month(part), let day = number(next, 2, 1...31) {
-                words.append(Word(text: "\(day) \(month)", isDetail: true))
+                words.append(Word(text: "\(day) \(month)", isDetail: true, isDate: true))
                 index += 1
             } else if isID, part.count < 3, part.allSatisfy(isDigit), next.count == 1, next.allSatisfy(isDigit) {
                 // An id can have no point: mistral-medium-3-5
                 words.append(Word(text: "\(part).\(next)", isVersion: true))
                 index += 1
             } else if part.count > 3, part.allSatisfy(isDigit) {
-                words.append(Word(text: String(part), isDetail: true))
+                words.append(Word(text: String(part), isDetail: true, isDate: true))
             } else if isSize(part) {
-                words.append(Word(text: part.uppercased(), isDetail: true))
+                words.append(Word(text: part.uppercased(), isDetail: true, isSize: true))
             } else {
                 let isFirst = words.isEmpty
                 words.append(Word(text: capital(part), isVersion: !isFirst && isVersion(part), isDetail: !isFirst && kinds.contains(part.lowercased())))
@@ -171,7 +181,7 @@ public struct ModelName: Sendable, Hashable {
     ]
 
     /// Names that OpenRouter gives differently
-    fileprivate static let fixed = ["x-ai": "xAI", "bytedance-seed": "ByteDance"]
+    fileprivate static let fixed = ["x-ai": "xAI", "bytedance-seed": "ByteDance", "moonshotai": "Moonshot AI"]
     /// These come first, in this order
     fileprivate static let first = ["anthropic", "openai", "google", "deepseek", "qwen", "mistralai", "x-ai", "meta", "meta-llama"]
     /// Better known by their models than by OpenRouter's name for the company
@@ -185,8 +195,8 @@ public struct ModelFolder: Identifiable, Sendable {
     public struct Item: Identifiable, Sendable {
         public let model: Model
         public let title: String
-        /// Under the name of its company: "Opus 5"
-        public let short: String
+        /// Under its company: "Claude Opus 5", "GPT 5"
+        public let name: String
         /// Among models of other companies: "Claude Opus 5", "OpenAI GPT 5"
         public let full: String
         /// Everything it can be found by
@@ -199,39 +209,49 @@ public struct ModelFolder: Identifiable, Sendable {
             title = isDouble ? model.name : model.title
             if let folder, !isDouble {
                 let plain = model.parts?.plain ?? title
-                func cut(_ name: String) -> String? { plain == name ? plain : plain.hasPrefix(name + " ") ? String(plain.dropFirst(name.count + 1)) : nil }
-                short = cut(folder.name) ?? cut(folder.company) ?? plain
-                full = cut(folder.name) ?? cut(folder.company) == nil ? "\(folder.company) \(plain)" : plain
-            } else { (short, full) = (title, title) }
-            words = "\(model.slug)\n\(model.name)\n\(title)\n\(folder?.name ?? "")\n\(folder?.company ?? "")".lowercased()
+                name = plain
+                // Only where its name does not say whose it is
+                full = [folder.familiar, folder.name].contains { (plain + " ").hasPrefix($0 + " ") } ? plain : "\(folder.name) \(plain)"
+            } else { (name, full) = (title, title) }
+            words = "\(model.slug)\n\(model.name)\n\(title)\n\(name)\n\(folder?.name ?? "")\n\(folder?.familiar ?? "")".lowercased()
         }
 
         /// Every word must be in the id, in one of the names or in the company
         func has(_ query: [String]) -> Bool { query.allSatisfy(words.contains) }
     }
 
-    /// What people call it: "Claude"
-    public let name: String
     /// What it is called: "Anthropic"
-    public let company: String
+    public let name: String
+    /// What its models are called, where that is better known: "Claude". Its icon goes by this.
+    public let familiar: String
     /// Of its first model
     public let key: String
-    public internal(set) var items: [Item] = []
+    /// All its models, in OpenRouter's order
+    public private(set) var items: [Item] = []
+    /// Those to show first, the dearest first. All of them when there are no groups.
+    public private(set) var main: [Item] = []
+    /// The others, to be opened by their titles. None is empty.
+    public private(set) var groups: [Group] = []
     /// Models whose names say no company
     public var isOther: Bool { key.isEmpty }
-    public var id: String { isOther ? "" : company.lowercased() }
+    public var id: String { isOther ? "" : name.lowercased() }
     /// Its place among the folders; the same for all that go by the alphabet
     private var rank: Int { ModelName.first.firstIndex(of: key) ?? ModelName.first.count }
 
     private init(company: String, key: String) {
-        (name, self.company, self.key) = (ModelName.familiar[key] ?? company, company, key)
+        (name, familiar, self.key) = (company, ModelName.familiar[key] ?? company, key)
+    }
+
+    private mutating func fill(_ items: [Item]) {
+        self.items = items
+        (main, groups) = Self.grouped(items, of: key)
     }
 
     /// nil without any
     static func others(_ items: [Item]) -> ModelFolder? {
         guard !items.isEmpty else { return nil }
         var folder = ModelFolder(company: "Other", key: "")
-        folder.items = items
+        folder.fill(items)
         return folder
     }
 
@@ -253,7 +273,7 @@ public struct ModelFolder: Identifiable, Sendable {
             // Two that would look the same keep the names they came with
             let counts = Dictionary(grouping: models) { $0.parts?.plain ?? $0.title }.mapValues(\.count)
             var folder = folder
-            folder.items = models.map { Item($0, of: folder, isDouble: counts[$0.parts?.plain ?? $0.title] != 1) }
+            folder.fill(models.map { Item($0, of: folder, isDouble: counts[$0.parts?.plain ?? $0.title] != 1) })
             return folder
         }
         return (sorted.sorted { $0.rank == $1.rank ? $0.name.localizedStandardCompare($1.name) == .orderedAscending : $0.rank < $1.rank }, others)

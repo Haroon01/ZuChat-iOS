@@ -1,5 +1,8 @@
 # New model sheet: the agreed design
 
+**Changed in v0.4.1:** companies have their own names, rows the full names, and a company's models are in groups: [model-grouping.md](model-grouping.md).
+The pictures still show the older names.
+
 Built for v0.4, in the batches of [model-sheet-plan.md](model-sheet-plan.md). What was settled on the way is [at the end](#settled-when-it-was-built).
 The rule behind it: **a row shows only what is compared, its name and price.** Everything else appears when it matters.
 
@@ -63,7 +66,7 @@ Neutral greys only, with no blue in them. No gradients, and no shadows but the r
 - Four columns of equal width, 14 pt between rows. Padding: 16 pt above, 8 pt at the sides.
 - Each: a circle of 56 pt, the logo 30 pt in it, 6 pt, the name in 12 pt (line 16 pt).
 - A choice of the screen's own (such as "Same as Titles") is a row of its own above this card: 52 pt, corners 26 pt.
-- Eight, in this order: Claude, OpenAI, Gemini, DeepSeek, Qwen, Mistral, Grok, Meta. Meta stands where "More" was first.
+- Eight, in this order: Anthropic, OpenAI, Google, DeepSeek, Qwen, Mistral, xAI, Meta. Meta stands where "More" was first.
 - Chosen: a ring of 2.5 pt around the circle, and the name in the accent colour and semibold. Others are regular and secondary.
 - Logos keep their colours. The black ones turn white (OpenAI, Grok, Xiaomi, Thinking Machines). Kimi is inverted with its blue kept, which leaves a white tile:
   worth a white mark of its own when built.
@@ -93,7 +96,7 @@ Neutral greys only, with no blue in them. No gradients, and no shadows but the r
 - A heading above the card: the company, "Favourites" or "Results". 17 pt semibold, secondary, 16 pt in, 7 pt above the card.
 - One card, corners 26 pt, with a row of 52 pt for each model.
 - Lines between rows start 16 pt in and run to the right edge. None above the first.
-- Left: the name in 17 pt regular, without the company, which stands above. No logo, no second line.
+- Left: the full name in 17 pt regular. No logo, no second line, unless the name is too long for one.
 - In favourites and results, which mix companies: a logo of 24 pt, and the name with its company's.
 - Right: the price, 10 pt, then 20 pt kept for the tick, 16 pt from the edge. The prices so line up with or without a tick.
 - The one in use: a tick of 20 pt (line 3 pt) in the accent colour.
@@ -137,7 +140,7 @@ Only the chosen row has this, on the same background as the row.
 
 - The proposals below are used.
 - The title bar and the search field stay at the top while the rest scrolls, so that the sheet can be closed from anywhere in a long list.
-- Kimi is the fourth company with another name than OpenRouter's, as in the pictures. In the dark looks its mark is white with the blue dot, without the tile.
+- In the dark looks the mark of Kimi is white with the blue dot, without the tile.
 - OpenRouter gives ByteDance two names, "ByteDance" and "ByteDance Seed". In the sheet it is one company.
 - The other companies come by the alphabet, not in OpenRouter's order, so that one can be found.
 - A model that is not called after its company gets the company's own name in favourites and results: "Google Gemma 4", not "Gemini Gemma 4".
@@ -148,5 +151,5 @@ Only the chosen row has this, on the same background as the row.
 
 - A chosen company behind "Show all", with the card closed: it takes the eighth place while it is chosen.
 - The height of the sheet: it opens at full height, as drawn, rather than at 0.7 as today.
-- The names "Claude", "Gemini" and "Grok" are not OpenRouter's, which says Anthropic, Google and xAI. A small list in the app gives these names.
+- Until v0.4.1: the names "Claude", "Gemini" and "Grok" are not OpenRouter's, which says Anthropic, Google and xAI. A small list in the app gives these names.
   Google's other models, such as Gemma, then stand under "Gemini" too.

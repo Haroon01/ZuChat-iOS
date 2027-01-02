@@ -7,8 +7,6 @@ struct MarkdownView: View {
     let text: String
     var isWriting = false
     var scale = 1.0
-    /// Its letters can be felt as they appear
-    var isFelt = false
     @Environment(\.chatScroll) private var scroll
     @State private var pace = Pace()
 
@@ -18,7 +16,6 @@ struct MarkdownView: View {
         let blocks = Self.blocks(growing.map(Markdown.closed) ?? text, maths: display.maths, quotes: display.highlightsQuotes, keeps: growing == nil)
         BlocksView(blocks: blocks, size: theme.fontSize * scale, tail: scale == 1 ? pace.tail : 0)
             .onChange(of: text, initial: true) {
-                if isFelt { pace.onLetters = { [engine, scroll] in if engine.settings.display.haptics { scroll?.pulse() } } }
                 pace.isUnseen = { [weak scroll] in scroll?.hidesEnd ?? false }
                 pace.follow(text, isWriting: isWriting)
             }

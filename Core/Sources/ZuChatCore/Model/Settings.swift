@@ -154,10 +154,6 @@ public struct Assistant: JSONBacked, Identifiable {
     public var backgroundOpacity: Double {
         get { raw["backgroundOpacity", default: 1] } set { raw["backgroundOpacity", default: 1] = newValue }
     }
-    public var gradient: Bool {
-        get { raw["useGradientBackground", default: false] }
-        set { raw["useGradientBackground", default: false] = newValue }
-    }
     public var timeReminder: Bool {
         get { raw["enableTimeReminder", default: false] } set { raw["enableTimeReminder", default: false] = newValue }
     }
@@ -276,10 +272,6 @@ public struct Display: JSONBacked {
     }
     public var fontScale: Double {
         get { raw["fontSizeRatio", default: 1] } set { raw["fontSizeRatio", default: 1] = newValue }
-    }
-    public var haptics: Bool {
-        get { raw["enableMessageGenerationHapticEffect", default: false] }
-        set { raw["enableMessageGenerationHapticEffect", default: false] = newValue }
     }
     public var notifies: Bool {
         get { raw["enableNotificationOnMessageGeneration", default: false] }

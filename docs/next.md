@@ -352,7 +352,7 @@ The small line under the assistant's name is grey, and the chat behind it can st
 - The top edge effect of iOS is back, in its hard style, which the pages of the settings have as well. It had been replaced by a blur of the app (`TopBlur`, now gone), as it did not start properly in a new chat. That works now. Compared on 30 December 2026 in a long and a new chat: with the soft style, words just below the pill could still be read.
 - The small line (`ContextLabel`) is in the main text colour at 78%, medium weight. The orange near a full context stays, and so does the size.
 
-Pictures: `testTheBarOverAChat` in light and dark, `testTheBarOverANewChat` and `testTheBarOverMovingColours`.
+Pictures: `testTheBarOverAChat` in light and dark, and `testTheBarOverANewChat`.
 
 ## The readme
 

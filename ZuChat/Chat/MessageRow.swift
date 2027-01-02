@@ -162,10 +162,10 @@ struct MessageRow: View {
                         if display.replyBubble, !isInside {
                             let texts = Markdown.paragraphs(shown)
                             ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
-                                bubble(isUser: false, isWide: text.count > 400, hasTail: isLast && index == texts.count - 1) { MarkdownView(text: text, isWriting: isGrowing, isFelt: true).environment(\.selectsText, isSelecting) }
+                                bubble(isUser: false, isWide: text.count > 400, hasTail: isLast && index == texts.count - 1) { MarkdownView(text: text, isWriting: isGrowing).environment(\.selectsText, isSelecting) }
                             }
                         } else {
-                            MarkdownView(text: shown, isWriting: isGrowing, isFelt: true).environment(\.selectsText, isSelecting)
+                            MarkdownView(text: shown, isWriting: isGrowing).environment(\.selectsText, isSelecting)
                         }
                     }
                     // Past the menu, straight to the paragraph

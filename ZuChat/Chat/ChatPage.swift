@@ -106,28 +106,11 @@ struct ChatBackground: View {
 
     var body: some View {
         theme.background
-            .overlay { if assistant.gradient { MovingGradient().opacity(theme.isDark ? 0.35 : 0.45) } }
             .overlay {
                 if let picture = assistant.background?.nonBlank {
                     // The picture must not decide the size of the page
                     Color.clear.overlay { RemotePicture(url: picture) { Color.clear } }.clipped().opacity(assistant.backgroundOpacity)
                 }
             }
-    }
-}
-
-private struct MovingGradient: View {
-    @Environment(\.theme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var isStill
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 20, paused: isStill)) { time in
-            let t = time.date.timeIntervalSinceReferenceDate / 5
-            let x = Float(0.5 + 0.22 * sin(t)), y = Float(0.5 + 0.22 * cos(t * 0.8))
-            let tones = [Color.pink, .blue, .yellow, .green]
-            MeshGradient(width: 3, height: 3, points: [
-                [0, 0], [0.5, 0], [1, 0], [0, 0.5], [x, y], [1, 0.5], [0, 1], [0.5, 1], [1, 1],
-            ], colors: [tones[0], tones[1], tones[2], tones[3], theme.background, tones[0], tones[1], tones[2], tones[3]])
-        }
     }
 }

@@ -40,7 +40,6 @@ struct ChatsPage: View {
                     Text("Follow the Reply").tag(ScrollMode.follow)
                 }
                 SwitchRow("Send with Return", isOn: display.sendsOnReturn)
-                SwitchRow("Haptics While Writing", isOn: display.haptics)
                 SwitchRow("Private Keyboard", isOn: display.privateKeyboard)
             } footer: {
                 Text("Your message stays at the top while the reply is written below it, or the chat scrolls along with the reply. Private Keyboard turns off autocorrect and suggestions in the whole app, which should keep the keyboard from learning what you type.")

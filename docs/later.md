@@ -255,3 +255,31 @@ To settle or check when it is built:
 - Where the markers go, so that instructions, tools and history are reused. A chat must start the same in every request (`Turn.request`):
   a memory that was written changes the instructions, and with them the whole cache.
 - Where the expiry is shown. It is an estimate: counted from the last request, as each use starts the time again, and the provider may drop the cache earlier.
+
+## New model sheet, design agreed, no version yet
+
+The sheet takes too much effort to read. The design is A of the mockup "ZuChat model sheet ideas", in its light, dark and grey looks.
+It is to be made of what iOS has (sheet, search field, grouped list), so that it looks native.
+
+Agreed:
+
+- The title "Select Model" with a close button, and the search below it.
+- A card of companies as round logos, four in a row: Claude, OpenAI, Gemini, DeepSeek, Qwen, Mistral, Grok and Meta. The chosen one has a ring in the accent colour.
+- A long bar at the foot of the card, "Show all". The card grows downwards, without a jump, and shows every other company; what is below moves with it.
+- Below, the chosen company's name and its models in a grouped list: name, price, and a tick on the one in use.
+- The price is always five `$`, as OpenRouter's prices are in dollars: as many as the model costs in the colour of secondary text, the rest faint.
+  Plain text in a rounded font, with no pill or background.
+
+Price, which needs no further request:
+
+- OpenRouter's list of models, which the app already has, holds the prices of input and output (`Price` in `Costs.swift`).
+- One message is taken as 10,000 tokens in and 1,000 out, without the cache.
+- Proposed steps, in US cents for such a message: `$` under 0.5, `$$` under 2, `$$$` under 5, `$$$$` under 12, `$$$$$` from 12.
+- A free model says "Free". One whose price varies shows none.
+
+To settle when it is built, as the mockup leaves these out:
+
+- Where thinking strength, the balance, favourites and "Offline" go.
+- Whether what a model can do (pictures, tools, reasoning) is shown at all.
+- The other choices some uses of the sheet have above the models (`ModelChoice`).
+- What the search shows, and where models are listed whose names say no company.

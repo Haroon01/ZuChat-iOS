@@ -210,7 +210,7 @@ To take care of when it is built:
 - The same for every company, so that none is named after its models: "Anthropic" with "Claude Opus 5", "Moonshot AI" with "Kimi K2", "OpenAI" with "GPT 5".
 - The familiar names (`ModelName.familiar`) and the cutting of the name from a row (`ModelFolder.Item.short`) are what do this now. Both replace what is
   in [model-sheet.md](model-sheet.md), which has to be updated, with the tests of the names.
-- Proposed: each company has its own logo, such as Google's in place of that of Gemini.
+- Only the names change. The icons stay as they are, such as that of Gemini for Google (decided by the owner).
 - "(Hydrogen)" is taken to be part of the name OpenRouter gives, and then stays, as "Gemini 4 (Hydrogen)". To check.
 - Long full names must still fit a row beside the price.
 

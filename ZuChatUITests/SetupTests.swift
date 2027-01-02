@@ -98,6 +98,137 @@ final class SetupTests: Walk {
         picture("setup 4 written before")
     }
 
+    @MainActor private func openOwnText(_ arguments: String...) -> XCUIElement {
+        start(["--light"] + arguments)
+        openDrawer()
+        tap("Settings")
+        tap("Assistants")
+        tap("Cook")
+        tap("Instructions")
+        let text = app.textViews["Instructions"].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5), "There is no field for the text")
+        return text
+    }
+
+    /// The row with the names, which has to follow right below the text
+    @MainActor private func gap(below text: XCUIElement) -> Double { app.staticTexts["Tap to insert:"].firstMatch.frame.minY - text.frame.maxY }
+
+    /// Above the keyboard, which a swipe over the whole screen would touch
+    @MainActor private func scroll(_ speed: Double) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.03, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: 0)
+    }
+
+    /// 3,000 words: a fixed height until someone types in it, then all of it, and no letter takes long
+    @MainActor func testLongInstructions() {
+        let text = openOwnText("--long-prompt"), window = app.windows.firstMatch.frame
+        Thread.sleep(forTimeInterval: 1)
+        picture("long 1 closed")
+        let closed = text.frame
+        XCTAssertTrue(closed.height > 120 && closed.height < 260, "It has no fixed height: \(closed.height)")
+        XCTAssertLessThan(abs(gap(below: text)), 50, "There is a blank space below it")
+        XCTAssertFalse(app.buttons["Full screen"].exists)
+
+        // Opens where it is, with the cursor where it was tapped
+        forget("letters.txt")
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 1.5)
+        picture("long 2 open")
+        let open = text.frame
+        XCTAssertGreaterThan(open.height, 4000, "It does not show all of its text")
+        XCTAssertEqual(open.minY, closed.minY, accuracy: 3, "Its first line moved")
+        let began = Date.now
+        text.typeText("Quick brown foxes jump over lazy dogs")
+        print("LONG typing took \(Date.now.timeIntervalSince(began)) s")
+        let times = (written("letters.txt") ?? "").split(separator: "\n").compactMap { Double($0) }.sorted()
+        print("LONG letters in ms: \(times)")
+        XCTAssertGreaterThan(times.count, 20, "No letters were measured")
+        XCTAssertLessThan(times.isEmpty ? 999 : times[times.count / 2], 25, "A letter takes long")
+        XCTAssertTrue((text.value as? String ?? "").contains("Quick brown foxes jump over lazy dogs"))
+
+        // A new line makes it one line higher
+        let before = text.frame.height
+        text.typeText("\n")
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertTrue((15...30).contains(text.frame.height - before), "A line made it \(text.frame.height - before) higher")
+        picture("long 3 typed")
+
+        // All the way down: the text ends where the row ends
+        let last = app.staticTexts["Tap to insert:"].firstMatch
+        for _ in 0..<40 where !(last.exists && last.frame.maxY < window.height * 0.55) { scroll(last.exists ? 300 : 3000) }
+        Thread.sleep(forTimeInterval: 1)
+        picture("long 4 end")
+        XCTAssertLessThan(abs(gap(below: text)), 50, "There is a blank space below the text")
+        // The cursor at the end stays over the keyboard while lines are added
+        if !app.keyboards.firstMatch.exists { print("LONG the keyboard went while scrolling") }
+        let end = text.frame.maxY
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.midX, dy: end - 8)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 30))
+        for i in 1...8 { text.typeText("\nLine \(i)") }
+        Thread.sleep(forTimeInterval: 1)
+        picture("long 5 typed at the end")
+        let keyboard = app.keyboards.firstMatch.frame
+        XCTAssertLessThan(text.frame.maxY, keyboard.minY + 2, "The cursor is behind the keyboard")
+        XCTAssertGreaterThan(text.frame.maxY, 200, "The cursor is above the screen")
+        XCTAssertTrue((text.value as? String ?? "").hasSuffix("The last line.\nLine 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8"), "It was typed somewhere else")
+
+        // Closed, it is as before, and its beginning can be seen
+        let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.midX, dy: keyboard.minY - 60))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)), withVelocity: 500, thenHoldForDuration: 0.1)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stays")
+        Thread.sleep(forTimeInterval: 1.5)
+        picture("long 6 closed again")
+        XCTAssertEqual(text.frame.height, closed.height, accuracy: 1)
+        XCTAssertTrue(text.frame.minY > 40 && text.frame.maxY < window.height, "The field is off the screen: \(text.frame)")
+        XCTAssertLessThan(abs(gap(below: text)), 50, "There is a blank space below it")
+
+        // Nothing is lost
+        back()
+        tap("Instructions")
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        let kept = text.value as? String ?? ""
+        XCTAssertTrue(kept.contains("Quick brown foxes") && kept.hasSuffix("Line 8"), "What was typed is gone")
+    }
+
+    /// A short text: the height stays until there are more lines than fit, and the names go in where the cursor is
+    @MainActor func testShortInstructions() {
+        let text = openOwnText()
+        let closed = text.frame.height
+        picture("own 1 short")
+        // Without the cursor they go to the end
+        tap("Date: {{cur_date}}")
+        XCTAssertTrue((text.value as? String ?? "").hasSuffix("UK ingredients.{{cur_date}}"), "It is not at the end: \(text.value ?? "")")
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        // Below the text, which puts the cursor at its end
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(text.frame.height, closed, accuracy: 1, "A short text made it higher")
+        text.typeText(" one")
+        tap("Date: {{cur_date}}")
+        text.typeText("two")
+        XCTAssertTrue((text.value as? String ?? "").hasSuffix("{{cur_date}} one{{cur_date}}two"), "It is not where the cursor was: \(text.value ?? "")")
+        text.typeText(String(repeating: "\nMore", count: 10))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(text.frame.height, closed + 40, "It does not grow")
+        picture("own 2 grown")
+        // Another way of leaving, in the middle of typing
+        text.typeText("\nEnd")
+        back()
+        tap("Instructions")
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        XCTAssertTrue((text.value as? String ?? "").hasSuffix("\nEnd"), "The end is gone")
+        XCTAssertEqual(text.frame.height, closed, accuracy: 1)
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        text.typeText("Z")
+        let questions = app.buttons["Use the Questions"].firstMatch
+        for _ in 0..<5 where !(questions.exists && questions.isHittable) { scroll(300) }
+        tap("Use the Questions")
+        XCTAssertTrue(field("What is my role?").waitForExistence(timeout: 5), "The questions did not come back")
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(field("What is my role?").exists, "The text came back by itself")
+    }
+
     @MainActor func testChangingAList() {
         start("--light", "--lists")
         openDrawer()

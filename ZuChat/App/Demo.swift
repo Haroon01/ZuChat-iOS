@@ -115,6 +115,12 @@ enum Demo {
         var cook = Assistant(name: "Cook")
         cook.avatar = .emoji("🍳")
         cook.systemPrompt = "You help with recipes. Use metric units and UK ingredients."
+        // 3,000 words in paragraphs of different lengths
+        if CommandLine.arguments.contains("--long-prompt") {
+            let sentence = "Say what to buy, how long it takes and what can be made the day before. "
+            for i in 1...60 { cook.systemPrompt += "\n\nRule \(i). " + String(repeating: sentence, count: 1 + i % 5) }
+            cook.systemPrompt += "\n\nThe last line."
+        }
         cook.tags = [tags[1].id]
         cook.memory = true
         settings.assistants.append(cook)

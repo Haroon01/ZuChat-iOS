@@ -120,7 +120,7 @@ struct AddAssistantSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", systemImage: "checkmark") { finish(assistant) }.disabled(assistant.name.isBlank) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", systemImage: "checkmark") { Keyboard.close(); finish(assistant) }.disabled(assistant.name.isBlank) }
             }
             .fileImporter(isPresented: $imports, allowedContentTypes: [.png, .json]) { result in
                 guard let url = try? result.get() else { return }

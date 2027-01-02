@@ -6,8 +6,8 @@ struct InstructionFields: View {
     @Environment(\.theme) private var theme
     @Binding var assistant: Assistant
     @Binding var isAdvanced: Bool
-    @State private var isFullScreen = false
     @State private var showsSent = false
+    @State private var cursor = LongText.Cursor()
 
     var body: some View {
         if assistant.writesOwn { own } else { questions }
@@ -63,22 +63,17 @@ struct InstructionFields: View {
 
     @ViewBuilder private var own: some View {
         Section {
-            TextField("What the assistant is for and how it replies", text: Binding { assistant.systemPrompt } set: { write($0) }, axis: .vertical).lineLimit(4...16)
-            HStack {
-                Text("Tap to insert:").font(.footnote).foregroundStyle(.secondary)
-                Spacer()
-                Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { isFullScreen = true }
-                    .iconInRow()
-                    .fullScreenCover(isPresented: $isFullScreen) { FullScreenEditor(text: Binding { assistant.systemPrompt } set: { write($0) }, prompt: "Instructions") }
-            }
+            LongText(title: "Instructions", prompt: "What the assistant is for and how it replies", text: Binding { assistant.systemPrompt } set: { write($0) }, cursor: cursor)
+            Text("Tap to insert:").font(.footnote).foregroundStyle(.secondary)
             FlowLayout(spacing: 6) {
                 ForEach(Placeholders.names, id: \.key) { name in
-                    Button { write(assistant.systemPrompt + "{{\(name.key)}}") } label: { Badge(text: "\(name.title): {{\(name.key)}}", color: theme.accent) }.buttonStyle(.plain)
+                    Button { cursor.insert("{{\(name.key)}}") } label: { Badge(text: "\(name.title): {{\(name.key)}}", color: theme.accent) }.buttonStyle(.plain)
                 }
             }
         }
         Section {
             Button("Use the Questions") {
+                Keyboard.close()
                 // Text that nobody changed is not worth keeping
                 if assistant.systemPrompt == assistant.setup.text { assistant.systemPrompt = "" }
                 withAnimation { assistant.writesOwn = false }

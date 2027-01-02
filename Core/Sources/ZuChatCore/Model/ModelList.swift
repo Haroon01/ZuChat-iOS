@@ -48,6 +48,7 @@ public final class ModelList: Sendable {
         var new = Model(slug: slug, name: "\(model.name) (\(ending))")
         new.input = model.input
         new.output = model.output
+        new.makesMedia = model.makesMedia
         new.abilities = model.abilities
         new.contextLength = model.contextLength
         new.price = model.price
@@ -83,6 +84,7 @@ private struct Answer: Decodable {
         var architecture: Architecture?
         var supported_parameters: [String]?
         var context_length: Int?
+        var created: Double?
         var pricing: JSON?
         var endpoints: [String]?
     }
@@ -99,6 +101,8 @@ extension Model {
         }
         input = kinds(entry.architecture?.input_modalities)
         output = kinds(entry.architecture?.output_modalities)
+        makesMedia = entry.architecture?.output_modalities?.contains { ["image", "audio", "video"].contains($0) } ?? false
+        created = entry.created.flatMap { Int(exactly: $0.rounded()) } ?? 0
         let supported = entry.supported_parameters ?? []
         abilities = (supported.contains("tools") ? [.tool] : []) + (supported.contains("reasoning") ? [.reasoning] : [])
         contextLength = entry.context_length ?? 0

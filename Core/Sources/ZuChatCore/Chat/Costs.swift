@@ -17,11 +17,13 @@ public struct Price: Sendable, Hashable {
         writesCache = json["input_cache_write"].double ?? 0 > 0
     }
 
-    /// How much a message costs, from 1 to 5, or 0 when it is free. It is taken as 10,000 tokens in and 1,000 out, without the cache.
+    /// What a message costs in cents. It is taken as 10,000 tokens in and 1,000 out, without the cache.
+    var message: Double { ((input * 10_000 + output * 1_000) * 100 * 1e6).rounded() / 1e6 }  // Rounded, as 0.5 would otherwise come out as a little less
+
+    /// How much a message costs, from 1 to 5, or 0 when it is free
     public var step: Int {
         guard input > 0 || output > 0 else { return 0 }
-        // Rounded, as 0.5 would otherwise come out as a little less
-        let cents = ((input * 10_000 + output * 1_000) * 100 * 1e6).rounded() / 1e6
+        let cents = message
         return 1 + [0.5, 2, 5, 12].count { cents >= $0 }
     }
 }

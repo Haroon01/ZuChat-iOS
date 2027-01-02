@@ -14,9 +14,9 @@ Reported on the finished build after v0.1.
 | 8 | A chat, message box | Swiping the box up to make it larger, or down to make it smaller, makes the messages behind it jump a little. They should not move at all. Reported on v0.3. See [the chat behind the box](#the-chat-behind-the-box) | Open |
 | 9 | Opening a locked assistant | Face ID comes straight over the list of assistants. Once it is done, a padlock covers the whole screen for about a second and then goes. The padlock should come first, and open when Face ID is done. Reported on v0.3. See [opening a locked assistant](#opening-a-locked-assistant) | Open |
 | 10 | Sidebar, after the settings | Back from the settings, the sidebar is closed: the whole chat stays blurred on its way, and the blur then goes all at once. It should be gone after the first quarter of the way, as it is without a visit to the settings. Reported on v0.3. It does not happen every time. See [the blur after the settings](#the-blur-after-the-settings) | Open, to look into |
-| 11 | Settings, Assistants, deleting one | After the delete is confirmed the app seems to be busy for a while, and nothing shows it. The row should go at once and the deleting happen in the background, so that several can be deleted one after another. See [deleting an assistant](#deleting-an-assistant) | Open |
+| 11 | Settings, Assistants, deleting one | After the delete is confirmed the app seems to be busy for a while, and nothing shows it. The row should go at once and the deleting happen in the background, so that several can be deleted one after another. See [deleting an assistant](#deleting-an-assistant) | v0.4 |
 
-Bugs 6 and 8 to 11 are open.
+Bugs 6 and 8 to 10 are open.
 
 ## 120 Hz
 

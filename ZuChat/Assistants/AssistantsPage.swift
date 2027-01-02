@@ -39,13 +39,7 @@ struct AssistantsPage: View {
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { adds = true } } }
         .sheet(isPresented: $adds) { AddAssistantSheet { engine.settings.assistants.append($0) } }
         .confirmation("Delete “\(chosen?.title ?? "")”?", isPresented: $asksDelete, message: "Its chats and memories are deleted too. This cannot be undone.") {
-            guard let chosen else { return }
-            let isOpen = app.session.chat.assistantID == chosen.id
-            withAnimation { engine.deleteAssistant(chosen.id) }
-            if isOpen {
-                app.folder = nil
-                app.session = engine.newChat()
-            }
+            if let chosen { withAnimation { app.deleteAssistant(chosen.id) } }
         }
         .alert("Duplicate “\(chosen?.title ?? "")”?", isPresented: $asksClone) {
             Button("Cancel", role: .cancel) {}

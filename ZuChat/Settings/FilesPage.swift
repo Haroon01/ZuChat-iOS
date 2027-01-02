@@ -61,12 +61,14 @@ struct FilesPage: View {
     }
 
     private func load() async {
-        let store = engine.store, closed = Set(engine.settings.assistants.filter(\.isPrivate).map(\.id))
+        // Nor those of an assistant that is being deleted, which go by themselves
+        let store = engine.store, hides = engine.settings.assistants.contains(where: \.isPrivate)
+        let closed = engine.leavingIDs.union(engine.settings.assistants.filter(\.isPrivate).map(\.id))
         let (shown, left) = await Task.detached {
             let own = closed.isEmpty ? [] : (try? store.files(onlyOf: closed)) ?? [], all = store.files.list()
             let shown = all.filter { !own.contains($0.url.lastPathComponent) }.sorted { $0.date > $1.date }
             return (shown, all.count - shown.count)
         }.value
-        (files, hidden) = (shown, left)
+        (files, hidden) = (shown, hides ? left : 0)
     }
 }

@@ -21,25 +21,47 @@ extension Store {
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         let archive = work.appending(path: "backup_\(stamp).zip")
         let zip = try ZipWriter(archive)
-        var raw = settings.raw
-        raw.set(Self.launchCount, .int(launches))
-        try zip.add("settings.json", raw.data)
+        // Settled only once the chats are copied: an assistant may be deleted in this moment, and none may come back without its chats
+        var gone = leaving()
         if contents.chats {
             let copy = work.appending(path: "chats.db")
             database.releaseStatements()
             try database.run("VACUUM main INTO ?", [.text(copy.path)])
+            gone = leaving()
+            gone.files = try leaveOut(gone.ids, and: gone.files, from: copy)
             try zip.add(Self.databaseName, Data(contentsOf: copy, options: .alwaysMapped))
             try? FileManager.default.removeItem(at: copy)
         }
+        var whole = settings
+        whole.assistants.removeAll { gone.ids.contains($0.id) }
+        var raw = whole.raw
+        raw.set(Self.launchCount, .int(launches))
+        try zip.add("settings.json", raw.data)
         if contents.files {
             for folder in ["upload", "fonts"] {
-                for entry in files.list(folder) {
+                for entry in files.list(folder) where !gone.files.contains(entry.url.lastPathComponent) {
                     try zip.add("\(folder)/\(entry.url.lastPathComponent)", Data(contentsOf: entry.url, options: .alwaysMapped))
                 }
             }
         }
         try zip.finish()
         return archive
+    }
+
+    /// Takes assistants out of a copy of the chats, and returns the files that only they had
+    private func leaveOut(_ assistants: Set<ID>, and noted: Set<String>, from url: URL) throws -> Set<String> {
+        guard !assistants.isEmpty else { return [] }
+        let copy = try Database(url)
+        func names(_ text: String) -> [String] { text.matches(of: /\/files\/[^\/"\\]+\/([^"\\]+)/).map { String($0.1) } }
+        func all() throws -> Set<String> { Set(try copy.rows("SELECT messages FROM message_node WHERE instr(messages, '/files/') > 0") { names($0.string(0)) }.joined()) }
+        let before = try all().union(noted.flatMap(names))
+        try copy.script("PRAGMA foreign_keys = ON;")
+        for id in assistants {
+            for (table, column) in [("ConversationEntity", "assistant_id"), ("conversation_folder", "assistant_id"), ("memory_file", "assistant_id")] {
+                try copy.run("DELETE FROM \(table) WHERE \(column) = ?", [.text(id)])
+            }
+        }
+        return before.subtracting(try all())
     }
 
     public struct Restored: Sendable {
@@ -128,7 +150,12 @@ extension Store {
                 try manager.moveItem(at: new, to: old)
             }
         }
-        if let settings = result.settings { try save(settings) }
+        if let settings = result.settings {
+            // What the backup brought back must not be deleted at the next launch
+            let back = Set(settings.assistants.map(\.id))
+            try write(departures().filter { !back.contains($0.id) })
+            try save(settings)
+        }
         return result
     }
 

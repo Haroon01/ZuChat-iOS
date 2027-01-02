@@ -76,6 +76,7 @@ extension Store {
     ) throws -> MemoryWrite {
         guard let normal = MemoryFile.normalize(path) else { return Self.invalid(path) }
         return try database.transaction {
+            guard !refuses(bank) else { return .refused("The assistant was deleted.") }
             let current = try memory(bank, normal)
             let matches = switch version {
             case nil: current != nil || creates

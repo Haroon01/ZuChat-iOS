@@ -86,74 +86,84 @@ final class SteadyTests: Walk {
         return Double(sum) / Double(pixels.count)
     }
 
-    /// With the sidebar held half closed the chat is sharp, whatever happened in the settings before
+    /// With the sidebar held half closed the chat is sharp, whatever happened in the settings before. One test for each way, as iOS waits a minute for the sidebar that is held.
+    @MainActor private func isSharp(after name: String, _ visit: () -> Void) {
+        start("--light", "--held")
+        openDrawer()
+        tap("Everything Markdown can do")
+        Thread.sleep(forTimeInterval: 1.5)
+        openDrawer()
+        visit()
+        Thread.sleep(forTimeInterval: 1.2)
+        XCTAssertTrue(app.buttons["Statistics"].isHittable, "\(name): the list is not open")
+        picture("sharp \(name) open")
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -app.frame.width * 0.5, dy: 0)), withVelocity: 200, thenHoldForDuration: 0.2)
+        Thread.sleep(forTimeInterval: 0.5)
+        let value = sharpness("sharp \(name) held")
+        print("SHARP \(name): \(value)")
+        // 2.5 when it is sharp, 0.01 when it is not
+        XCTAssertGreaterThan(value, 1.5, "\(name): the chat is out of focus")
+    }
+
+    @MainActor private func openSettings() {
+        tap("Settings")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.8)
+    }
+
+    @MainActor private func pull(from start: Double, to end: Double, at speed: Double, holding: Double) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.6))
+            .press(forDuration: 0.03, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.6)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: holding)
+    }
+
+    @MainActor func testTheChatIsSharp() { isSharp(after: "without settings") {} }
+
     @MainActor func testTheChatIsSharpAfterTheSettings() {
-        func half(_ name: String, _ visit: () -> Void) -> Double {
-            start("--light", "--held")
-            openDrawer()
-            tap("Everything Markdown can do")
-            Thread.sleep(forTimeInterval: 1.5)
-            openDrawer()
-            visit()
-            Thread.sleep(forTimeInterval: 1.2)
-            XCTAssertTrue(app.buttons["Statistics"].isHittable, "\(name): the list is not open")
-            picture("sharp \(name) open")
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
-            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -app.frame.width * 0.5, dy: 0)), withVelocity: 200, thenHoldForDuration: 0.2)
-            Thread.sleep(forTimeInterval: 0.5)
-            let value = sharpness("sharp \(name) held")
-            app.terminate()
-            return value
+        isSharp(after: "short visit") {
+            openSettings()
+            back()
         }
-        func settings() {
-            tap("Settings")
-            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-            Thread.sleep(forTimeInterval: 0.8)
+    }
+
+    @MainActor func testTheChatIsSharpAfterASwipeBack() {
+        isSharp(after: "swiped back") {
+            openSettings()
+            pull(from: 0.3, to: 0.95, at: 1200, holding: 0)
         }
-        let plain = half("without settings") {}
-        print("SHARP without settings: \(plain)")
-        XCTAssertGreaterThan(plain, 0.5, "There is nothing to see")
-        let ways: [(String, () -> Void)] = [
-            ("short visit", {
-                settings()
-                self.back()
-            }),
-            ("swiped back", {
-                settings()
-                self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
-                    .press(forDuration: 0.02, thenDragTo: self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.6)), withVelocity: 1200, thenHoldForDuration: 0)
-            }),
-            ("given up once", {
-                settings()
-                self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
-                    .press(forDuration: 0.05, thenDragTo: self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)), withVelocity: 200, thenHoldForDuration: 0.5)
-                Thread.sleep(forTimeInterval: 1)
-                self.back()
-            }),
-            ("deep visit", {
-                settings()
-                for page in ["Appearance", "Code Blocks"] {
-                    self.tap(page)
-                    XCTAssertTrue(self.app.navigationBars[page].waitForExistence(timeout: 5))
-                }
-                for _ in 1...3 {
-                    self.back()
-                    Thread.sleep(forTimeInterval: 0.8)
-                }
-            }),
-            ("app left", {
-                settings()
-                XCUIDevice.shared.press(.home)
-                Thread.sleep(forTimeInterval: 2)
-                self.app.activate()
-                XCTAssertTrue(self.app.navigationBars["Settings"].waitForExistence(timeout: 10))
-                self.back()
-            }),
-        ]
-        for (name, visit) in ways {
-            let value = half(name, visit)
-            print("SHARP \(name): \(value)")
-            XCTAssertEqual(value, plain, accuracy: plain * 0.08, "\(name): the chat is out of focus")
+    }
+
+    @MainActor func testTheChatIsSharpAfterASwipeGivenUp() {
+        isSharp(after: "given up once") {
+            openSettings()
+            pull(from: 0.3, to: 0.5, at: 200, holding: 0.5)
+            Thread.sleep(forTimeInterval: 1)
+            back()
+        }
+    }
+
+    @MainActor func testTheChatIsSharpAfterManyPages() {
+        isSharp(after: "deep visit") {
+            openSettings()
+            for page in ["Appearance", "Code Blocks"] {
+                tap(page)
+                XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5))
+            }
+            for _ in 1...3 {
+                back()
+                Thread.sleep(forTimeInterval: 0.8)
+            }
+        }
+    }
+
+    @MainActor func testTheChatIsSharpAfterTheAppWasLeft() {
+        isSharp(after: "app left") {
+            openSettings()
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2)
+            app.activate()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+            back()
         }
     }
 }

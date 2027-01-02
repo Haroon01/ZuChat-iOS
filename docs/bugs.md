@@ -361,3 +361,4 @@ What the owner wants:
 2. No button for the full screen.
 3. While nobody types in it, the field has a fixed height. While someone does, it is as high as all of its text and grows along.
 4. The keyboard goes with a swipe down, as everywhere in iOS. It did not here: the field scrolled by itself, so the swipe never reached the page, which closes the keyboard.
+5. Swiping the keyboard down is not the same as being done. It is done to read what was written: the field stays open, nothing scrolls, and a tap in the text brings the keyboard back. Only the tick at the top closes the field.

@@ -9,6 +9,7 @@ struct SettingsPage: View {
     @State private var asksNotifications = false
 
     var body: some View {
+        @Bindable var engine = engine
         let settings = engine.settings, last = settings.backupReminder.lastBackup
         Page("Settings") {
             if asksNotifications {
@@ -26,6 +27,9 @@ struct SettingsPage: View {
                 PageLink("OpenRouter", symbol: "cloud", value: settings.apiKey.isBlank ? "Add a key" : app.credit.isUnavailable ? "Unavailable" : app.credit.text, .openRouter)
                 PageLink("Models", symbol: "sparkles", value: engine.model(settings.chatModelID)?.title, .models)
                 PageLink("Assistants", symbol: "person.2", value: settings.assistants.count.formatted(), .assistants)
+            }
+            Section { CachingPicker(caching: $engine.settings.caching, symbol: "bolt") } footer: {
+                Text("Makes longer chats cheaper with Claude and some Qwen models. Each assistant can have its own.")
             }
             Section {
                 PageLink("Appearance", symbol: "textformat.size", .appearance)
@@ -75,5 +79,36 @@ struct AboutPage: View {
 
     @ViewBuilder private func link(_ title: String, _ detail: String, _ symbol: String, _ url: String) -> some View {
         if let url = URL(string: url) { Link(destination: url) { RowLabel(title, detail, symbol: symbol) }.tint(.primary) }
+    }
+}
+
+/// How long providers keep a chat: for all assistants, or for one that can also go by the others
+struct CachingPicker: View {
+    @Binding private var caching: Caching?
+    private let fallback: Caching?
+    private let symbol: String?
+
+    init(caching: Binding<Caching>, symbol: String) {
+        _caching = Binding { caching.wrappedValue } set: { if let new = $0 { caching.wrappedValue = new } }
+        (fallback, self.symbol) = (nil, symbol)
+    }
+
+    init(caching: Binding<Caching?>, fallback: Caching) {
+        _caching = caching
+        (self.fallback, symbol) = (fallback, nil)
+    }
+
+    var body: some View {
+        Picker(selection: $caching) {
+            if let fallback { Text("Default (\(fallback.title))").tag(Caching?.none) }
+            ForEach(Caching.allCases, id: \.self) { Text($0.title).tag(Caching?.some($0)) }
+        } label: {
+            RowLabel("Prompt Caching", symbol: symbol)
+        } currentValueLabel: {
+            // What Default means is in the menu and below the row
+            Text(caching?.title ?? "Default")
+        }
+        .pickerStyle(.menu)
+        .tint(.secondary)
     }
 }

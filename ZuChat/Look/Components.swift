@@ -97,7 +97,7 @@ struct IconTile: View {
     private static let colors: [String: Color] = [
         "bell": .red, "bell.slash": .red, "exclamationmark.triangle": .orange, "moon.stars": .indigo,
         "person.2": .orange, "textformat.size": .blue, "sparkles": .purple, "cloud": .blue, "externaldrive": .green, "internaldrive": .gray, "info": .gray,
-        "key": .orange, "bubble.left": .green, "bolt": .orange, "brain": .pink, "text.quote": .blue, "square.and.arrow.up": .blue, "square.and.arrow.down": .green,
+        "key": .orange, "bubble.left": .green, "bolt": .teal, "brain": .pink, "text.quote": .blue, "square.and.arrow.up": .blue, "square.and.arrow.down": .green,
         "curlybraces": .orange, "clock": .black, "clipboard": .blue, "questionmark.bubble": .green, "calendar": .red, "chart.xyaxis.line": .teal,
         "message": .green, "bubble.left.and.bubble.right": .green, "arrow.up": .blue, "arrow.down": .green, "tray.full": .orange, "scope": .purple,
         "chevron.left.forwardslash.chevron.right": .black, "arrow.triangle.branch": .orange, "doc.text": .blue,

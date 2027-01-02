@@ -282,15 +282,18 @@ Agreed on 2 January 2027:
 Turned down, as too much: the time until the cache expires, or "cold", anywhere in a chat, written tokens, the money saved, and cache figures in the model sheet.
 This replaces the earlier wish to see when the cache expires, and ends the design discussion about where.
 
-To settle or check when it is built:
+Settled when it was built, by OpenRouter's guide and list of 2 January 2027:
 
-- OpenRouter's rules then: which models need the marker, the prices of writing and reading (on 2 January 2027 for Claude: writing 1.25 times the
-  input for 5 minutes and 2 times for 1 hour, reading 0.1 times), the shortest prompt that is cached, and which providers honour the 1 hour.
-- Where the markers go, so that instructions, tools and history are reused. A chat must start the same in every request (`Turn.request`):
-  a memory that was written changes the instructions, and with them the whole cache.
+- Claude: marks are needed for all models. The shortest prompt that is kept has 512 to 4,096 tokens, depending on the model; a shorter one costs nothing extra.
+  Writing costs 1.25 times the input for 5 minutes and 2 times for 1 hour, reading 0.025 to 0.1 times. The guide names Anthropic, Amazon Bedrock and Google Vertex for the 1 hour. It does not say whether Azure keeps it that long.
+- Qwen: those with a price for writing in the list need marks, as `qwen/qwen4-max`. They only know 5 minutes, so 1 hour means 5 minutes there.
+- The marks: the instructions, which also serve other chats of the assistant, and the last two messages of the user. OpenRouter adds the end of the request for Claude.
+- Memories: one that the model or the background writes does not change the instructions of a chat whose cache still lasts, as the whole chat would be paid for again. Other chats have it at once,
+  and so has this one later. What the user changes on the memory page counts at once.
 - The input and output costs of a reply are split by the listed prices, which take written tokens for ordinary input (`Costs.swift`).
   The total is OpenRouter's own and stays right.
 - Both settings are kept in backups. A backup without them means 5 minutes and Default.
+- Not tried with a real key: whether the cached tokens in the usage panel go up in a long chat with Claude and with Qwen.
 
 ## New model sheet, in v0.4
 

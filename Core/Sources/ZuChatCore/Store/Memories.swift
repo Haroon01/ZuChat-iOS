@@ -57,6 +57,7 @@ extension Store {
         guard let normal = MemoryFile.normalize(path) else { return Self.invalid(path) }
         return try database.transaction {
             let current = try memory(bank, normal)
+            if version == nil { noteOwnChange(bank) }
             guard let current, version == nil || version == current.version else { return .conflict(current) }
             try database.run("DELETE FROM memory_file WHERE assistant_id = ? AND path = ?", [.text(bank), .text(normal)])
             return .saved(nil)
@@ -66,6 +67,9 @@ extension Store {
     public func copyMemories(from: ID, to: ID) throws {
         for file in try memories(from) { try writeMemory(to, file.path, file.content) }
     }
+
+    /// Models always say which version they change
+    private func noteOwnChange(_ bank: ID) { ownChanges.withLock { $0[bank, default: 0] += 1 } }
 
     private static func invalid(_ path: String) -> MemoryWrite {
         .refused("Invalid path \"\(path)\". Use an absolute path ending in .md, e.g. /topics/food.md.")
@@ -77,6 +81,7 @@ extension Store {
         guard let normal = MemoryFile.normalize(path) else { return Self.invalid(path) }
         return try database.transaction {
             guard !refuses(bank) else { return .refused("The assistant was deleted.") }
+            if version == nil { noteOwnChange(bank) }
             let current = try memory(bank, normal)
             let matches = switch version {
             case nil: current != nil || creates

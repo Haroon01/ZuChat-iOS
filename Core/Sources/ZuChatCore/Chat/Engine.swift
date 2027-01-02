@@ -24,6 +24,8 @@ import Observation
     @ObservationIgnored var compressedReply: ID?
     /// The size of the instructions and tools, and what it was worked out for
     @ObservationIgnored var overhead: (assistant: Assistant, modelID: ID?, prompt: String?, tokens: Int)?
+    /// What the instructions of the last request held, for as long as a provider keeps that
+    @ObservationIgnored var cached: CachedMemories?
 
     init(_ chat: Chat, saved: Chat? = nil) {
         id = chat.id
@@ -39,6 +41,15 @@ import Observation
     /// Something was sent in a temporary chat
     @ObservationIgnored var isUsed = false
     @ObservationIgnored var onAttachments: () -> Void = {}
+}
+
+struct CachedMemories {
+    var files: [MemoryFile]
+    var bank: ID
+    var modelID: ID?
+    /// `Store.ownChanges` at that time
+    var changes: Int
+    var at: Date
 }
 
 public struct Failure: Identifiable, Sendable, Hashable {
@@ -442,7 +453,8 @@ public struct Failure: Identifiable, Sendable, Hashable {
         settings.bind(&session.chat, in: models)
         let end = nodeID.flatMap { id in session.chat.nodes.firstIndex { $0.id == id } }
         session.chat.dropBrokenToolCalls(before: end)
-        let turn = try Turn(settings, models, session.chat, store, device, transport)
+        let turn = try turn(for: session)
+        defer { session.cached?.at = .now }
         // Summaries go at the end of a chat, so a reply in the middle cannot make one
         let canCompress = nodeID == nil || session.chat.nodes.last?.id == nodeID
         var target = nodeID
@@ -482,6 +494,21 @@ public struct Failure: Identifiable, Sendable, Hashable {
             justCompressed = true
             target = nil
         }
+    }
+
+    /// Memories are in the instructions, and a new one would end the cache of the whole chat. So as long as there is one, the chat goes on with those it began with:
+    /// what was written since is in the chat itself, or comes from others and can wait. What the user changed counts at once.
+    private func turn(for session: Session) throws -> Turn {
+        let assistant = settings.assistant(of: session.chat), bank = assistant.memoryID, changes = store.ownChanges.withLock { $0[bank] ?? 0 }
+        let model = settings.model(of: session.chat, in: models), life = model?.life(settings.caching(of: assistant)).seconds ?? 0
+        guard assistant.memory, life > 0 else {
+            session.cached = nil
+            return try Turn(settings, models, session.chat, store, device, transport)
+        }
+        if let cached = session.cached, cached.bank == bank, cached.modelID == model?.id, cached.changes == changes, -cached.at.timeIntervalSinceNow < life {} else {
+            session.cached = CachedMemories(files: try store.memories(bank), bank: bank, modelID: model?.id, changes: changes, at: .now)
+        }
+        return try Turn(settings, models, session.chat, store, device, transport, memories: session.cached?.files)
     }
 
     private func show(_ message: Message, in nodeID: ID, _ session: Session) {
@@ -549,7 +576,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
         guard !nodes[(previous + 1)..<end].contains(where: { $0.message.tools.contains { $0.isPending || $0.canResume } }) else {
             throw APIError("Answer the waiting tool requests first")
         }
-        let turn = try Turn(settings, models, session.chat, store, device, transport)
+        let turn = try turn(for: session)
         let summary = try await turn.summarise(Array(session.chat.messages.prefix(end)), extra: extra, midTurn: midTurn)
         try Task.checkCancellation()
         guard session.chat.insertSummary(summary, after: nodes[end - 1].id) else { throw APIError("The chat changed while it was compressed") }

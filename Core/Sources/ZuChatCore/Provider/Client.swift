@@ -32,10 +32,12 @@ public struct Parameters: Sendable {
     public var tools: [Tool]
     public var sessionID: ID
     public var streams: Bool
+    /// Only for what is sent again, as it costs more the first time
+    public var caching: Caching
 
     public init(
         model: Model, temperature: Double? = nil, topP: Double? = nil, maxTokens: Int? = nil,
-        reasoning: ReasoningLevel = .auto, tools: [Tool] = [], sessionID: ID = newID(), streams: Bool = true
+        reasoning: ReasoningLevel = .auto, tools: [Tool] = [], sessionID: ID = newID(), streams: Bool = true, caching: Caching = .off
     ) {
         self.model = model
         self.temperature = temperature
@@ -45,6 +47,7 @@ public struct Parameters: Sendable {
         self.tools = tools
         self.sessionID = sessionID
         self.streams = streams
+        self.caching = caching
     }
 
     var usableTools: [Tool] { model.can(.tool) ? tools : [] }

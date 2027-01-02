@@ -35,6 +35,9 @@ struct AssistantPage: View {
                     ContextSlider(title: "Tokens", tokens: Binding { tokens } set: { assistant.wrappedValue.contextWindow = $0 }, model: engine.model(value.modelID) ?? engine.model(engine.settings.chatModelID))
                 }
             } footer: { Text(value.contextWindow == nil ? "Uses the one set under Chats." : ContextSlider.explanation) }
+            Section { CachingPicker(caching: assistant.caching, fallback: engine.settings.caching) } footer: {
+                Text("Default follows Settings, now \(engine.settings.caching == .off ? "off" : engine.settings.caching.title). Turn off for one-off questions. 1 hour suits slow chats, but costs more to start.")
+            }
             Section {
                 Button { picksTags = true } label: {
                     LabeledContent("Tags") {

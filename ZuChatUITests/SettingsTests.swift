@@ -140,6 +140,43 @@ final class SettingsTests: Walk {
         picture("context 5 chat")
     }
 
+    /// One setting for all, and one for each assistant that says what the first one is
+    @MainActor func testPromptCaching() {
+        start("--dark", "--grey")
+        openDrawer()
+        tap("Settings")
+        func caching(_ value: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Prompt Caching' AND (label ENDSWITH %@ OR value == %@)", value, value)).firstMatch }
+        func says(_ text: String) -> Bool { app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 3) }
+        func choose(_ title: String) {
+            let item = app.buttons[title]
+            XCTAssertTrue(item.waitForExistence(timeout: 3), "\(title) is not in the menu")
+            item.tap()
+        }
+        XCTAssertTrue(caching("5 minutes").waitForExistence(timeout: 5), "It does not start with 5 minutes: \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        XCTAssertTrue(says("Makes longer chats cheaper"))
+        picture("caching 1 settings")
+        caching("5 minutes").tap()
+        XCTAssertFalse(app.buttons["Default (5 minutes)"].exists)
+        picture("caching 2 menu")
+        choose("1 hour")
+        XCTAssertTrue(caching("1 hour").waitForExistence(timeout: 3))
+        tap("Assistants")
+        tap("Default Assistant")
+        let own = caching("Default")
+        for _ in 0..<4 where !(own.exists && own.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(own.exists)
+        XCTAssertTrue(says("now 1 hour."))
+        picture("caching 3 assistant")
+        own.tap()
+        XCTAssertTrue(app.buttons["Default (1 hour)"].waitForExistence(timeout: 3))
+        picture("caching 4 menu of an assistant")
+        choose("Off")
+        XCTAssertTrue(caching("Off").waitForExistence(timeout: 3))
+        back()
+        back()
+        XCTAssertTrue(caching("1 hour").waitForExistence(timeout: 3), "The assistant changed the settings")
+    }
+
     /// Apple's model is offered for titles alone, with a switch, and nothing else changes with it
     @MainActor func testAppleTitles() {
         start("--light")

@@ -116,6 +116,10 @@ There is no tokenizer: it goes by the length of the text and by how far off that
 
 Titles are written by `Turn.title`. With `Settings.titlesOnDevice` it asks `Device.title` first, which is Apple's model on the iPhone (`AppleModel`), and then the chat's own model.
 
+Prompt caching (`Caching.swift`): Claude and some Qwen models only keep the beginning of a request up to places that are marked. `markForCache` marks the instructions and the last two messages of the user;
+for Claude OpenRouter marks the end by itself. Which Qwen models need it is seen by their price for writing. An hour works only with Claude, so Qwen gets five minutes instead. Titles and the background memory are not marked, as they are never sent again.
+A chat must begin the same in every request. New memories would change the instructions, so a chat goes on with those it began with while its cache lasts (`Session.cached`). What the user changes in them counts at once (`Store.ownChanges`).
+
 Costs (`Costs.swift`): OpenRouter reports the real cost of a request in `usage.cost`, which is stored with the reply. The prices in the list of models
 split that into input and output, and give an estimate for replies without a reported cost.
 

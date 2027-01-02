@@ -104,27 +104,42 @@ struct CompaniesCard: View {
     }
 }
 
-/// A scroll view that does not stretch at its ends gives the finger on to the one around it
+/// Gives the finger on to the scroll view around it at the ends, and still bounces there after a flick. UIKit only gives it on where nothing can
+/// stretch, and a touch during the bounce would hold the logos, so there is no stretching while a finger moves them.
 private struct HandsOn: UIViewRepresentable {
     final class Finder: UIView {
+        private weak var scroll: UIScrollView?
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            settle()
+            find()
         }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            settle()
+            find()
         }
 
-        func settle() {
+        func find() {
             var view = superview
-            while let current = view {
-                if let scroll = current as? UIScrollView {
-                    if scroll.bounces { scroll.bounces = false }
-                    return
-                }
-                view = current.superview
+            while let current = view, !(current is UIScrollView) { view = current.superview }
+            guard let found = view as? UIScrollView, found !== scroll else { return }
+            scroll?.panGestureRecognizer.removeTarget(self, action: #selector(moved))
+            found.panGestureRecognizer.addTarget(self, action: #selector(moved))
+            scroll = found
+        }
+
+        @objc private func moved(_ finger: UIPanGestureRecognizer) {
+            guard let scroll else { return }
+            switch finger.state {
+            case .began:
+                let top = -scroll.adjustedContentInset.top, end = max(top, scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height)
+                let place = min(max(scroll.contentOffset.y, top), end)
+                scroll.bounces = false
+                // Touched during the bounce: that goes on by itself, and the finger already moves the sheet
+                if place != scroll.contentOffset.y { UIView.animate(springDuration: 0.35, bounce: 0, options: .allowUserInteraction) { scroll.contentOffset.y = place } }
+            case .ended, .cancelled, .failed: scroll.bounces = true
+            default: break
             }
         }
     }
@@ -135,5 +150,5 @@ private struct HandsOn: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: Finder, context: Context) { view.settle() }
+    func updateUIView(_ view: Finder, context: Context) { view.find() }
 }

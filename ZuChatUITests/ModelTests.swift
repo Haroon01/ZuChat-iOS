@@ -223,6 +223,33 @@ final class ModelTests: Walk {
         XCTAssertEqual(claude.frame.minY, top, accuracy: 1)
     }
 
+    /// A flick goes beyond the last logos and springs back, and the next finger still moves the sheet
+    @MainActor func testTheLogosBounce() {
+        open("--dark", "--grey", "--many-models")
+        tap("Show all")
+        Thread.sleep(forTimeInterval: 1)
+        let bar = app.buttons["Show fewer"].firstMatch, before = bar.frame.minY
+        func drag(_ speed: Double) {
+            let from = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.6))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -200)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: 0)
+        }
+        var beyond = 0.0, places: [Double] = []
+        for _ in 0..<4 where beyond < 3 {
+            forget("logos.txt")
+            drag(2500)
+            Thread.sleep(forTimeInterval: 1.5)
+            places = (written("logos.txt") ?? "").split(separator: "\n").filter { $0.hasPrefix("logos") }.compactMap { Double($0.dropFirst(6)) }
+            print("BOUNCE \(places)")
+            beyond = max(beyond, (places.max() ?? 0) - (places.last ?? 0))
+        }
+        XCTAssertGreaterThan(beyond, 2, "A flick ends without a bounce")
+        XCTAssertEqual(bar.frame.minY, before, accuracy: 1, "The sheet moved before the logos were at their end")
+        drag(400)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertLessThan(bar.frame.minY, before - 60, "At the end of the logos the finger does not move the sheet")
+        picture("models 15 after the bounce")
+    }
+
     /// Models whose names say no company, prices of every kind, and the closing with a swipe
     @MainActor func testPricesAndOthers() {
         open("--light", "--many-models")

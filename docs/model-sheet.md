@@ -85,6 +85,7 @@ Neutral greys only, with no blue in them. No gradients, and no shadows but the r
 
 - A swipe on the logos scrolls them first.
 - At their top, pulling down moves the sheet; at their bottom, pushing up does. It feels like over-scrolling the sheet itself.
+- The logos bounce at their ends after a flick, never under a finger: there the sheet moves instead. A touch during the bounce moves the sheet at once, while the logos spring back by themselves.
 - The sheet scrolls as a whole otherwise.
 
 ## Models

@@ -59,6 +59,7 @@ extension Route {
             #if DEBUG
             if phase != oldValue { Demo.step("\(phase)") }
             #endif
+            lock.phase = phase
             drawCurtain()
         }
     }
@@ -208,6 +209,7 @@ extension Route {
     }
 
     var curtain: Curtain? {
+        if let id = lock.curtained { return Curtain(locked: id, isWanted: lock.isWanted) }
         // A page that was never opened asks by itself, and can be left
         let pages = path.compactMap(\.owner).filter { lock.expired.contains($0) }
         if let id = (here + pages).first(where: { lock.isLocked($0) }) { return Curtain(locked: id) }

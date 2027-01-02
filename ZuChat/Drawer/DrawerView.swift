@@ -56,7 +56,7 @@ struct DrawerView: View {
         .sheet(isPresented: $picksAssistant, onDismiss: { if addsNext { (adds, addsNext) = (true, false) } }) {
             let current = engine.settings.assistant.id
             AssistantsSheet(selected: current, room: room) { id in
-                // The padlock is seen to open before the sheet goes
+                // A locked one is opened first, and the sheet goes behind the curtain
                 app.lock.open(id) {
                     picksAssistant = false
                     if id != current { app.select(assistant: id) }

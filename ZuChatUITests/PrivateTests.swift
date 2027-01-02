@@ -128,11 +128,27 @@ final class PrivateTests: Walk {
 
     @MainActor func testWithoutAFace() {
         forget(Self.face)
+        forget("lock.txt")
         start("--dark", "--private", "--faceless")
         openDrawer()
-        pick("Diary")
-        Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertTrue(app.navigationBars["Assistants"].exists, "It opened without a face")
+        // Without a face the padlock stays, and gives up when it is told to. Another time it asks again.
+        for _ in 1...2 {
+            pick("Diary")
+            XCTAssertTrue(app.buttons["Unlock"].waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertTrue(app.buttons["Unlock"].exists, "It opened without a face")
+            picture("private 4a without a face")
+            app.buttons["Cancel"].tap()
+            XCTAssertTrue(app.buttons["Unlock"].waitForNonExistence(timeout: 5), "It cannot be left")
+            XCTAssertTrue(app.navigationBars["Assistants"].isHittable, "It did not go back to where it was tapped")
+            app.navigationBars["Assistants"].swipeDown(velocity: .fast)
+            XCTAssertTrue(app.navigationBars["Assistants"].waitForNonExistence(timeout: 5))
+        }
+        XCTAssertFalse(row("Hidden rainfall").exists)
+        XCTAssertEqual(steps.filter { $0 == "asks" }.count, 2, "It asks once each time")
+        app.buttons["assistant"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Assistants"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
         app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Diary'")).firstMatch.press(forDuration: 1)
         tap("Assistant Settings")
         let unlock = app.buttons["Unlock"]

@@ -405,7 +405,7 @@ extension ReasoningLevel {
         case .low: "Low"
         case .medium: "Medium"
         case .high: "High"
-        case .xhigh: "XHigh"
+        case .xhigh: "Extra high"
         case .max: "Max"
         }
     }
@@ -457,7 +457,7 @@ struct ThinkingPicker: View {
     @Binding var level: ReasoningLevel
 
     var body: some View {
-        Picker("Thinking", selection: $level) {
+        Picker("Thinking strength", selection: $level) {
             ForEach(ReasoningLevel.allCases, id: \.self) { Text($0.title).tag($0) }
         }
     }

@@ -193,8 +193,7 @@ final class SettingsTests: Walk {
             XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple Intelligence'")).firstMatch.exists, "Apple's model is in the list for \(row)")
             if let first { XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", first)).firstMatch.exists) }
             picture("titles 2 \(row)")
-            let top = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 700)), withVelocity: 1500, thenHoldForDuration: 0)
+            app.buttons["Close"].firstMatch.tap()
             XCTAssertTrue(title.waitForNonExistence(timeout: 5))
         }
         // Not every simulator has it

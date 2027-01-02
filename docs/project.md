@@ -30,14 +30,17 @@ grows, the scroll position grows with it. Long chats start with their last messa
 A sent message flies from the text field into the chat in `StageController.launch` and `land`; its real bubble stays unseen until then.
 
 The first swipe up only goes to the keyboard, the second one makes the box taller (`BoxMotion.lift`). A small line at its top (`Handle`) is there while it lies on the keyboard. After sending, the chat waits for the box (`ChatScroll.expects`) and then goes to its new end together with it (`ride`): one goal, known before anything moves.
-Only stretching the box over the chat is up to SwiftUI. After every such change that no finger makes, `BoxMotion` raises `changes` a moment later:
+Only stretching the box over the chat is up to SwiftUI. It reaches up from its usual height (`ReachesUp`), which is the only one that anything else hears of, so the chat never moves with it. After every such change that no finger makes, `BoxMotion` raises `changes` a moment later:
 iOS sometimes draws a view with the old value in the middle of a change and then leaves it there.
 Only the box opens the keyboard; the chat just scrolls and bounces.
 The chats are a plain `List` of iOS, whose titles stop below the search and the folders, a `safeAreaBar`. The bar at the bottom keeps its size.
+iOS draws 120 times a second only for its own scrolling. For everything else `Smooth` asks, as long as one of the movements that it knows goes on, and for nothing at rest. What goes on for longer has a `FrameClock` with a rate of its own: 30 for the dots and a waiting ghost.
 Swipes that end by themselves use `UISpringTimingParameters.arriving`, which never goes past the end. Panels are plain sheets of iOS.
 So are the assistants (`AssistantsSheet`), as tall as their list up to three quarters of the screen, and pulled up they fill it.
 `ModelName` in the core takes a model's name apart, and `ModelFolder` sorts by company. Neither knows any models; they go by OpenRouter's
-own names and by the ids. Names that make no sense to them stay as they are. The interface only ever shows `Model.title`, or `ModelName.title` for a name
+own names and by the ids. Only which companies come first, and four names that people know better (Claude, Gemini, Grok, Kimi), are written down. Under its company a model is `Item.short`, among others `Item.full`.
+The sheet with the models is `ModelPicker`, its design [model-sheet.md](model-sheet.md). The logos (`CompaniesCard`) scroll by themselves inside it, and `HandsOn` gives the finger on to the sheet where they end, which iOS does not do.
+The dollar signs of a model are `Price.step`. Names that make no sense to them stay as they are. The interface only ever shows `Model.title`, or `ModelName.title` for a name
 saved with a message; a test goes through its source for that.
 The model's pill in the text field is a `Menu` with a primary action: a tap opens the models, holding it the menu for thinking. The strength belongs to the assistant or the chat,
 not to the model, and is also set in the sheet with the models.

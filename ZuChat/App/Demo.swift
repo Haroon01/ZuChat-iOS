@@ -281,10 +281,25 @@ private struct DemoTransport: Transport {
         ("mistralai/mistral-large", "Mistral: Mistral Large"), ("qwen/qwen-max", "Qwen: Qwen Max"), ("cohere/command-a", "Cohere: Command A"),
     ]
 
+    /// Enough companies to scroll through, prices of every kind, and a model that says no company
+    private static let more: [(slug: String, name: String, price: (String, String))] = known.map { ($0.0, $0.1, ("0.0000005", "0.000002")) } + [
+        ("anthropic/claude-nine", "Anthropic: Claude Nine", ("0.0000001", "0.0000004")), ("anthropic/claude-ten", "Anthropic: Claude Ten", ("0.00003", "0.00015")),
+        ("anthropic/claude-eleven", "Anthropic: Claude Eleven", ("0", "0")), ("anthropic/claude-twelve", "Anthropic: Claude Twelve", ("-1", "-1")), ("home-model", "home-model", ("0.000001", "0.000002")),
+    ]
+
+    private static let known: [(String, String)] = [
+        ("perplexity/sonar", "Perplexity: Sonar"), ("nvidia/nemotron-3", "NVIDIA: Nemotron 3"), ("moonshotai/kimi-k3", "MoonshotAI: Kimi K3"), ("z-ai/glm-5", "Z.ai: GLM 5"), ("minimax/minimax-m2", "MiniMax: MiniMax M2"),
+        ("bytedance/seed-2", "ByteDance: Seed 2"), ("xiaomi/mimo-v2", "Xiaomi: MiMo V2"), ("stepfun/step-3", "StepFun: Step 3"), ("tencent/hunyuan-4", "Tencent: Hunyuan 4"), ("thinkingmachines/inkling", "Thinking Machines: Inkling"),
+        ("sensenova/sensenova-6", "SenseNova: SenseNova 6"), ("amazon/nova-2", "Amazon: Nova 2"), ("ibm-granite/granite-4", "IBM: Granite 4"), ("meituan/longcat-1", "Meituan: LongCat 1"), ("inference-net/schematron", "Inference.net: Schematron"),
+        ("liquid/lfm-3", "LiquidAI: LFM 3"), ("upstage/solar-pro-4", "Upstage: Solar Pro 4"), ("writer/palmyra-x5", "Writer: Palmyra X5"), ("rekaai/reka-flash-3", "Reka AI: Reka Flash 3"), ("sakana/fugu", "Sakana: Fugu"),
+    ]
+
     /// In the form of OpenRouter's own list
     static var list: Data {
-        let entries = models.map {
-            #"{"id":"\#($0.slug)","name":"\#($0.name)","pricing":{"prompt":"0.000003","completion":"0.000015","input_cache_read":"0.0000003"},"context_length":200000,"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"supported_parameters":["tools"\#($0.slug.hasPrefix("cohere") ? "" : #","reasoning""#)],"endpoints":["/api/v1/chat/completions"]}"#
+        var all: [(slug: String, name: String, price: (String, String))] = models.map { ($0.slug, $0.name, ("0.000003", "0.000015")) }
+        if CommandLine.arguments.contains("--many-models") { all += more }
+        let entries = all.map {
+            #"{"id":"\#($0.slug)","name":"\#($0.name)","pricing":{"prompt":"\#($0.price.0)","completion":"\#($0.price.1)","input_cache_read":"0.0000003"},"context_length":200000,"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"supported_parameters":["tools"\#($0.slug.hasPrefix("cohere") ? "" : #","reasoning""#)],"endpoints":["/api/v1/chat/completions"]}"#
         }
         return Data(#"{"data":[\#(entries.joined(separator: ","))]}"#.utf8)
     }

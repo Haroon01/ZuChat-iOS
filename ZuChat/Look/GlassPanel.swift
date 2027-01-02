@@ -16,12 +16,12 @@ extension View {
 }
 
 extension View {
-    /// A sheet of iOS for a long list. It floats as glass, and pulled up it fills the screen, as sheets do.
+    /// A sheet of iOS for a long list, which opens at its full height
     func listPanel(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> some View) -> some View {
         sheet(isPresented: isPresented) {
             content()
                 .environment(\.closePanel) { isPresented.wrappedValue = false }
-                .presentationDetents([.fraction(0.7), .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
     }

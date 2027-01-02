@@ -103,7 +103,7 @@ jobs:
     # Not with "[all tests]", which has these as well
     if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[all tests]') && (needs.ipa.result == 'success' || contains(github.event.head_commit.message, '[tests]')) }}
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Look for symbols that iOS does not have
@@ -119,14 +119,14 @@ jobs:
           swift test --package-path Core > out/core.log 2>&1 || true
           grep -E 'error|failed|JUMPS|Test run' out/core.log || true
       - name: Try the sidebar, the message box and the settings
-        timeout-minutes: 80
+        timeout-minutes: 110
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           mkdir -p out
           (xcrun simctl boot 'iPhone 18 Pro' && xcrun simctl bootstatus 'iPhone 18 Pro') > /dev/null 2>&1 &
           BOOT=$!
-          only=(); for t in testSwipesDoNotLockTheApp testPagesLeaveTheDrawerOpen testSwipingUpOpensTheKeyboard testTheChatMovesWithTheBox testBarsWhileSwipingBack testAssistantPanel testPullingUpAFewAssistants testPullingUpManyAssistants testArrowAndTimes testTheBoxLeavesTheChatInPlace testTappingTheBoxKeepsThePlace testFlickingTheDrawer testOtherColours testThinkingOpensDownwards testScrollingClosesTheKeyboard testStretchingTheMessageBox testASweepStopsAtTheKeyboard testGlassAfterManySwipes testBarsOfTheDrawer testPinningWithASwipe testClosingTheListWithASwipe testScreenCorners testCornersUnderAFinger testMenuOfALongMessage testSelectingInABubble testModelFolders testTheHeaderOpensTheAssistant testSearchFiltersTheDrawer testAnsweringManyQuestions testAutomaticBackup testQuoting testCopyingATable testRememberingThePlace testOpeningAtANewReply testDeletingAssistants; do only+=("-only-testing:ZuChatUITests/UseTests/$t"); done; only+=(-only-testing:ZuChatUITests/SendTests -only-testing:ZuChatUITests/PrivateTests -only-testing:ZuChatUITests/SettingsTests/testLowCredit -only-testing:ZuChatUITests/SettingsTests/testSecretBalance -only-testing:ZuChatUITests/GhostTests/testTheGhost -only-testing:ZuChatUITests/SetupTests -only-testing:ZuChatUITests/WebTests)
+          only=(); for t in testSwipesDoNotLockTheApp testPagesLeaveTheDrawerOpen testSwipingUpOpensTheKeyboard testTheChatMovesWithTheBox testBarsWhileSwipingBack testAssistantPanel testPullingUpAFewAssistants testPullingUpManyAssistants testArrowAndTimes testTheBoxLeavesTheChatInPlace testTappingTheBoxKeepsThePlace testFlickingTheDrawer testOtherColours testThinkingOpensDownwards testScrollingClosesTheKeyboard testStretchingTheMessageBox testASweepStopsAtTheKeyboard testGlassAfterManySwipes testBarsOfTheDrawer testPinningWithASwipe testClosingTheListWithASwipe testScreenCorners testCornersUnderAFinger testMenuOfALongMessage testSelectingInABubble testTheHeaderOpensTheAssistant testSearchFiltersTheDrawer testAnsweringManyQuestions testAutomaticBackup testQuoting testCopyingATable testRememberingThePlace testOpeningAtANewReply testDeletingAssistants; do only+=("-only-testing:ZuChatUITests/UseTests/$t"); done; only+=(-only-testing:ZuChatUITests/SendTests -only-testing:ZuChatUITests/PrivateTests -only-testing:ZuChatUITests/SettingsTests/testLowCredit -only-testing:ZuChatUITests/SettingsTests/testSecretBalance -only-testing:ZuChatUITests/SettingsTests/testPromptCaching -only-testing:ZuChatUITests/RateTests/testMovementsAskFor120AndThenRest -only-testing:ZuChatUITests/SteadyTests/testTheChatStaysBehindTheBox -only-testing:ZuChatUITests/SteadyTests/testTheChatStaysBehindTheBoxDuringAReply -only-testing:ZuChatUITests/SteadyTests/testTheChatIsSharpAfterTheSettings -only-testing:ZuChatUITests/GhostTests/testTheGhost -only-testing:ZuChatUITests/SetupTests -only-testing:ZuChatUITests/WebTests -only-testing:ZuChatUITests/ModelTests)
           # "only: UseTests/testA SendTests/testB" at the end of a message runs just those
           case "$MESSAGE" in *"only: "*) only=(); for t in $(echo "${MESSAGE##*only: }" | head -1 | tr -cd 'A-Za-z0-9/ '); do only+=("-only-testing:ZuChatUITests/$t"); done ;; esac
           case "$MESSAGE" in *"[video]"*) (sleep 60; until xcrun simctl listapps booted 2>/dev/null | grep -q com.hrn.zuchat.uitests; do sleep 1; done; exec xcrun simctl io booted recordVideo --codec h264 -f out/video.mp4) > /dev/null 2>&1 & ;; esac
@@ -140,7 +140,7 @@ jobs:
           xcodebuild test-without-building -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -parallel-testing-enabled NO "${only[@]}" \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 \
-            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a out/build.log | grep --line-buffered -E 'error:|TEST|Test Case|Executed|LINK|BOX|WORK|PLACE|SLIDE|DIARY|GLASS' || true
+            -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a out/build.log | grep --line-buffered -E 'error:|TEST|Test Case|Executed|LINK|BOX|STEADY|SHARP|BOUNCE|WORK|PLACE|SLIDE|DIARY|GLASS' || true
           pkill -INT -f recordVideo && sleep 5 || true
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path shots || true
           (cd shots && zip -qr ../out/screenshots.zip .) || true

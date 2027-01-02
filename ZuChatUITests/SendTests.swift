@@ -177,7 +177,7 @@ final class SendTests: Walk {
         Thread.sleep(forTimeInterval: 1)
         // Held, the model's button has the menu for thinking
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch.press(forDuration: 1)
-        XCTAssertTrue(app.buttons["XHigh"].waitForExistence(timeout: 3), "There is no menu for thinking")
+        XCTAssertTrue(app.buttons["Extra high"].waitForExistence(timeout: 3), "There is no menu for thinking")
         picture("sheet 2 thinking")
         app.buttons["High"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model' AND value CONTAINS 'High'")).firstMatch.waitForExistence(timeout: 3), "The strength was not changed")

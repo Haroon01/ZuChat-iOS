@@ -1,6 +1,6 @@
 # New model sheet: the agreed design
 
-Not built yet. The batches that build it are in [model-sheet-plan.md](model-sheet-plan.md).
+Built for v0.4, in the batches of [model-sheet-plan.md](model-sheet-plan.md). What was settled on the way is [at the end](#settled-when-it-was-built).
 The rule behind it: **a row shows only what is compared, its name and price.** Everything else appears when it matters.
 
 | At rest | "Show all" open | Favourites |
@@ -73,7 +73,8 @@ Neutral greys only, with no blue in them. No gradients, and no shadows but the r
 - A bar across the foot of the card, 48 pt high, 12 pt below the logos, with a line above it from edge to edge.
 - "Show all" in 15 pt, 8 pt, a chevron down of 14 pt (line 3 pt), all in the accent colour.
 - Open, the card grows downwards. The words become "Show fewer". 0.4 s, curve (0.32, 0.72, 0, 1), and the chevron turns over in the same time.
-- The logos stop growing at 515 pt, where **the sixth row half shows**, and scroll from there, the first eight with the rest.
+- The open card ends at about three quarters of the screen at most, so that the models stay in sight. The pictures show it larger, as it was drawn first.
+  The logos stop growing where **a row half shows**, and scroll from there, the first eight with the rest: after three and a half rows (331 pt), or four and a half on the largest iPhones.
   The bar stays under them, with no gap above its line while open (12 pt while closed).
 - What is below moves with it.
 - The other companies follow in the same grid, 14 pt below the first eight and 4 pt above the bar, as OpenRouter's list has them.
@@ -84,6 +85,7 @@ Neutral greys only, with no blue in them. No gradients, and no shadows but the r
 
 - A swipe on the logos scrolls them first.
 - At their top, pulling down moves the sheet; at their bottom, pushing up does. It feels like over-scrolling the sheet itself.
+- The logos bounce at their ends after a flick, never under a finger: there the same finger moves the sheet on, and a fast one sends it further. iOS does not hand a finger on by itself, which was measured, so `CompaniesCard` does it. A touch during the bounce moves the sheet at once, while the logos spring back by themselves.
 - The sheet scrolls as a whole otherwise.
 
 ## Models
@@ -131,7 +133,18 @@ Only the chosen row has this, on the same background as the row.
 - Favourites can be put in another order by dragging them.
 - The sheet for trying a reply again has no thinking strength.
 
-## Left to settle, with what is proposed
+## Settled when it was built
+
+- The proposals below are used.
+- The title bar and the search field stay at the top while the rest scrolls, so that the sheet can be closed from anywhere in a long list.
+- Kimi is the fourth company with another name than OpenRouter's, as in the pictures. In the dark looks its mark is white with the blue dot, without the tile.
+- OpenRouter gives ByteDance two names, "ByteDance" and "ByteDance Seed". In the sheet it is one company.
+- The other companies come by the alphabet, not in OpenRouter's order, so that one can be found.
+- A model that is not called after its company gets the company's own name in favourites and results: "Google Gemma 4", not "Gemini Gemma 4".
+- A choice of the screen's own, such as "Same as Titles", has the thinking strength under it while it is chosen, for the model that it stands for.
+- The prices of the 398 models of 2 January 2027 fall into all steps: 173 in the first, then 84, 71, 24 and 19, with 18 free and 9 that vary. The well-known companies are spread over all five, so the proposed steps stay.
+
+## What was proposed
 
 - A chosen company behind "Show all", with the card closed: it takes the eighth place while it is chosen.
 - The height of the sheet: it opens at full height, as drawn, rather than at 0.7 as today.

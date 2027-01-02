@@ -9,16 +9,19 @@ Reported on the finished build after v0.1.
 | 3 | Swiping a screen | The corner radius changes visibly while the finger is still down, near the end of the swipe. It should stay the radius of the iPhone's screen for as long as the screen is held or moving, and change only after letting go, once it is at rest, so that the change is never seen. The radius follows the position (`Corner.moved`, over the first 14 points). The same for a page that is swiped back. Test: `testCornersUnderAFinger` | v0.1.1 |
 | 4 | A chat, opening "Thought for" | The whole chat jumps down about 72 points and slides back, and the thought text is drawn over the heading while it opens. Closing is smooth. From a screen recording. The list was taller than its host until `ChatScroll.grew()`, and iOS centres what is too tall, so the chat moved by half the growth of the block. It is never taller now (`MessageList`). Measured in each frame: 43 points before, 0 now. Test: `testThinkingOpensDownwards` | v0.1.1 |
 | 5 | Sidebar | A swipe to the left sometimes does not close it. Reported on the selected chat and after a chat's menu, but it was the same everywhere: a short or slow swipe sprang back, as it had to come about half the way. A quarter is enough now. Still as iOS has it: a finger that rests on a chat for about 0.4 seconds opens its menu, and a swipe on a chat that shows its pin only puts that chat back. Test: `testClosingTheListWithASwipe` | v0.1.2 |
-| 6 | Everywhere, seen on the sidebar | Swiping the sidebar open drops frames and is clearly not at 120 Hz. Reported on v0.3, with a long chat or a long reply on screen. **The whole app has to reach 120 Hz, in every interaction, and let the screen drop to 1 Hz when nothing moves.** See [120 Hz](#120-hz) | Open |
+| 6 | Everywhere, seen on the sidebar | Swiping the sidebar open drops frames and is clearly not at 120 Hz. Reported on v0.3, with a long chat or a long reply on screen. **The whole app has to reach 120 Hz, in every interaction, and let the screen drop to 1 Hz when nothing moves.** See [120 Hz](#120-hz) | v0.4, to be tried on an iPhone |
 | 7 | A chat, while a reply is written | The iPhone taps along with the words, up to 13 times a second, which is annoying. Remove it altogether, with its switch "Haptics While Writing" under Settings, Chats (`ChatScroll.pulse`, `isFelt` and `onLetters` in `MarkdownView`, `Pace` and `MessageRow`, `display.haptics`). A backup that still has the setting must restore as before. The other haptics stay, such as those of the sidebar and of holding Send. A setting from an older backup is kept but does nothing. Test: `settingsOfRemovedFeaturesAreKept` | v0.4 |
-| 8 | A chat, message box | Swiping the box up to make it larger, or down to make it smaller, makes the messages behind it jump a little. They should not move at all. Reported on v0.3. See [the chat behind the box](#the-chat-behind-the-box) | Open |
-| 9 | Opening a locked assistant | Face ID comes straight over the list of assistants. Once it is done, a padlock covers the whole screen for about a second and then goes. The padlock should come first, and open when Face ID is done. Reported on v0.3. See [opening a locked assistant](#opening-a-locked-assistant) | Open |
-| 10 | Sidebar, after the settings | Back from the settings, the sidebar is closed: the whole chat stays blurred on its way, and the blur then goes all at once. It should be gone after the first quarter of the way, as it is without a visit to the settings. Reported on v0.3. It does not happen every time. See [the blur after the settings](#the-blur-after-the-settings) | Open, to look into |
+| 8 | A chat, message box | Swiping the box up to make it larger, or down to make it smaller, makes the messages behind it jump a little. They should not move at all. Reported on v0.3. See [the chat behind the box](#the-chat-behind-the-box) Tests: `SteadyTests` | v0.4, to be tried on an iPhone |
+| 9 | Opening a locked assistant | Face ID comes straight over the list of assistants. Once it is done, a padlock covers the whole screen for about a second and then goes. The padlock should come first, and open when Face ID is done. Reported on v0.3. See [opening a locked assistant](#opening-a-locked-assistant) Tests: `PrivateTests` | v0.4, to be tried on an iPhone |
+| 10 | Sidebar, after the settings | Back from the settings, the sidebar is closed: the whole chat stays blurred on its way, and the blur then goes all at once. It should be gone after the first quarter of the way, as it is without a visit to the settings. Reported on v0.3. It does not happen every time. See [the blur after the settings](#the-blur-after-the-settings) Test: `testTheChatIsSharpAfterTheSettings` | v0.4, to be tried on an iPhone |
 | 11 | Settings, Assistants, deleting one | After the delete is confirmed the app seems to be busy for a while, and nothing shows it. The row should go at once and the deleting happen in the background, so that several can be deleted one after another. See [deleting an assistant](#deleting-an-assistant) | v0.4 |
 
-Bugs 6 and 8 to 10 are open.
+No bug is open. The notes below say what was found out before each was fixed, and what was done.
 
 ## 120 Hz
+
+**Done in v0.4:** `Smooth` is the one place that asks for 120 Hz. The sidebar, pages that are swiped back, the times, the message box, a message on its way and the chat each say when they begin and when they are
+at rest, and with the last one the asking ends. The dots and the ghost have the rates of the table below. Tests: `RateTests`. Whether the iPhone then draws at 120 Hz can only be seen there.
 
 What the owner wants (1 January 2027):
 
@@ -108,6 +111,8 @@ Rates that are proposed. A finger on the screen still gets 120 Hz meanwhile, as 
 
 ## The chat behind the box
 
+**Done in v0.4:** the height without the stretch is the only one that is reported (`ReachesUp`), so nothing has to cancel out. The notes below are from before.
+
 Bug 8. Read from the code, not yet seen in a test or confirmed on an iPhone.
 
 The chat makes room for the normal box, and a larger box is meant to just reach over it. Two changes have to cancel out for that in every frame: `Taller` makes the box higher by what it was stretched, and `ReachesUp` takes the same amount off its height again (`BoxMotion.swift`). `ChatBox` measures what is left and tells the chat.
@@ -130,6 +135,8 @@ To fix it:
 2. A test that looks at the place of the chat in every frame while the box grows and shrinks, at the end of a chat, scrolled up, and while a reply is written.
 
 ## Opening a locked assistant
+
+**Done in v0.4,** in the order below. The curtain comes for the tap, Face ID asks over it, and what changes below it changes before the padlock is open.
 
 Bug 9. What the owner wants (1 January 2027):
 
@@ -167,6 +174,8 @@ The curtain has the background colour of the app, so it is black in dark mode an
 When Face ID fails or is cancelled, the padlock screen stays, with "Unlock" to try again and "Cancel" to go back to where the assistant was tapped (decided by the owner).
 
 ## The blur after the settings
+
+**Done in v0.4:** every movement of the sidebar begins with a new animation of the blur, as iOS may have ended or dropped the one from before while the chat was under a page.
 
 Bug 10. To look into and fix: whatever the cause is, it must not happen.
 

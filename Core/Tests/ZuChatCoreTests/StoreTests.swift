@@ -69,6 +69,22 @@ struct StoreTests {
         #expect(try other.chat(chat.id) != nil)
     }
 
+    /// Android still has the haptics while writing and the moving colours, so a backup must not lose them
+    @Test func settingsOfRemovedFeaturesAreKept() throws {
+        let store = try Store(temporaryFolder())
+        var settings = testSettings()
+        settings.raw.set("displaySetting", ["enableMessageGenerationHapticEffect": true])
+        var assistant = settings.assistants[0]
+        assistant.raw.set("useGradientBackground", true)
+        settings.assistants[0] = assistant
+        let archive = try store.createBackup(.init(), settings: settings, launches: 1)
+        var restored = try #require(try Store(temporaryFolder()).restore(archive, .init(), keeping: Settings()).settings)
+        restored.display.codeWraps = true
+        restored.assistants[0].name = "Renamed"
+        #expect(restored.raw["displaySetting"]["enableMessageGenerationHapticEffect"].bool == true)
+        #expect(restored.assistants[0].raw["useGradientBackground"].bool == true)
+    }
+
     /// The Android app's search index uses a tokenizer that iOS does not have
     @Test func androidBackup() throws {
         let database = try #require(Bundle.module.url(forResource: "android", withExtension: "db", subdirectory: "Fixtures"))

@@ -62,9 +62,9 @@ enum Demo {
     private static var setPhase: (ScenePhase) -> Void = { _ in }
 
     /// What happened around a locked assistant, in order
-    static func step(_ text: String) {
+    static func step(_ text: String, in file: String = "lock.txt") {
         guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
-        let path = folder + "/lock.txt", old = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+        let path = folder + "/" + file, old = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
         try? (old + text + "\n").write(toFile: path, atomically: true, encoding: .utf8)
     }
 
@@ -178,6 +178,12 @@ enum Demo {
             try save("One long reply", [Node(.user("Bread"))] + [Node(long(16))], days: 0.01)
             try save("Three long replies", (0..<3).flatMap { _ in [Node(.user("Bread")), Node(long(16))] }, days: 0.02)
             try save("Many short messages", (0..<60).flatMap { [Node(.user("Question \($0)")), Node(reply([.text("A short answer.")]))] }, days: 0.03)
+        }
+
+        if CommandLine.arguments.contains("--links") {
+            var sourced = reply([.text("The words on [this page](https://example.com/bread) say it best, and there is [a letter](mailto:someone@example.com) as well.")])
+            sourced.citations = [Citation(title: "Bread", url: "https://example.com/bread"), Citation(title: "Flour", url: "https://example.com/flour")]
+            try save("A reply with sources", [Node(.user("Where is this from?")), Node(sourced)], days: 0.01)
         }
 
         let thinking = Part(.reasoning(Reasoning("**Checking the formula**\nThe quadratic formula covers both roots.", createdAt: .now.addingTimeInterval(-9), finishedAt: .now.addingTimeInterval(-4.6))))

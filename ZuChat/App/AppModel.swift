@@ -95,6 +95,7 @@ extension Route {
         session = engine.newChat()
         UserDefaults.standard.set(launches + 1, forKey: "launches")
         background.onOpen = { [weak self] id in Task { await self?.open(id) } }
+        WebSheet.onClose = { [credit] in Task { await credit.update(now: true) } }
         Clipboard.staysHere = { [weak self] in self?.isPrivate ?? false }
         background.onEnd = { [weak self] in self?.finished($0, failed: $1) }
         credit.chat = { [weak self] in self?.session.id ?? "" }

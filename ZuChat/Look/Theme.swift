@@ -129,5 +129,6 @@ struct ThemeReader<Content: View>: View {
         let theme = Theme(engine.settings, isDark: scheme == .dark)
         content
             .environment(\.theme, theme)
+            .environment(\.openURL, WebSheet.action)
     }
 }

@@ -319,4 +319,5 @@ To take care of when it is built:
 - One shared way of opening a link, so that a link added later behaves the same.
 - The balance is read again when the sheet is closed.
 - The privacy curtain of private assistants covers the sheet too.
+- A link of a site that has an app, such as YouTube, opens in the sheet and not in that app.
 - To try on the iPhone: still signed in after the app was closed, and paying on openrouter.ai inside the sheet.

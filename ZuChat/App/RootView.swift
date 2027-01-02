@@ -138,6 +138,7 @@ private struct OpenChat: View {
     var body: some View {
         // Its own stack, for a real bar. Nothing is ever pushed here.
         NavigationStack { ChatPage(session: app.session).id(app.session.id).ignoresSafeArea(.keyboard, edges: .bottom) }
+            .onChange(of: app.session.id) { WebSheet.close() }
     }
 }
 

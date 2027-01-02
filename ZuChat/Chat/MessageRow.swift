@@ -70,7 +70,7 @@ struct MessageRow: View {
             }
             .environment(\.openURL, OpenURLAction { url in
                 if url.scheme == "zuchat-citation" { return openCitation(String(url.absoluteString.dropFirst(16)), message) }
-                return .systemAction
+                return WebSheet.answer(url)
             })
         }
     }
@@ -296,7 +296,7 @@ struct MessageRow: View {
     private func openCitation(_ id: String, _ message: Message) -> OpenURLAction.Result {
         for tool in message.tools where tool.name == "search_web" {
             let items = (try? JSON(parsing: tool.outputText))?["items"].array ?? []
-            if let url = items.first(where: { $0["id"].content == id })?["url"].string.flatMap(URL.init) { return .systemAction(url) }
+            if let url = items.first(where: { $0["id"].content == id })?["url"].string.flatMap(URL.init) { return WebSheet.answer(url) }
         }
         return .discarded
     }

@@ -250,41 +250,47 @@ import ZuChatCore
     }
 }
 
-/// Makes the text taller by what the box has grown
-struct Stretched: ViewModifier {
-    let motion: BoxMotion
-    func body(content: Content) -> some View {
-        let _ = motion.changes
-        Taller(extra: motion.stretch * motion.room) { content }
+/// The text takes whatever height the box has left for it
+struct FillsBox: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
+        return CGSize(width: size.width, height: max(size.height, proposal.height ?? 0))
     }
 
-    private struct Taller: Layout {
-        var extra: Double
-        var animatableData: Double { get { extra } set { extra = newValue } }
-
-        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-            let size = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
-            return CGSize(width: size.width, height: size.height + max(0, extra))
-        }
-
-        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-            subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
-        }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
-/// Lets a taller box reach over the chat, which keeps its place, and makes the glass more solid under more text
+/// Lets a taller box reach up over the chat, and makes the glass more solid under more text
 struct ReachesUp: ViewModifier {
     @Environment(\.theme) private var theme
     let motion: BoxMotion
 
     func body(content: Content) -> some View {
         let _ = motion.changes
-        content
-            .background(theme.background.opacity(0.55 * motion.stretch), in: .rect(cornerRadius: Corner.box))
-            // Not interactive: that glass stretches under a finger by itself, against the finger that moves the box
-            .glassEffect(theme.glass, in: .rect(cornerRadius: Corner.box))
-            .padding(.top, -max(0, motion.stretch * motion.room))
+        Reaching(extra: motion.stretch * motion.room) {
+            content
+                .background(theme.background.opacity(0.55 * motion.stretch), in: .rect(cornerRadius: Corner.box))
+                // Not interactive: that glass stretches under a finger by itself, against the finger that moves the box
+                .glassEffect(theme.glass, in: .rect(cornerRadius: Corner.box))
+        }
+    }
+
+    /// For everything around it the box always has its usual height. What it was stretched is known here alone, so that the chat, which
+    /// makes room for the box, never hears of it: with two places that cancelled each other out, iOS could draw one a moment before the other.
+    private struct Reaching: Layout {
+        var extra: Double
+        var animatableData: Double { get { extra } set { extra = newValue } }
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            let height = extra > 0 ? bounds.height + extra : nil
+            subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading, proposal: ProposedViewSize(width: bounds.width, height: height))
+        }
     }
 }
 

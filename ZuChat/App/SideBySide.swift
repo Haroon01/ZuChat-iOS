@@ -85,6 +85,9 @@ final class SheetController: UIViewController {
         edge.isUserInteractionEnabled = false
         edge.layer.addSublayer(line)
         line.fillColor = nil
+        // iOS ends whatever is on its way when the app is left, and light and dark each have a blur of their own
+        NotificationCenter.default.addObserver(self, selector: #selector(focusAgain), name: UIApplication.willEnterForegroundNotification, object: nil)
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: Self, _) in controller.focusAgain() }
         line.lineWidth = 1
         carrier.layer.shadowColor = UIColor.black.cgColor
         carrier.layer.shadowOffset = CGSize(width: -5, height: 0)
@@ -103,6 +106,43 @@ final class SheetController: UIViewController {
         (self.width, self.corner, isDark) = (width, corner, theme.isDark)
         view.setNeedsLayout()
         place(progress)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        isShown = true
+        guard progress > 0, !isMoving else { return focusAgain() }
+        // The strip beside the list goes out of focus again, which would be a jolt at once
+        let goal = Self.blur(at: progress)
+        blur.strength = 0
+        beginFocus()
+        var time = 0.0
+        clock.start { [weak self] seconds in
+            guard let self else { return }
+            time += seconds
+            blur.strength = goal * min(time / 0.25, 1)
+            guard time >= 0.25 else { return }
+            clock.stop()
+            restFocus()
+        }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        isShown = false
+    }
+
+    /// Under a page, and while that comes or goes, nothing of the blur lasts
+    private var isShown = false
+
+    /// Back on screen: the blur as it was, and at rest again
+    @objc private func focusAgain() {
+        // One that is moving ends with this by itself
+        guard isShown, !isMoving else { return }
+        clock.stop()
+        beginFocus()
+        focus(progress)
+        restFocus()
     }
 
     override func viewDidLayoutSubviews() {
@@ -142,14 +182,19 @@ final class SheetController: UIViewController {
 
     /// Under a finger. iOS cannot move a blur by itself, so it follows the sheet from frame to frame while that is on its way.
     /// Only once the sheet is nearly gone, so that nobody sees it as a whole out of focus: just the strip that stays beside the list.
-    func focus(_ progress: Double) {
+    func focus(_ progress: Double) { blur.strength = Self.blur(at: progress) }
+
+    private static func blur(at progress: Double) -> Double {
         let part = min(max((progress - 0.74) / 0.24, 0), 1)
-        blur.strength = part * part * (3 - 2 * part) * 0.12
+        return part * part * (3 - 2 * part) * 0.12
     }
+
     #if DEBUG
     var radius: Double { sheet.layer.cornerRadius }
     #endif
     func restFocus() { blur.rest() }
+    /// Before every movement
+    func beginFocus() { blur.begin() }
 
     func followFocus(_ on: Bool) {
         guard on else { return clock.stop() }
@@ -196,6 +241,7 @@ extension UISpringTimingParameters {
         let now = sheet?.visible ?? 0
         stop()
         origin = now
+        sheet?.beginFocus()
         sheet?.isMoving = true
         sheet?.place(now)
         sheet?.focus(now)
@@ -224,6 +270,7 @@ extension UISpringTimingParameters {
         }
         let now = sheet.visible, distance = end - now
         stop()
+        if !sheet.isMoving { sheet.beginFocus() }
         sheet.isMoving = true
         sheet.place(now)
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(distance) > 0.001 ? speed / distance : 0))

@@ -27,8 +27,9 @@ struct Composer: View {
                 if session.draft.isEmpty {
                     Text("Chat with AI").font(Font(InputBox.font)).foregroundStyle(Color(uiColor: .placeholderText)).padding(.leading, 20).padding(.top, 18).allowsHitTesting(false).accessibilityHidden(true)
                 }
-                InputBox(motion: motion, text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.usesPrivateKeyboard(for: engine.settings.assistant(session.chat.assistantID).id), onPaste: paste) { send(reply: true) }
-                    .modifier(Stretched(motion: motion))
+                FillsBox {
+                    InputBox(motion: motion, text: $session.draft, isFocused: $isFocused, sendsOnReturn: engine.settings.display.sendsOnReturn, isPrivate: engine.settings.usesPrivateKeyboard(for: engine.settings.assistant(session.chat.assistantID).id), onPaste: paste) { send(reply: true) }
+                }
             }
             HStack(alignment: .bottom, spacing: 0) {
                 ModelPill(model: model, thinking: thinking) { picksModel = true }

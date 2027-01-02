@@ -46,7 +46,8 @@ enum Demo {
                 }
             }
         }
-        try? await Task.sleep(for: .milliseconds(300))
+        // The slow one gives the tests time to look at the padlock
+        try? await Task.sleep(for: .milliseconds(CommandLine.arguments.contains("--slow-face") ? 4000 : CommandLine.arguments.contains("--slowest-face") ? 10_000 : 300))
         guard CommandLine.arguments.contains("--faceless") else { return true }
         return ProcessInfo.processInfo.environment["ZUCHAT_OUT"].map { FileManager.default.fileExists(atPath: $0 + "/face.txt") } ?? false
     }
@@ -125,6 +126,7 @@ enum Demo {
             if CommandLine.arguments.contains("--fading") { diary.chatLife = .day }
             settings.assistants.append(diary)
         }
+        if CommandLine.arguments.contains("--all-private") { for i in settings.assistants.indices { settings.assistants[i].isPrivate = true } }
         // More than fit on a screen
         if CommandLine.arguments.contains("--crowd") { settings.assistants += (1...20).map { Assistant(name: "Helper \($0)") } }
         var main = settings.assistants[0]

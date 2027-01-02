@@ -102,7 +102,7 @@ Also:
 | 13 | v0.3, done | A line under the message box | Small muted text: "AI can make mistakes · $3.98 left". See below |
 | 14 | v0.3, done | A lively ghost | In an empty temporary chat the ghost blinks, watches where you type and flies off when you send. See below |
 | 15 | v0.3, done | Ghost that fades | Closing a temporary chat, its messages drift up and vanish |
-| 16 | v0.2, done | Lock click | Opening a private assistant, the padlock snaps open with one tap that can be felt |
+| 16 | v0.2, done | Lock click | Opening a private assistant, the padlock snaps open with one tap that can be felt. Taken out again in v0.4.1 ([bug 12](bugs.md#a-still-padlock)) |
 | 17 | v0.2, done | Questions one at a time | The assistant's questions come as one card each, and the answers are sent together. See below |
 | 18 | v0.2, done | Ask User on by default | The assistant can ask questions without the tool being turned on first. See below |
 | 19 | v0.3, done | Simple setup of an assistant | A few calm questions build the instructions. The raw text is under Advanced. See below |

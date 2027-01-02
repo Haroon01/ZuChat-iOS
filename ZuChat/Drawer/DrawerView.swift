@@ -62,8 +62,10 @@ struct DrawerView: View {
                     if id != current { app.select(assistant: id) }
                 }
             } onEdit: { id in
-                picksAssistant = false
-                app.path.append(.assistant(id))
+                app.lock.open(id) {
+                    picksAssistant = false
+                    app.path.append(.assistant(id))
+                }
             } onAdd: {
                 addsNext = true
                 picksAssistant = false

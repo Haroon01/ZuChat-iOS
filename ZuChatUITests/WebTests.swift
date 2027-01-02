@@ -78,18 +78,18 @@ final class WebTests: Walk {
         app.activate()
     }
 
-    /// The curtain of a private assistant lies over the page too, and it goes when another assistant is used
+    /// The curtain of a private assistant lies over the page too, and it goes with the chat when Face ID says no
     @MainActor func testAPageUnderTheCurtain() {
         let face = Self.out.appending(path: "face.txt")
         try? "yes".write(to: face, atomically: true, encoding: .utf8)
         forget("web.txt")
-        start("--light", "--private", "--faceless", "--impatient", "--broke")
+        start("--light", "--private", "--faceless", "--impatient", "--broke", "--slowest-face")
         openDrawer()
         app.buttons["assistant"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Assistants"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 0.6)
         app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Diary'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hidden rainfall'")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hidden rainfall'")).firstMatch.waitForExistence(timeout: 20))
         // The chat beside the list
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         Thread.sleep(forTimeInterval: 1)
@@ -101,19 +101,16 @@ final class WebTests: Walk {
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 2)
         app.activate()
-        let other = app.buttons["Use Another Assistant"]
-        XCTAssertTrue(other.waitForExistence(timeout: 8), "It is still open")
-        Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertTrue(other.isHittable, "The page lies over the curtain")
-        picture("web under the curtain")
-        // The page is drawn by another process, so the button counts as hittable even under something
-        forget("web.txt")
+        XCTAssertTrue(locked.waitForExistence(timeout: 8), "It is still open")
+        // The page is drawn by another process, so its button counts as hittable even under something
+        for name in ["web.txt", "lock.txt"] { forget(name) }
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: done.frame.midX, dy: done.frame.midY)).tap()
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: Self.out.appending(path: "web.txt").path), "A tap went through the curtain")
-        XCTAssertTrue(done.exists && other.exists)
-        other.tap()
-        XCTAssertTrue(other.waitForNonExistence(timeout: 5))
+        // The page is closed below the curtain once the answer is there, which says nothing about the tap
+        // Read at once, as `written` waits for a file
+        let pages = steps, answer = try? String(contentsOf: Self.out.appending(path: "lock.txt"), encoding: .utf8)
+        XCTAssertFalse((answer ?? "").contains("answers"), "The tap came too late to show anything")
+        XCTAssertEqual(pages, [], "A tap went through the curtain")
+        XCTAssertTrue(locked.waitForNonExistence(timeout: 15))
         XCTAssertTrue(done.waitForNonExistence(timeout: 5), "The page of the private chat is still there")
         XCTAssertTrue(app.buttons["Conversation list"].isHittable)
     }

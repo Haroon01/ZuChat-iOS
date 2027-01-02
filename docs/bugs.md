@@ -15,7 +15,7 @@ Reported on the finished build after v0.1.
 | 9 | Opening a locked assistant | Face ID comes straight over the list of assistants. Once it is done, a padlock covers the whole screen for about a second and then goes. The padlock should come first, and open when Face ID is done. Reported on v0.3. See [opening a locked assistant](#opening-a-locked-assistant) Tests: `PrivateTests` | v0.4, to be tried on an iPhone |
 | 10 | Sidebar, after the settings | Back from the settings, the sidebar is closed: the whole chat stays blurred on its way, and the blur then goes all at once. It should be gone after the first quarter of the way, as it is without a visit to the settings. Reported on v0.3. It does not happen every time. See [the blur after the settings](#the-blur-after-the-settings) Test: `testTheChatIsSharpAfterTheSettings` | v0.4, to be tried on an iPhone |
 | 11 | Settings, Assistants, deleting one | After the delete is confirmed the app seems to be busy for a while, and nothing shows it. The row should go at once and the deleting happen in the background, so that several can be deleted one after another. See [deleting an assistant](#deleting-an-assistant) | v0.4 |
-| 12 | Opening a private assistant | A change to how [bug 9](#opening-a-locked-assistant) was done, asked for after v0.4. The locked screen should be a blank, still padlock with nothing to tap: it goes when Face ID succeeds, and when it fails it goes too and the assistant stays closed. No padlock animation, no retry or other buttons. See [a still padlock](#a-still-padlock) | Open |
+| 12 | Opening a private assistant | A change to how [bug 9](#opening-a-locked-assistant) was done, asked for after v0.4. The locked screen should be a blank, still padlock with nothing to tap: it goes when Face ID succeeds, and when it fails it goes too and the assistant stays closed. No padlock animation, no retry or other buttons. See [a still padlock](#a-still-padlock) Tests: `PrivateTests` | v0.4.1 |
 | 13 | Model sheet, companies and names | A change to the [model sheet](model-sheet.md) of v0.4: its layout stays, its organisation changes. The top level is a list of companies under their own names (Google, not Gemini), and under one the models have their full names ("Gemini 4", not "4"). See [companies and model names](#companies-and-model-names) | Open |
 
 Bugs 12 and 13 are open. The notes below say what was found out before each was fixed, and what was done.
@@ -138,6 +138,8 @@ To fix it:
 
 ## Opening a locked assistant
 
+The padlock that opens, "Unlock" and "Cancel" were replaced in v0.4.1, see [a still padlock](#a-still-padlock). The order stayed.
+
 **Done in v0.4,** in the order below. The curtain comes for the tap, Face ID asks over it, and what changes below it changes before the padlock is open.
 
 Bug 9. What the owner wants (1 January 2027):
@@ -176,6 +178,16 @@ The curtain has the background colour of the app, so it is black in dark mode an
 When Face ID fails or is cancelled, the padlock screen stays, with "Unlock" to try again and "Cancel" to go back to where the assistant was tapped (decided by the owner).
 
 ## A still padlock
+
+**Done in v0.4.1.** The curtain is one still, grey padlock, the same as in the app switcher.
+
+- Refused where something was tapped, it goes and nothing below it has changed. That also holds for the settings, the deleting and the edit button of a private assistant.
+- Refused where nothing was tapped, the app goes to the default assistant in a new chat below the curtain, which goes 0.6 seconds later, once everything is at rest.
+  A page of a private assistant over an ordinary chat is closed instead, and that chat stays.
+- Text typed in a private chat is kept and comes back in its assistant. A private chat that is temporary is gone, as it is whenever another chat is opened.
+- **When every assistant is private there is nothing to fall back to.** The app then stays locked, and only there a tap on the padlock asks again. Otherwise it could not be opened any more without closing it. This is the one exception to "nothing to tap".
+- Whoever leaves the app while Face ID asks is asked again on coming back, and not taken for refused.
+- The tick that is felt went with the movement.
 
 Bug 12, asked for on 2 January 2027. It replaces what was decided for bug 9 about a padlock that clicks open and about "Unlock" and "Cancel", and the lock click (16 in [later.md](later.md)).
 

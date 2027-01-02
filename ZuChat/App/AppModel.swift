@@ -96,6 +96,7 @@ extension Route {
         UserDefaults.standard.set(launches + 1, forKey: "launches")
         background.onOpen = { [weak self] id in Task { await self?.open(id) } }
         WebSheet.onClose = { [credit] in Task { await credit.update(now: true) } }
+        lock.onRefused = { [weak self] in self?.fallBack() ?? false }
         Clipboard.staysHere = { [weak self] in self?.isPrivate ?? false }
         background.onEnd = { [weak self] in self?.finished($0, failed: $1) }
         credit.chat = { [weak self] in self?.session.id ?? "" }
@@ -211,9 +212,9 @@ extension Route {
 
     var curtain: Curtain? {
         if let id = lock.curtained { return Curtain(locked: id, isWanted: lock.isWanted) }
-        // A page that was never opened asks by itself, and can be left
-        let pages = path.compactMap(\.owner).filter { lock.expired.contains($0) }
-        if let id = (here + pages).first(where: { lock.isLocked($0) }) { return Curtain(locked: id) }
+        if let id = here.first(where: { lock.isLocked($0) }) { return Curtain(locked: id) }
+        // A page that was never open was tapped just now, and has nothing to hide yet
+        if let id = path.compactMap(\.owner).first(where: { lock.isLocked($0) }) { return Curtain(locked: id, isWanted: !lock.expired.contains(id)) }
         // Face ID itself takes the app aside for a moment
         let isAside = phase == .background || phase == .inactive && !lock.isAsking
         return isAside && isPrivate ? Curtain() : nil
@@ -222,11 +223,29 @@ extension Route {
     func drawCurtain() { window.show(curtain, in: self) }
 
     /// There is something else to show than what is locked
-    var canLeavePrivate: Bool { !here.contains { lock.isLocked($0) } || !lock.isLocked(engine.settings.startAssistant.id) }
+    var canFallBack: Bool { !here.contains { lock.isLocked($0) } || !lock.isLocked(engine.settings.startAssistant.id) }
 
-    func leavePrivate() {
+    /// Face ID said no to what is on screen. Pages go back to where they were opened from, and a chat makes way for a new one with the default assistant.
+    private func fallBack() -> Bool {
+        guard canFallBack else { return false }
         lock.forgetExpired()
-        if here.contains(where: { lock.isLocked($0) }) { select(assistant: engine.settings.startAssistant.id) } else { path = [] }
+        guard here.contains(where: { lock.isLocked($0) }) else {
+            path = Array(path.prefix { !lock.isLocked($0.owner) })
+            return true
+        }
+        let old = session
+        // What was typed in a new chat is there again when its assistant is opened
+        if !old.isSaved, !old.isTemporary, engine.settings.isPrivate(old.chat.assistantID) {
+            waiting[old.chat.assistantID] = old.draft.nonBlank
+            old.draft = ""
+        }
+        #if DEBUG
+        Demo.step("falls back")
+        #endif
+        engine.settings.assistantID = engine.settings.startAssistant.id
+        folder = nil
+        show(engine.newChat())
+        return true
     }
 
     /// Those of private assistants whose time is up. The one that is being read stays until the app is left.

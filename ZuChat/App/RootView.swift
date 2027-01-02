@@ -49,8 +49,8 @@ private struct Destination: View {
 
     var body: some View {
         Group {
-            // One that was open stays as it is, under the curtain
-            if let id = route.owner, app.lock.isLocked(id), !app.lock.expired.contains(id) { LockedPage(id: id) } else { page }
+            // Nothing until it is open. One that was open stays as it is, under the curtain.
+            if let id = route.owner, app.lock.isLocked(id), !app.lock.expired.contains(id) { LockedPage() } else { page }
         }
         .autocorrectionDisabled(engine.settings.usesPrivateKeyboard(for: route.owner))
     }
@@ -80,6 +80,12 @@ private struct Destination: View {
         case .about: AboutPage()
         }
     }
+}
+
+/// Below the curtain, which comes at once
+private struct LockedPage: View {
+    @Environment(\.theme) private var theme
+    var body: some View { theme.page.ignoresSafeArea().navigationTitle("").navigationBarTitleDisplayMode(.inline) }
 }
 
 /// The chat with its list, and what moves them: a button, or a swipe to the right anywhere on the chat

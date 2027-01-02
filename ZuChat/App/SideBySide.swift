@@ -180,6 +180,47 @@ final class SheetController: UIViewController {
         edge.alpha = min(1, progress * 4)
     }
 
+    // An experiment: three ways to follow a finger
+    private static let way = ["--layer", "--scrub"].first { CommandLine.arguments.contains($0) } ?? ""
+    private var puller: UIViewPropertyAnimator?
+
+    func beginPull(_ now: Double) {
+        guard Self.way == "--scrub" else { return place(now) }
+        place(0)
+        let puller = UIViewPropertyAnimator(duration: 1, curve: .linear) { [self] in place(1) }
+        puller.scrubsLinearly = true
+        puller.pausesOnCompletion = true
+        puller.pauseAnimation()
+        puller.fractionComplete = now
+        self.puller = puller
+        progress = now
+    }
+
+    func pull(_ now: Double) {
+        switch Self.way {
+        case "--scrub":
+            progress = now
+            puller?.fractionComplete = now
+        case "--layer":
+            progress = now
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            carrier.layer.setAffineTransform(CGAffineTransform(translationX: width * now, y: 0))
+            shade.layer.opacity = Float(now * (isDark ? 0.099 : 0.033))
+            edge.layer.opacity = Float(min(1, now * 4))
+            CATransaction.commit()
+        default: place(now)
+        }
+    }
+
+    func endPull() {
+        guard let puller else { return }
+        self.puller = nil
+        let now = progress
+        puller.stopAnimation(true)
+        place(now)
+    }
+
     /// Under a finger. iOS cannot move a blur by itself, so it follows the sheet from frame to frame while that is on its way.
     /// Only once the sheet is nearly gone, so that nobody sees it as a whole out of focus: just the strip that stays beside the list.
     func focus(_ progress: Double) { blur.strength = Self.blur(at: progress) }
@@ -244,7 +285,7 @@ extension UISpringTimingParameters {
         Smooth.begins(.sidebar)
         sheet?.beginFocus()
         sheet?.isMoving = true
-        sheet?.place(now)
+        sheet?.beginPull(now)
         sheet?.focus(now)
         #if DEBUG
         record()
@@ -254,7 +295,7 @@ extension UISpringTimingParameters {
 
     func move(_ distance: Double) {
         let new = min(max(origin + distance, 0), 1)
-        sheet?.place(new)
+        sheet?.pull(new)
         sheet?.focus(new)
     }
 
@@ -263,6 +304,7 @@ extension UISpringTimingParameters {
     /// Goes on at the speed of the finger, in widths per second
     func settle(_ open: Bool, speed: Double = 0) {
         guard let sheet else { return }
+        sheet.endPull()
         sheet.use(list: open)
         let end = open ? 1.0 : 0
         guard end != sheet.progress else {

@@ -109,22 +109,25 @@ final class RateTests: Walk {
         XCTAssertEqual(asked(), [:])
     }
 
+    @MainActor func testWorkPlain() { work("plain") }
+    @MainActor func testWorkLayer() { work("--layer") }
+    @MainActor func testWorkScrub() { work("--scrub") }
+
     /// Opens the list slowly over chats of different lengths, and prints how long the app works on each frame
-    @MainActor func testWorkWhileTheListOpens() {
-        start("--light", "--frames")
-        for chat in ["", "", "Many short messages", "One long reply", "Three long replies"] {
+    @MainActor private func work(_ way: String) {
+        start("--light", "--frames", way)
+        for chat in ["", "", "One long reply", "Three long replies"] {
             if chat.isEmpty { app.buttons["New conversation"].tap() } else {
                 openDrawer()
                 tap(chat)
             }
             Thread.sleep(forTimeInterval: 3)
-            if !chat.isEmpty { picture("use 90 \(chat)") }
             for turn in 1...2 {
                 for name in ["finger.txt", "settle.txt"] { forget(name) }
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.35))
                 from.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.35)), withVelocity: 200, thenHoldForDuration: 0.05)
-                print("WORK \(chat.isEmpty ? "empty" : chat) \(turn), finger: \(written("finger.txt") ?? "nothing")")
-                print("WORK \(chat.isEmpty ? "empty" : chat) \(turn), settle: \(written("settle.txt") ?? "nothing")")
+                print("WORK \(way) \(chat.isEmpty ? "empty" : chat) \(turn), finger: \(written("finger.txt") ?? "nothing")")
+                print("WORK \(way) \(chat.isEmpty ? "empty" : chat) \(turn), settle: \(written("settle.txt") ?? "nothing")")
                 XCTAssertTrue(app.buttons["Statistics"].waitForExistence(timeout: 5))
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
                 Thread.sleep(forTimeInterval: 1.5)

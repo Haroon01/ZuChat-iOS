@@ -92,8 +92,8 @@ public struct Failure: Identifiable, Sendable, Hashable {
     @ObservationIgnored public var onDeleted: ([ID]) -> Void = { _ in }
     /// An assistant could not be deleted and is back
     @ObservationIgnored public var onDeleteFailed: (Assistant, any Error) -> Void = { _, _ in }
-    /// For the tests: how long the work waits before each chat
-    @ObservationIgnored public var deletePause = Duration.zero
+    /// For the tests: waits before each chat
+    @ObservationIgnored public var beforeDeleting: @Sendable () async throws -> Void = {}
 
     public init(store: Store, device: Device = Device(), transport: any Transport = URLSessionTransport()) throws {
         self.store = store
@@ -772,8 +772,8 @@ public struct Failure: Identifiable, Sendable, Hashable {
     private func finish(_ departure: Departure) async {
         let id = departure.id
         do {
-            let work = Task.detached(priority: .userInitiated) { [store, pause = deletePause] in
-                try await store.deleteData(of: id, files: departure.files, pause: pause) { await self.note($0, of: id) }
+            let work = Task.detached(priority: .userInitiated) { [store, waits = beforeDeleting] in
+                try await store.deleteData(of: id, files: departure.files, waits: waits) { await self.note($0, of: id) }
             }
             let chats = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
             forget(departure)

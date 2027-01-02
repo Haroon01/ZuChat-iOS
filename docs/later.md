@@ -44,7 +44,7 @@ Decided by the owner on 2 January 2027:
 | 1 | `quiet-chat` | Moving colours and haptics while writing removed (bug 7) | Merged, tests pass. Not tried on an iPhone |
 | 2 | `background-deletes` | Deleting an assistant in the background (bug 11) | Merged, tests pass. Not tried on an iPhone |
 | 3 | `steady-chat` | The chat behind the box (bug 8), the blur after the settings (bug 10) | Merged, tests pass. Not tried on an iPhone |
-| 4 | `padlock-first` | Opening a locked assistant (bug 9) | |
+| 4 | `padlock-first` | Opening a locked assistant (bug 9) | Merged, tests pass. Not tried on an iPhone, where Face ID itself has to be seen |
 | 5 | `high-frame-rate` | 120 Hz where things move, nothing at rest (bug 6) | |
 | 6 | `web-sheet` | Web links inside the app | |
 | 7 | `prompt-caching` | [Prompt caching](#prompt-caching-in-v04), with its two settings | |

@@ -33,7 +33,7 @@ extension Store {
 
     /// Deletes everything an assistant has, and returns its chats. In small steps with room between them, as all others who need the database wait meanwhile.
     /// Doing it again after only a part was done is fine.
-    func deleteData(of id: ID, files known: Set<String>, pause: Duration, note: @Sendable (Set<String>) async throws -> Void) async throws -> [ID] {
+    func deleteData(of id: ID, files known: Set<String>, waits: @Sendable () async throws -> Void, note: @Sendable (Set<String>) async throws -> Void) async throws -> [ID] {
         let ids = try database.rows("SELECT id FROM ConversationEntity WHERE assistant_id = ?", [.text(id)]) { $0.string(0) }
         var names = known
         for chat in ids {
@@ -53,7 +53,7 @@ extension Store {
                 try await breathe()
             }
             for chat in ids {
-                if pause > .zero { try await Task.sleep(for: pause) }
+                try await waits()
                 // The messages of a long chat go a few at a time, its own row last, so that a chat cut short is found again
                 let rows = entries[chat] ?? []
                 for start in stride(from: 0, to: rows.count, by: 100) {

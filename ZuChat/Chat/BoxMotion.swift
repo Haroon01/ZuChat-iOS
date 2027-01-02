@@ -288,7 +288,7 @@ struct ReachesUp: ViewModifier {
         }
 
         func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-            let height = extra > 0 ? bounds.height + extra : nil
+            let height: CGFloat? = extra > 0 ? bounds.height + extra : nil
             subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading, proposal: ProposedViewSize(width: bounds.width, height: height))
         }
     }

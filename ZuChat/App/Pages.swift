@@ -177,6 +177,9 @@ private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, U
     private var end: (goes: Bool, speed: Double)?
 
     private let onEnd: () -> Void
+    #if DEBUG
+    private let meter = WorkMeter()
+    #endif
 
     init(corner: Double, onEnd: @escaping () -> Void) { (self.corner, self.onEnd) = (corner, onEnd) }
 
@@ -202,27 +205,39 @@ private final class PagePull: NSObject, UIViewControllerAnimatedTransitioning, U
         // Until the page is at rest again, so that nobody sees them change
         page.layer.cornerRadius = corner
         place(way)
+        #if DEBUG
+        meter.start()
+        #endif
         if let end { settle(goes: end.goes, speed: end.speed) }
     }
 
     func move(_ way: Double) {
         self.way = max(0, way)
         guard let context, let page else { return }
-        place(self.way)
+        place(self.way, slides: true)
         context.updateInteractiveTransition(min(self.way / max(page.bounds.width, 1), 1))
     }
 
-    private func place(_ way: Double) {
+    /// Under a finger both only slide, see `slide`
+    private func place(_ way: Double, slides: Bool = false) {
         guard let page, let below else { return }
-        let progress = min(way / max(page.bounds.width, 1), 1)
-        page.transform = CGAffineTransform(translationX: way, y: 0)
-        below.transform = CGAffineTransform(translationX: -(1 - progress) * page.bounds.width * 0.3, y: 0)
+        let progress = min(way / max(page.bounds.width, 1), 1), back = -(1 - progress) * page.bounds.width * 0.3
+        if slides {
+            page.slide(way)
+            below.slide(back)
+        } else {
+            page.transform = CGAffineTransform(translationX: way, y: 0)
+            below.transform = CGAffineTransform(translationX: back, y: 0)
+        }
         shade.alpha = (1 - progress) * 0.12
     }
 
     /// Goes on at the speed of the finger
     func settle(goes: Bool, speed: Double) {
         guard let context, let page, let below else { return end = (goes, speed) }
+        #if DEBUG
+        meter.stop("page.txt")
+        #endif
         let target = goes ? Double(page.bounds.width) : 0, left = target - way
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(left) > 1 ? speed / left : 0))
         animator.addAnimations { self.place(target) }

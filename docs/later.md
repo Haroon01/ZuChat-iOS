@@ -41,7 +41,7 @@ Decided by the owner on 2 January 2027:
 
 | Milestone | Branch | What | State |
 |---|---|---|---|
-| 1 | `quiet-chat` | Moving colours and haptics while writing removed (bug 7) | |
+| 1 | `quiet-chat` | Moving colours and haptics while writing removed (bug 7) | Merged, tests pass. Not tried on an iPhone |
 | 2 | `background-deletes` | Deleting an assistant in the background (bug 11) | |
 | 3 | `steady-chat` | The chat behind the box (bug 8), the blur after the settings (bug 10) | |
 | 4 | `padlock-first` | Opening a locked assistant (bug 9) | |

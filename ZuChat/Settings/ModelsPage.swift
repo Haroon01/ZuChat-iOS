@@ -164,11 +164,6 @@ struct ModelField: View {
     }
 
     private var choices: [ModelChoice] {
-        var choices: [ModelChoice] = []
-        if let other {
-            let model = engine.model(fallback)
-            choices.append(ModelChoice(title: other, detail: model?.title, symbol: "sparkles", slug: model?.slug, isSelected: engine.model(id) == nil) { id = nil })
-        }
-        return choices
+        other.map { [ModelChoice(title: $0, isSelected: engine.model(id) == nil) { id = nil }] } ?? []
     }
 }

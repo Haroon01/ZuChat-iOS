@@ -34,10 +34,11 @@ final class SetupTests: Walk {
         picture("welcome 4 models")
         model.tap()
         XCTAssertTrue(app.staticTexts["Select Model"].waitForExistence(timeout: 5))
-        tap("Anthropic")
-        let sonnet = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Claude Sonnet'")).firstMatch
-        if sonnet.waitForExistence(timeout: 5) { sonnet.tap() }
-        XCTAssertTrue(app.staticTexts["Select Model"].waitForNonExistence(timeout: 5), "No model was chosen")
+        tap("Claude")
+        tap("Sonnet")
+        XCTAssertTrue(app.buttons["Favourite"].waitForExistence(timeout: 5), "No model was chosen")
+        tap("Close")
+        XCTAssertTrue(app.staticTexts["Select Model"].waitForNonExistence(timeout: 5), "The models did not close")
         app.swipeUp()
         picture("welcome 5 models end")
         tap("Continue")

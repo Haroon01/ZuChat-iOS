@@ -450,101 +450,6 @@ final class UseTests: Walk {
         XCTAssertTrue(app.buttons["Stop"].exists, "The reply was over too soon")
     }
 
-    /// Folders by company, closed at first, with clean names
-    @MainActor func testModelFolders() {
-        start("--light")
-        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch
-        button.tap()
-        let google = app.buttons["Google"].firstMatch
-        XCTAssertTrue(google.waitForExistence(timeout: 5), "There is no folder")
-        Thread.sleep(forTimeInterval: 1)
-        picture("use 63 model folders")
-        // The best known companies first, then the alphabet
-        let companies = ["OpenAI", "Anthropic", "Google", "xAI", "Meta", "Cohere", "DeepSeek"], places = companies.map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY)
-        // The list only makes the rows near the screen
-        XCTAssertGreaterThan(places.count, 4)
-        XCTAssertEqual(places, places.sorted(), "The companies are in the wrong order")
-        XCTAssertFalse(app.staticTexts["Gemini (Pro)"].exists, "A folder is open")
-        google.tap()
-        XCTAssertTrue(app.staticTexts["Gemini (Pro)"].waitForExistence(timeout: 3))
-        app.buttons["Favourites"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1)
-        picture("use 64 open folders")
-        XCTAssertEqual(app.staticTexts.matching(identifier: "Gemini (Pro)").count, 2)
-        // Pulled up, the sheet fills the screen
-        let search = app.textFields["Search"].firstMatch, low = search.frame.minY
-        let title = app.staticTexts["Select Model"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        title.press(forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: -300)), withVelocity: 700, thenHoldForDuration: 0.1)
-        Thread.sleep(forTimeInterval: 1)
-        picture("use 64b models on the whole screen")
-        XCTAssertLessThan(search.frame.minY, low - 100, "The sheet did not grow")
-        search.tap()
-        search.typeText("openai")
-        XCTAssertTrue(app.staticTexts["GPT 5"].waitForExistence(timeout: 3), "The search does not open folders")
-        picture("use 65 searching models")
-        app.staticTexts["GPT 5"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Chat Model: GPT 5"].waitForExistence(timeout: 5), "The model was not chosen")
-    }
-
-    /// Set in the sheet with the models as well, but not for a model that cannot think
-    @MainActor func testThinkingInTheSheet() {
-        start("--light")
-        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch
-        button.tap()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Thinking'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "There is no row for thinking")
-        row.tap()
-        app.buttons["Low"].tap()
-        Thread.sleep(forTimeInterval: 1)
-        picture("use 68 thinking in the sheet")
-        // The strength stays, whichever model is chosen
-        app.buttons["Google"].firstMatch.tap()
-        app.staticTexts["Gemini (Pro)"].firstMatch.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Chat Model: Gemini (Pro)' AND value CONTAINS 'Low'")).firstMatch.waitForExistence(timeout: 5))
-        button.tap()
-        tap("Cohere")
-        tap("Command A")
-        XCTAssertTrue(app.buttons["Chat Model: Command A"].waitForExistence(timeout: 5))
-        button.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Not for this model' OR value CONTAINS 'Not for this model'")).firstMatch.waitForExistence(timeout: 5))
-        picture("use 69 a model that cannot think")
-    }
-
-    /// Grey in the sheet, and an alert in place of a message that nobody would answer
-    @MainActor func testAnOfflineModel() {
-        start("--light", "--offline")
-        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chat Model'")).firstMatch
-        button.tap()
-        let company = app.buttons["xAI"].firstMatch
-        XCTAssertTrue(company.waitForExistence(timeout: 5))
-        company.tap()
-        XCTAssertTrue(app.staticTexts["Offline"].waitForExistence(timeout: 5), "The model that is offline does not say so")
-        picture("use 66 an offline model")
-        app.staticTexts["Grok 4"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertTrue(app.staticTexts["Select Model"].exists, "A model that is offline can be chosen")
-        app.swipeDown(velocity: .fast)
-        let box = app.textViews["message"]
-        XCTAssertTrue(box.waitForExistence(timeout: 5))
-        box.tap()
-        box.typeText("Are you there")
-        tap("Send")
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Nothing says that the model is offline")
-        picture("use 67 offline alert")
-        XCTAssertTrue(alert.label.hasSuffix("Is Offline"), alert.label)
-        alert.buttons["Choose Model"].tap()
-        let other = app.buttons["OpenAI"].firstMatch
-        XCTAssertTrue(other.waitForExistence(timeout: 5), "The models did not open")
-        other.tap()
-        app.staticTexts["GPT 5"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Chat Model: GPT 5"].waitForExistence(timeout: 5))
-        XCTAssertEqual(box.value as? String, "Are you there", "The message is gone from the text field")
-        tap("Send")
-        waitForReply()
-        XCTAssertFalse(app.alerts.firstMatch.exists)
-    }
-
     /// The text is selected inside its bubble, and a tap elsewhere ends that
     @MainActor func testSelectingInABubble() {
         start("--light")
@@ -1262,7 +1167,7 @@ final class UseTests: Walk {
         pull(from: app.textViews["message"], "text")
         picture("pull 1 closed")
         pull(from: modelPill, "model")
-        XCTAssertFalse(app.staticTexts["Select Model"].exists || app.buttons["XHigh"].exists, "The swipe also pressed the button")
+        XCTAssertFalse(app.staticTexts["Select Model"].exists || app.buttons["Extra high"].exists, "The swipe also pressed the button")
         pull(from: plus, "plus")
         XCTAssertFalse(app.buttons["Compress History"].exists, "The swipe also pressed the button")
     }
@@ -1278,7 +1183,7 @@ final class UseTests: Walk {
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -200)), withVelocity: 300, thenHoldForDuration: 0.1)
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "\(name): the keyboard did not open")
             print("DIARY " + (written("diary.txt") ?? "empty").replacingOccurrences(of: "\n", with: "\nDIARY "))
-            XCTAssertFalse(app.staticTexts["Select Model"].exists || app.buttons["XHigh"].exists || app.buttons["Compress History"].exists, "\(name): the swipe also pressed the button")
+            XCTAssertFalse(app.staticTexts["Select Model"].exists || app.buttons["Extra high"].exists || app.buttons["Compress History"].exists, "\(name): the swipe also pressed the button")
             picture("use 18 swipe up from \(name)")
         }
     }

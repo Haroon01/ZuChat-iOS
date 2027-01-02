@@ -134,18 +134,6 @@ extension Engine {
     var client: Client { Client(settings.apiKey, transport: transport) }
 }
 
-struct BalanceText: View {
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        Group {
-            // Without an answer there is nothing to say; the page of OpenRouter tells why
-            if let text = app.credit.text { Label(text, systemImage: "creditcard").labelStyle(.titleAndIcon).font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityLabel("Balance \(text)") }
-        }
-        .task { await app.credit.update() }
-    }
-}
-
 extension View {
     /// For keys, addresses and names of models
     func plainInput() -> some View { autocorrectionDisabled().textInputAutocapitalization(.never) }

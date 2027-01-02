@@ -29,8 +29,7 @@ struct LongText: View {
     }
 
     var body: some View {
-        TextField(prompt, text: $draft, axis: .vertical)
-            .lineLimit(isOpen ? lines.lowerBound...100_000 : lines)
+        field
             .focused($isFocused)
             .accessibilityLabel(title)
             .onChange(of: draft) {
@@ -56,13 +55,26 @@ struct LongText: View {
             }
             .onChange(of: isFocused) {
                 guard isFocused else { return save() }
-                withAnimation { isOpen = true }
-                writing?.isOpen = true
+                open()
             }
             .onChange(of: writing?.isOpen) { if writing?.isOpen == false { withAnimation { isOpen = false } } }
             .onDisappear(perform: save)
             // iOS may end the app in the background
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in save() }
+    }
+
+    @ViewBuilder private var field: some View {
+        switch Trial.kind {
+        case "nolimit": TextField(prompt, text: $draft, axis: .vertical).lineLimit(isOpen ? nil : 8)
+        case "editor": TextEditor(text: $draft).scrollDisabled(true).frame(height: isOpen ? nil : 174).fixedSize(horizontal: false, vertical: true)
+        case "view", "oldview": TrialView(text: $draft, isOld: Trial.kind == "oldview") { open() }.frame(height: isOpen ? nil : 174, alignment: .top).clipped()
+        default: TextField(prompt, text: $draft, axis: .vertical).lineLimit(isOpen ? lines.lowerBound...100_000 : lines)
+        }
+    }
+
+    private func open() {
+        withAnimation { isOpen = true }
+        if Trial.kind != "notick" { writing?.isOpen = true }
     }
 
     private func save() {

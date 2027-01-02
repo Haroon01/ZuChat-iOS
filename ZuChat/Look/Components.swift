@@ -15,14 +15,19 @@ struct Page<Content: View>: View {
     }
 
     var body: some View {
-        Form {
-            Group { content }.listRowBackground(theme.card)
+        Group {
+            if Trial.kind == "scroll" {
+                ScrollView { VStack(alignment: .leading, spacing: 16) { content }.padding(20) }
+            } else {
+                Form { Group { content }.listRowBackground(theme.card) }
+            }
         }
+        .onAppear { Trial.begin() }
         .scrollContentBackground(.hidden)
         .background(theme.page.ignoresSafeArea())
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(isInline ? .inline : .large)
-        .scrollDismissesKeyboard(.interactively)
+        .navigationBarTitleDisplayMode(isInline || Trial.kind == "inline" ? .inline : .large)
+        .scrollDismissesKeyboard(Trial.kind == "never" ? .never : Trial.kind == "immediately" ? .immediately : .interactively)
     }
 }
 

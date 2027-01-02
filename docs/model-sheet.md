@@ -136,6 +136,7 @@ Only the chosen row has this, on the same background as the row.
 - The proposals below are used.
 - The title bar and the search field stay at the top while the rest scrolls, so that the sheet can be closed from anywhere in a long list.
 - Kimi is the fourth company with another name than OpenRouter's, as in the pictures. In the dark looks its mark is white with the blue dot, without the tile.
+- OpenRouter gives ByteDance two names, "ByteDance" and "ByteDance Seed". In the sheet it is one company.
 - The other companies come by the alphabet, not in OpenRouter's order, so that one can be found.
 - A model that is not called after its company gets the company's own name in favourites and results: "Google Gemma 4", not "Gemini Gemma 4".
 - A choice of the screen's own, such as "Same as Titles", has the thinking strength under it while it is chosen, for the model that it stands for.

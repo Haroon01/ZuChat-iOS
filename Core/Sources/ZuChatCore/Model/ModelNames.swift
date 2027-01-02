@@ -171,7 +171,7 @@ public struct ModelName: Sendable, Hashable {
     ]
 
     /// Names that OpenRouter gives differently
-    fileprivate static let fixed = ["x-ai": "xAI"]
+    fileprivate static let fixed = ["x-ai": "xAI", "bytedance-seed": "ByteDance"]
     /// These come first, in this order
     fileprivate static let first = ["anthropic", "openai", "google", "deepseek", "qwen", "mistralai", "x-ai", "meta", "meta-llama"]
     /// Better known by their models than by OpenRouter's name for the company

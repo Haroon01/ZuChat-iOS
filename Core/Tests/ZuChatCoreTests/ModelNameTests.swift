@@ -33,6 +33,13 @@ struct ModelNameTests {
     }
 
     /// Two models never look the same
+    /// OpenRouter gives one company two names
+    @Test func aCompanyIsThereOnce() {
+        let folders = ModelFolder.sort([Model(slug: "bytedance/ui-tars-1.5-7b", name: "ByteDance: UI-TARS 7B"), Model(slug: "bytedance-seed/seed-2.0-mini", name: "ByteDance Seed: Seed 2.0 Mini")]).folders
+        #expect(folders.map(\.name) == ["ByteDance"])
+        #expect(folders.first?.items.map(\.full) == ["ByteDance UI TARS 7B", "ByteDance Seed 2.0 Mini"])
+    }
+
     @Test func doubles() {
         let folder = ModelFolder.sort([Model(slug: "lab/one-1", name: "Lab: One 1"), Model(slug: "lab/one-1.0", name: "Lab: One 1")]).folders[0]
         #expect(folder.items.map(\.title) == ["Lab: One 1", "Lab: One 1"])

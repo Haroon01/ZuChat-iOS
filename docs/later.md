@@ -259,6 +259,7 @@ To settle or check when it is built:
 ## New model sheet, design agreed, no version yet
 
 The sheet takes too much effort to read. The design is A of the mockup "ZuChat model sheet ideas", in its light, dark and grey looks.
+Every measure and colour, with pictures of the grey one: [model-sheet.md](model-sheet.md).
 It is to be made of what iOS has (sheet, search field, grouped list), so that it looks native.
 
 Agreed:
@@ -277,7 +278,7 @@ Price, which needs no further request:
 - Proposed steps, in US cents for such a message: `$` under 0.5, `$$` under 2, `$$$` under 5, `$$$$` under 12, `$$$$$` from 12.
 - A free model says "Free". One whose price varies shows none.
 
-To settle when it is built, as the mockup leaves these out:
+Still to settle when it is built, as the mockup leaves these out:
 
 - Where thinking strength, the balance, favourites and "Offline" go.
 - Whether what a model can do (pictures, tools, reasoning) is shown at all.

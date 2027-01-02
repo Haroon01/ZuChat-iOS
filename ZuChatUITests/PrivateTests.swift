@@ -213,6 +213,8 @@ final class PrivateTests: Walk {
         showFace()
         listed.tap()
         XCTAssertTrue(app.staticTexts["Instructions"].waitForExistence(timeout: 12), "Its settings did not open")
+        XCTAssertTrue(locked.waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
         forget(Self.face)
         for _ in 0..<3 {
             back()
@@ -222,6 +224,14 @@ final class PrivateTests: Walk {
         // Open is open, until the app was left
         pick("Diary")
         XCTAssertTrue(row("Hidden rainfall").waitForExistence(timeout: 5))
+    }
+
+    /// The message box is there for the tests only when the chat is
+    @MainActor private func closeDrawer() {
+        XCTAssertTrue(locked.waitForNonExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        XCTAssertTrue(app.textViews["message"].waitForExistence(timeout: 5), "The chat is not there")
+        Thread.sleep(forTimeInterval: 1)
     }
 
     @MainActor private func leaveAndComeBack() {
@@ -261,10 +271,8 @@ final class PrivateTests: Walk {
         showFace()
         pick("Diary")
         XCTAssertTrue(row("Hidden rainfall").waitForExistence(timeout: 12))
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        closeDrawer()
         let box = app.textViews["message"]
-        XCTAssertTrue(box.waitForExistence(timeout: 5))
-        Thread.sleep(forTimeInterval: 1)
         box.tap()
         box.typeText("Dear diary")
         forget(Self.face)
@@ -275,6 +283,7 @@ final class PrivateTests: Walk {
         openDrawer()
         pick("Diary")
         XCTAssertTrue(row("Hidden rainfall").waitForExistence(timeout: 12))
+        closeDrawer()
         XCTAssertTrue((box.value as? String ?? "").contains("Dear diary"), "What was typed is gone")
     }
 
@@ -304,6 +313,7 @@ final class PrivateTests: Walk {
             back()
             Thread.sleep(forTimeInterval: 1)
         }
+        closeDrawer()
         XCTAssertTrue((box.value as? String ?? "").contains("Half a thought"), "What was typed is gone")
     }
 

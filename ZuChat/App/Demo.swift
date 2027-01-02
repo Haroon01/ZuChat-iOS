@@ -47,7 +47,7 @@ enum Demo {
             }
         }
         // The slow one gives the tests time to look at the padlock
-        try? await Task.sleep(for: .milliseconds(CommandLine.arguments.contains("--slow-face") ? 4000 : 300))
+        try? await Task.sleep(for: .milliseconds(CommandLine.arguments.contains("--slow-face") ? 4000 : CommandLine.arguments.contains("--slowest-face") ? 10_000 : 300))
         guard CommandLine.arguments.contains("--faceless") else { return true }
         return ProcessInfo.processInfo.environment["ZUCHAT_OUT"].map { FileManager.default.fileExists(atPath: $0 + "/face.txt") } ?? false
     }

@@ -90,6 +90,9 @@ final class WebTests: Walk {
         Thread.sleep(forTimeInterval: 0.6)
         app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Diary'")).firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hidden rainfall'")).firstMatch.waitForExistence(timeout: 8))
+        // The chat beside the list
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 1)
         tap("New conversation")
         Thread.sleep(forTimeInterval: 1)
         tap("Add Credits")

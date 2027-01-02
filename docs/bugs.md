@@ -188,7 +188,7 @@ What the owner wants:
 To take care of when it is built:
 
 - Every way in: the assistants sheet, the settings of a private assistant (`LockedPage`), deleting one, and coming back after five minutes (`CurtainView`, `LockedView`, `Lock.open`).
-- Where nothing was tapped, as after five minutes away with a private chat on screen, there is nothing to go back to. Proposed: a new chat of the default assistant, and only once that is in place does the overlay go, so that nothing private is seen.
+- Where nothing was tapped, as after five minutes away with a private chat on screen, there is nothing to go back to. Decided by the owner: the app always falls back to the default assistant, in a new chat, and only once that is in place does the overlay go, so that nothing private is seen. The default assistant is the one the app starts on (`Settings.startAssistant`), which is never a private one.
 - A settings page of a locked assistant goes back to where it was opened from.
 - The tick that is felt as the padlock opens is taken to go with the animation.
 - The cover in the app switcher stays, and so does the small padlock on the assistant's picture, without its movement.

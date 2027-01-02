@@ -46,6 +46,9 @@ class Walk: XCTestCase {
         add(shot)
     }
 
+    /// The screen with the padlock
+    @MainActor var locked: XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Locked'")).firstMatch }
+
     @MainActor func tap(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let named = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ","))
         // Lists only make the rows near the screen

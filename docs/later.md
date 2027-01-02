@@ -260,3 +260,27 @@ To settle or check when it is built:
 
 The sheet takes too much effort to read. The design, with every measure and pictures: [model-sheet.md](model-sheet.md).
 The batches that build it: [model-sheet-plan.md](model-sheet-plan.md).
+
+## Web links inside the app, agreed, no version yet
+
+Web pages open in a sheet inside the app (`SFSafariViewController`), not in Safari, so that they are closed with Done and the user is back where they were.
+
+- The sheet does not share the cookies of Safari. It keeps the app's own, so a sign-in to openrouter.ai is needed once in ZuChat and lasts as long as the site keeps it.
+- Add Credits opens the credits page. No documented address opens the payment or sets an amount.
+
+Every place that opens a web page does so:
+
+- About: GitHub and Licence.
+- Settings, OpenRouter: Manage Keys and Credit.
+- Add Credits of the low credit warning.
+- First open: Get a key.
+- In chats: links in messages, the list of sources, and links in diagrams and other web content (`Text/Web.swift`).
+
+Not these: the notification settings of iOS, citation links that stay in the app, and addresses that are not http or https, which iOS opens.
+
+To take care of when it is built:
+
+- One shared way of opening a link, so that a link added later behaves the same.
+- The balance is read again when the sheet is closed.
+- The privacy curtain of private assistants covers the sheet too.
+- To try on the iPhone: still signed in after the app was closed, and paying on openrouter.ai inside the sheet.

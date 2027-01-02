@@ -140,21 +140,16 @@ final class RateTests: Walk {
         }
     }
 
-    /// A page that is swiped back slowly
-    @MainActor func testWorkWhileAPageGoes() {
+    /// The settings, swiped back slowly. The pages in them are moved by iOS itself.
+    @MainActor func testWorkWhileThePageGoes() {
         start("--light")
         openDrawer()
         tap("Settings")
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        tap("Appearance")
-        XCTAssertTrue(app.navigationBars["Appearance"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
-        for page in ["Appearance", "Settings"] {
-            forget("page.txt")
-            swipe((0.15, 0.6), (0.9, 0.6), at: 200)
-            slow("page.txt", "\(page) goes")
-            XCTAssertTrue(app.navigationBars[page].waitForNonExistence(timeout: 5), "\(page) did not go")
-            Thread.sleep(forTimeInterval: 1)
-        }
+        forget("page.txt")
+        swipe((0.15, 0.6), (0.9, 0.6), at: 200)
+        slow("page.txt", "The settings go")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForNonExistence(timeout: 5), "They did not go")
     }
 }

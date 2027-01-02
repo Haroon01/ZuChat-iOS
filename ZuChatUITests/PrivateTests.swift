@@ -141,8 +141,9 @@ final class PrivateTests: Walk {
             app.buttons["Cancel"].tap()
             XCTAssertTrue(app.buttons["Unlock"].waitForNonExistence(timeout: 5), "It cannot be left")
             XCTAssertTrue(app.navigationBars["Assistants"].isHittable, "It did not go back to where it was tapped")
-            app.navigationBars["Assistants"].swipeDown(velocity: .fast)
-            XCTAssertTrue(app.navigationBars["Assistants"].waitForNonExistence(timeout: 5))
+            app.navigationBars["Assistants"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)), withVelocity: 1500, thenHoldForDuration: 0)
+            XCTAssertTrue(app.navigationBars["Assistants"].waitForNonExistence(timeout: 5), "The list under the curtain cannot be pulled down")
         }
         XCTAssertFalse(row("Hidden rainfall").exists)
         XCTAssertEqual(steps.filter { $0 == "asks" }.count, 2, "It asks once each time")

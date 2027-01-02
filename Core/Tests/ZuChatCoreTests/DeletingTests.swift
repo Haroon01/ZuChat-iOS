@@ -2,6 +2,19 @@ import Foundation
 import Testing
 @testable import ZuChatCore
 
+/// Lets so many chats be deleted, and the next ones only once it is open. So a test finds the work in the middle, however slow the machine is.
+private actor Gate {
+    private var left: Int
+    private var isOpen = false
+    init(after count: Int) { left = count }
+    func open() { isOpen = true }
+
+    func pass() async throws {
+        if left > 0 { return left -= 1 }
+        while !isOpen { try await Task.sleep(for: .milliseconds(5)) }
+    }
+}
+
 /// Deleting assistants: gone at once, and the work goes on behind
 @MainActor struct DeletingTests {
     private let names = ["One", "Two", "Three", "Four"]
@@ -37,14 +50,15 @@ import Testing
     }
 
     private func wait(_ done: () throws -> Bool) async throws {
-        for _ in 0..<600 where try !done() { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<6000 where try !done() { try await Task.sleep(for: .milliseconds(5)) }
     }
 
     @Test func severalGoOneAfterAnother() async throws {
         let engine = try await engine(), store = engine.store
         var gone: [ID] = []
         engine.onDeleted = { gone += $0 }
-        engine.deletePause = .milliseconds(40)
+        let gate = Gate(after: 0)
+        engine.beforeDeleting = gate.pass
         engine.deleteAssistant("Two")
         engine.deleteAssistant("Three")
         #expect(engine.settings.assistants.map(\.id) == ["One", "Four"], "At once")
@@ -53,6 +67,7 @@ import Testing
         #expect(engine.searchedAssistants == ["One", "Four"], "Not found any more")
         let chat = try #require(try store.chats(of: "Three").first)
         #expect(await engine.open(chat.id) == nil)
+        await gate.open()
         await engine.finishDeleting()
         for id in ["Two", "Three"] { #expect(try left(store, of: id) == 0) }
         for id in ["One", "Four"] { #expect(try left(store, of: id) == 4) }
@@ -68,10 +83,12 @@ import Testing
 
     @Test func theLastOneStays() async throws {
         let engine = try await engine()
-        engine.deletePause = .milliseconds(20)
+        let gate = Gate(after: 0)
+        engine.beforeDeleting = gate.pass
         for name in names { engine.deleteAssistant(name) }
         #expect(engine.settings.assistants.map(\.id) == ["Four"], "Those that are going do not count")
         #expect(engine.settings.assistantID == "Four")
+        await gate.open()
         await engine.finishDeleting()
         #expect(try left(engine.store, of: "Four") == 4)
     }
@@ -87,8 +104,7 @@ import Testing
     @Test func finishedAtTheNextLaunch() async throws {
         let engine = try await engine(), store = engine.store
         let before = engine.settings
-        // Long enough to be seen in between, also while other tests keep the main thread busy
-        engine.deletePause = .milliseconds(700)
+        engine.beforeDeleting = Gate(after: 1).pass
         engine.deleteAssistant("Two")
         engine.deleteAssistant("Three")
         try await wait { try store.chats(of: "Two").count == 1 }
@@ -146,13 +162,15 @@ import Testing
 
     @Test func aBackupMeanwhileLeavesItOut() async throws {
         let engine = try await engine(), store = engine.store
-        engine.deletePause = .milliseconds(60)
+        let gate = Gate(after: 1)
+        engine.beforeDeleting = gate.pass
         let before = engine.settings
         engine.deleteAssistant("Two")
         try await wait { try store.chats(of: "Two").count == 1 }
         // With settings from a moment before, as a backup that had just begun has them
         let archive = try store.createBackup(.init(), settings: before, launches: 1)
         #expect(!engine.leavingIDs.isEmpty, "The delete is still going on")
+        await gate.open()
         await engine.finishDeleting()
         let other = try Store(temporaryFolder())
         let restored = try other.restore(archive, .init(), keeping: Settings())
@@ -165,7 +183,7 @@ import Testing
     @Test func restoringMeanwhileBringsAllOfItBack() async throws {
         let engine = try await engine(), store = engine.store
         let archive = try store.createBackup(.init(), settings: engine.settings, launches: 1)
-        engine.deletePause = .milliseconds(60)
+        engine.beforeDeleting = Gate(after: 1).pass
         engine.deleteAssistant("Two")
         try await wait { try store.chats(of: "Two").count == 1 }
         _ = try await engine.restore(archive, .init())

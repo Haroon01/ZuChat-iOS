@@ -25,7 +25,7 @@ enum Demo {
         }
         let engine = try Engine(store: store, device: .phone, transport: DemoTransport())
         // For each chat of an assistant that is deleted, as if it had very many
-        if arguments.contains("--slow-deletes") { engine.deletePause = .seconds(1) }
+        if arguments.contains("--slow-deletes") { engine.beforeDeleting = { try await Task.sleep(for: .seconds(1)) } }
         let app = AppModel(engine)
         setPhase = { [weak app] in app?.phase = $0 }
         if arguments.contains("--backup") { Task { await tryBackups(app.engine) } }

@@ -214,6 +214,8 @@ To take care of when it is built:
 - "(Hydrogen)" is taken to be part of the name OpenRouter gives, and then stays, as "Gemini 4 (Hydrogen)". To check.
 - Long full names must still fit a row beside the price.
 
+How a company's models are grouped is agreed too, with a picture: [model-grouping.md](model-grouping.md).
+
 ## The blur after the settings
 
 **Done in v0.4:** every movement of the sidebar begins with a new animation of the blur, as iOS may have ended or dropped the one from before while the chat was under a page.

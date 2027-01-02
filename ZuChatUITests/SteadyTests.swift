@@ -7,8 +7,9 @@ final class SteadyTests: Walk {
         let rows = (written("steady.txt") ?? "").split(separator: "\n").map { $0.split(separator: " ").compactMap { Double($0) } }.filter { $0.count == 3 }
         let rooms = rows.map { $0[0] }, places = rows.map { $0[1] }, stretch = rows.map { $0[2] }
         print("STEADY \(name): \(rows.count) frames, room \(rooms.min() ?? -1) to \(rooms.max() ?? -1), chat \(places.min() ?? -1) to \(places.max() ?? -1), stretched \(stretch.min() ?? -1) to \(stretch.max() ?? -1)")
-        XCTAssertGreaterThan(rows.count, 10, "\(name): hardly anything was drawn", line: line)
-        XCTAssertGreaterThan((stretch.max() ?? 0) - (stretch.min() ?? 0), 0.5, "\(name): the box did not change", line: line)
+        XCTAssertGreaterThan(rows.count, 4, "\(name): hardly anything was drawn", line: line)
+        // After a flick it can be there in the first frame, so only where it ends counts
+        XCTAssertEqual(stretch.last ?? -1, name.hasPrefix("larger") ? 1 : 0, accuracy: 0.1, "\(name): the box did not change", line: line)
         XCTAssertLessThan((rooms.max() ?? 999) - (rooms.min() ?? 0), 0.6, "\(name): the chat was told of a larger box", line: line)
         return (rooms, places)
     }

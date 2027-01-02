@@ -81,8 +81,8 @@ it comes back, if one is due. The folder is a bookmark. A backup is copied, chec
 A failed one shows a card over the list of chats until the next one works.
 
 Private assistants (`Assistant.isPrivate`): `Lock` asks for Face ID or the passcode and forgets who was opened after five minutes away. What is on screen decides (`AppModel.curtain`):
-while something locked is there, or the app is put aside with something private, a window of its own (`CurtainWindow`) covers everything, sheets included. Pages that were
-never opened show `LockedPage` instead. The app never starts on a private assistant (`Settings.startAssistant`), whatever was open before. `Settings.searchedAssistants` keeps their chats out of
+while something locked is there, or the app is put aside with something private, a window of its own (`CurtainWindow`) covers everything, sheets included.
+It is a still padlock. Face ID asks over it; refused, it goes, and `AppModel.fallBack` leaves what nobody tapped for the default assistant first. Pages that were never opened are an empty `LockedPage` below it. The app never starts on a private assistant (`Settings.startAssistant`), whatever was open before. `Settings.searchedAssistants` keeps their chats out of
 searches of all assistants, `Assistant.memoryID` never gives them the shared memory, and all copying goes through `Clipboard`, which keeps the text on this iPhone. Chats whose
 time is up are deleted by `Engine.deleteExpired` at the start, every minute and when the app comes back.
 

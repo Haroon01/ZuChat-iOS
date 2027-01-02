@@ -2,7 +2,7 @@
 
 ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
 
-**Now: v0.3 is released (31 December 2026).** Next is v1.0, after v0.3 has been used for a while. What is still to be tried on an iPhone is under [About v0.3](#about-v03). Open: [bug 6](bugs.md#120-hz), the app does not reach 120 Hz everywhere.
+**Now: v0.4 is being built (since 2 January 2027).** v0.3 is released. What is still to be tried on an iPhone is under [About v0.3](#about-v03). 
 
 What is wanted after v0.1, whose plan is [next.md](next.md). What is built is described in [project.md](project.md); the notes here are what was asked for.
 
@@ -14,7 +14,8 @@ What is wanted after v0.1, whose plan is [next.md](next.md). What is built is de
 | v0.1.2 | One fix. Released | [Bug 5](bugs.md), which is also in the changelog of v0.2. The release stays |
 | v0.2 | Private and safe. Released | 1, 2, 3, 4, 9, 10, 16, 17, 18, and [bug 5](bugs.md): the swipe that closes the sidebar |
 | v0.3 | Setup and everyday use. Released | 5, 6, 8, 11, 12, 13, 14, 15, 19, 20 |
-| v1.0 | When the app is considered finished | After v0.3 has been used for a while without serious problems |
+| v0.4 | Smooth, cheaper and easier to read. Being built | [Bugs 6 to 11](bugs.md), prompt caching, the new model sheet, web links inside the app. See [About v0.4](#about-v04) |
+| v1.0 | When the app is considered finished | After v0.4 has been used for a while without serious problems |
 
 ## How a release is made
 
@@ -28,6 +29,27 @@ What is wanted after v0.1, whose plan is [next.md](next.md). What is built is de
 - The app shows its true version in About. Each release, fixes included, sets `MARKETING_VERSION` to its number, so the app, the tag and the release title agree.
 - The agent keeps the plan and notes what is done, so that a fresh session can take over.
 - A build can be tried without a release: `[app]` in the message of a commit keeps the app with its run for a week.
+
+## About v0.4
+
+Decided by the owner on 2 January 2027:
+
+- The version is v0.4.
+- Everything open is in it: bugs 6 to 11, with the moving colours and the haptics while writing removed, prompt caching, the new model sheet, and web links inside the app. Where a note says "proposed", the proposal is used.
+- Trial builds (`[app]`) are made after the risky milestones, and the work goes on without waiting for them. It is released once all tests pass; what was never tried on an iPhone is listed here.
+- Where the cache's expiry is shown is not decided, see [the design discussion](#design-discussion-needed-where-the-caches-expiry-is-shown).
+
+| Milestone | Branch | What | State |
+|---|---|---|---|
+| 1 | `quiet-chat` | Moving colours and haptics while writing removed (bug 7) | |
+| 2 | `background-deletes` | Deleting an assistant in the background (bug 11) | |
+| 3 | `steady-chat` | The chat behind the box (bug 8), the blur after the settings (bug 10) | |
+| 4 | `padlock-first` | Opening a locked assistant (bug 9) | |
+| 5 | `high-frame-rate` | 120 Hz where things move, nothing at rest (bug 6) | |
+| 6 | `web-sheet` | Web links inside the app | |
+| 7 | `prompt-caching` | Prompt caching, without the display of the expiry | |
+| 8 | `model-sheet` | The new model sheet | |
+| 9 | `release-v0.4` | All tests, changelog, release | |
 
 ## About v0.3
 
@@ -234,7 +256,7 @@ Then a new chat with the chosen model.
 - No tour, and no permissions asked before they are needed.
 - The look is that of the mockup "ZuChat first open", except that no default model is chosen.
 
-## Prompt caching, wanted, no version yet
+## Prompt caching, in v0.4
 
 Chats with Claude cost too much: the whole history goes out again with every message, and no `cache_control` marker is sent,
 which [OpenRouter requires](https://openrouter.ai/docs/guides/best-practices/prompt-caching) for Claude and some Qwen models. Most others cache by themselves.
@@ -254,14 +276,36 @@ To settle or check when it is built:
 - OpenRouter's rules then: which models need the marker, the prices of writing and reading, the shortest prompt that is cached, and which providers honour the 1 hour.
 - Where the markers go, so that instructions, tools and history are reused. A chat must start the same in every request (`Turn.request`):
   a memory that was written changes the instructions, and with them the whole cache.
-- Where the expiry is shown. It is an estimate: counted from the last request, as each use starts the time again, and the provider may drop the cache earlier.
 
-## New model sheet, design agreed, no version yet
+### Design discussion needed: where the cache's expiry is shown
+
+**Open. The owner is drafting this design (2 January 2027).** Nothing of it is drawn or built until it is agreed and written down here; the rest of prompt caching is built without it.
+
+What is settled: the chat shows when its cache expires, so that it is known before sending whether the cache is still warm.
+
+What the design has to answer:
+
+- **Where.** Two places were looked at, neither chosen:
+  - The bar over the chat, in the line under the assistant's name: "12K / 200K · $0.42 · 4 min" (`ContextLabel`). It can be seen while typing. The line can be turned off in the settings, and is short of room on a small iPhone.
+  - The line under the message box: "AI can make mistakes · $3.98 left · Cached 4 min" (`FinePrint`). It is hidden while the keyboard is open, so it cannot be seen while typing.
+- **What it says** while the cache is warm, when little time is left, and once it is cold. Whether a cold cache shows anything at all.
+- **How exact.** Minutes, or seconds near the end. With a cache of 1 hour, minutes only would do.
+- **Whether it counts while the screen is at rest.** A number that changes each second keeps the screen awake, which [bug 6](bugs.md#120-hz) is meant to end. Once a minute costs next to nothing.
+- **Whether a tap explains it**, as the usage line under a reply does.
+- What a chat shows whose model caches by itself, and one whose assistant has caching turned off.
+
+What limits it:
+
+- The time is an estimate. It is counted from the last request, as each use starts the time again, and the provider may drop the cache earlier. The wording should not promise more.
+- The time is 5 minutes, or 1 hour where the assistant has that.
+- Notifications and the progress card stay without it, as they never show anything from a chat.
+
+## New model sheet, in v0.4
 
 The sheet takes too much effort to read. The design, with every measure and pictures: [model-sheet.md](model-sheet.md).
 The batches that build it: [model-sheet-plan.md](model-sheet-plan.md).
 
-## Web links inside the app, agreed, no version yet
+## Web links inside the app, in v0.4
 
 Web pages open in a sheet inside the app (`SFSafariViewController`), not in Safari, so that they are closed with Done and the user is back where they were.
 

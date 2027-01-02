@@ -17,8 +17,9 @@ Reported on the finished build after v0.1.
 | 11 | Settings, Assistants, deleting one | After the delete is confirmed the app seems to be busy for a while, and nothing shows it. The row should go at once and the deleting happen in the background, so that several can be deleted one after another. See [deleting an assistant](#deleting-an-assistant) | v0.4 |
 | 12 | Opening a private assistant | A change to how [bug 9](#opening-a-locked-assistant) was done, asked for after v0.4. The locked screen should be a blank, still padlock with nothing to tap: it goes when Face ID succeeds, and when it fails it goes too and the assistant stays closed. No padlock animation, no retry or other buttons. See [a still padlock](#a-still-padlock) Tests: `PrivateTests` | v0.4.1 |
 | 13 | Model sheet, companies and names | A change to the [model sheet](model-sheet.md) of v0.4: its layout stays, its organisation changes. The top level is a list of companies under their own names (Google, not Gemini), and under one the models have their full names ("Gemini 4", not "4"). See [companies and model names](#companies-and-model-names) Tests: `ModelGroupTests`, `ModelNameTests`, `ModelTests` | v0.4.1 |
+| 14 | Instructions of an assistant, its own text | With a long text, every letter typed is slow, and the field shows a huge blank space. It should grow with the text by itself, without the button for the full screen: a fixed height while nobody types in it, and as high as all of its text while someone does. Reported on v0.4. See [long instructions](#long-instructions) | Open |
 
-None is open. The notes below say what was found out before each was fixed, and what was done.
+Bug 14 is open. The notes below say what was found out before each was fixed, and what was done.
 
 ## 120 Hz
 
@@ -345,3 +346,17 @@ None but the first came back when the test was run again. Worth a look if it hap
 | `testRetryingAFailedReply` | The keyboard was there for the app, and the box had made room for it, but the simulator drew neither for 30 seconds. On the code of v0.3 |
 | `testSearchFiltersTheDrawer` | The button that ends the selection of chats could not be tapped, the last step of the test. In the run that released v0.3. It passed before and after that on the same code |
 | `testFirstOpen` | A minute of waiting before and after each step while the keyboard was up, as if the app did not come to rest, until the time was up. Nothing moved on the page, and the key was checked as it should be. On the code of v0.4. It passed in two other runs of v0.4, and a test of the full run may now take ten minutes |
+
+## Long instructions
+
+Bug 14, reported on 2 January 2027, after v0.4. Found in the code:
+
+- **Every letter goes into the settings of the whole app** (`InstructionFields.write`). All that reads them is drawn anew: the page, the chat and the sidebar below it. The chat then also counts the tokens of the instructions again,
+  which takes longer the longer they are (`Engine.overhead`).
+- **The field is a `TextField` of SwiftUI with `lineLimit(4...16)`** in a row of a list. It is measured as a whole for each letter, and then scrolls inside a list that scrolls as well.
+
+What the owner wants:
+
+1. Typing stays as fast in a long text as in a short one.
+2. No button for the full screen.
+3. While nobody types in it, the field has a fixed height. While someone does, it is as high as all of its text and grows along.

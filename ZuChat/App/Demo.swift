@@ -51,6 +51,14 @@ enum Demo {
         return ProcessInfo.processInfo.environment["ZUCHAT_OUT"].map { FileManager.default.fileExists(atPath: $0 + "/face.txt") } ?? false
     }
 
+    /// How often each clock asks to be called, and 0 when it stops. The tests see whether the screen could slow down.
+    static func rate(_ name: String, _ rate: Int) {
+        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"], name != "camera" else { return }
+        rates.append("\(Int(CACurrentMediaTime() * 1000)) \(name) \(rate)")
+        try? rates.joined(separator: "\n").write(toFile: folder + "/rates.txt", atomically: true, encoding: .utf8)
+    }
+    private static var rates: [String] = []
+
     private static var setPhase: (ScenePhase) -> Void = { _ in }
 
     /// What happened around a locked assistant, in order
@@ -163,6 +171,14 @@ enum Demo {
             Node(Message(role: .user, parts: [.text("What is this?"), .image(photo), Part(.document(url: notes, name: "notes.txt", mime: "text/plain"))])),
             Node(reply([.text("Three horizontal bands: teal, indigo and orange.")])),
         ], days: 0.2)
+
+        // To see what the length of a chat costs while the sidebar opens
+        if CommandLine.arguments.contains("--frames") {
+            func long(_ parts: Int) -> Message { reply([.text((1...parts).map { DemoTransport.long.replacing("#PART", with: "Part \($0)") }.joined(separator: "\n\n"))]) }
+            try save("One long reply", [Node(.user("Bread"))] + [Node(long(16))], days: 0.01)
+            try save("Three long replies", (0..<3).flatMap { _ in [Node(.user("Bread")), Node(long(16))] }, days: 0.02)
+            try save("Many short messages", (0..<60).flatMap { [Node(.user("Question \($0)")), Node(reply([.text("A short answer.")]))] }, days: 0.03)
+        }
 
         let thinking = Part(.reasoning(Reasoning("**Checking the formula**\nThe quadratic formula covers both roots.", createdAt: .now.addingTimeInterval(-9), finishedAt: .now.addingTimeInterval(-4.6))))
         var time = ToolCall(id: "a", name: "get_time_info", input: "{}", output: [.text(#"{"time":"10:30"}"#)])
@@ -287,7 +303,7 @@ private struct DemoTransport: Transport {
     }
 
     /// One part of a long reply, with a bit of everything
-    private static let long = """
+    fileprivate static let long = """
     # #PART: how bread rises
 
     Bread rises because *yeast* makes gas. There are **three** things to know, each with its own rules:

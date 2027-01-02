@@ -27,7 +27,7 @@ final class GhostView: UIView {
 
     /// Where the text cursor is in the window, while something is being typed
     var cursor: () -> CGPoint? = { nil }
-    private let clock = FrameClock()
+    private let clock = FrameClock("ghost")
     private var face = Face(.calm) { didSet { if face != oldValue { setNeedsDisplay() } } }
     private var lid = 1.0 { didSet { if lid != oldValue { setNeedsDisplay() } } }
     private var mood = Mood.calm { didSet { if mood != oldValue { setNeedsDisplay() } } }
@@ -59,18 +59,26 @@ final class GhostView: UIView {
 
     private func wake() {
         if isAwake, window != nil, !Self.isStill {
-            clock.start(rate: 60) { [weak self] in self?.tick($0) }
-            return
+            return run()
         }
         clock.stop()
         // Nothing takes it to the end of its way now
         if way != nil { arrive() }
     }
 
+    /// As often as what it does needs. Left alone for a while it stays as it is, and the screen can rest.
+    private func run() {
+        let isLively = idle < 1.5 || time < feelsUntil
+        if way == nil, idle > Self.patience, lid == 1, abs(sin(time * 1.9)) < 0.1 { return clock.stop() }
+        clock.start(rate: way != nil ? 120 : isLively ? 60 : 30) { [weak self] in self?.tick($0) }
+    }
+    private static let patience = 20.0
+
     // MARK: What it notices
 
     func typed(_ old: String, _ new: String) {
         idle = 0
+        defer { wake() }
         // Sent, or taken along to another chat
         guard !new.isEmpty else { return }
         if new.count < old.count {
@@ -83,7 +91,10 @@ final class GhostView: UIView {
     private func feel(_ mood: Mood, _ seconds: Double) { (feels, feelsUntil) = (mood, time + seconds) }
 
     /// Beams, ducks a little and is gone
-    func shootsUp(then done: @escaping () -> Void) { (way, wayTime, onGone) = (.up, 0, done) }
+    func shootsUp(then done: @escaping () -> Void) {
+        (way, wayTime, onGone) = (.up, 0, done)
+        wake()
+    }
 
     /// Looks sad as it floats away
     func floatsAway(then done: @escaping () -> Void) { (way, wayTime, onGone, face) = (.away, 0, done, Face(.sad)) }
@@ -91,6 +102,7 @@ final class GhostView: UIView {
     /// Back at its place
     func comes() {
         (way, alpha, transform, face, idle, feelsUntil) = (nil, 1, .identity, Face(.calm), 0, 0)
+        wake()
     }
 
     // MARK: Moving
@@ -114,6 +126,8 @@ final class GhostView: UIView {
         face.approach(goal, 1 - exp(-passed * 13))
         blink()
         move(passed)
+        // Not once it is gone, which stops it
+        if clock.isRunning { run() }
     }
 
     private func blink() {

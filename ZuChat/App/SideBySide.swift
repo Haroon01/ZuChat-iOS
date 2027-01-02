@@ -55,7 +55,7 @@ final class SheetController: UIViewController {
     var isMoving = false { didSet { round() } }
     /// The main screen gets out of focus as it leaves
     private let blur = BlurView()
-    private let clock = FrameClock()
+    private let clock = FrameClock("focus")
     private let edge = UIView()
     private let line = CAShapeLayer()
 
@@ -241,12 +241,14 @@ extension UISpringTimingParameters {
         let now = sheet?.visible ?? 0
         stop()
         origin = now
+        Smooth.begins(.sidebar)
         sheet?.beginFocus()
         sheet?.isMoving = true
         sheet?.place(now)
         sheet?.focus(now)
         #if DEBUG
         record()
+        meter.start()
         #endif
     }
 
@@ -265,12 +267,20 @@ extension UISpringTimingParameters {
         let end = open ? 1.0 : 0
         guard end != sheet.progress else {
             // Let go exactly at its end. It can also be on the way there still.
-            if animator?.state != .active { sheet.isMoving = false }
+            if animator?.state != .active {
+                sheet.isMoving = false
+                Smooth.rests(.sidebar)
+            }
             return
         }
         let now = sheet.visible, distance = end - now
         stop()
+        Smooth.begins(.sidebar)
         if !sheet.isMoving { sheet.beginFocus() }
+        #if DEBUG
+        meter.stop("finger.txt")
+        meter.start()
+        #endif
         sheet.isMoving = true
         sheet.place(now)
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: UISpringTimingParameters.arriving(speed: abs(distance) > 0.001 ? speed / distance : 0))
@@ -282,6 +292,7 @@ extension UISpringTimingParameters {
             sheet.focus(end)
             sheet.restFocus()
             sheet.isMoving = false
+            Smooth.rests(.sidebar)
         }
         animator.startAnimation()
         self.animator = animator
@@ -291,6 +302,7 @@ extension UISpringTimingParameters {
         Task {
             try? await Task.sleep(for: .seconds(0.9))
             write()
+            meter.stop("settle.txt")
         }
         #endif
     }
@@ -307,6 +319,7 @@ extension UISpringTimingParameters {
     /// And its corner radius there
     private var corners: [String] = []
     private var link: CADisplayLink?
+    private let meter = WorkMeter()
 
     private func record() {
         guard link == nil, ProcessInfo.processInfo.environment["ZUCHAT_OUT"] != nil else { return }

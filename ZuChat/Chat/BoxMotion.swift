@@ -167,8 +167,6 @@ import ZuChatCore
     /// Until a moment after a finger moved the box. iOS takes a swipe that begins at the cursor for a hold, and would show its menu.
     @ObservationIgnored private(set) var isSwiped = false
     @ObservationIgnored private var touches = 0
-    @ObservationIgnored private let clock = FrameClock()
-    /// iOS draws 120 times a second only for its own scrolling unless it is asked to
     func isTouched(_ on: Bool) {
         touches += 1
         isSwiped = true
@@ -179,7 +177,8 @@ import ZuChatCore
                 if own == touches { isSwiped = false }
             }
         }
-        if on { clock.start { _ in } } else { clock.stop() }
+        // It goes on by itself for a moment
+        if on { Smooth.begins(.box) } else { Smooth.runs(.box, for: 0.8) }
         #if DEBUG
         stage?.watch(on)
         if on { meter.start() } else {
@@ -295,8 +294,8 @@ struct ReachesUp: ViewModifier {
 }
 
 #if DEBUG
-/// For the tests: how long the app works on each frame while the box moves, in milliseconds
-@MainActor private final class WorkMeter {
+/// For the tests: how long the app works on each frame while something moves, in milliseconds
+@MainActor final class WorkMeter {
     private var observer: CFRunLoopObserver?
     private var begin = 0.0
     private var times: [Double] = []
@@ -316,15 +315,15 @@ struct ReachesUp: ViewModifier {
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
 
-    func stop() {
+    func stop(_ file: String = "work.txt") {
         guard let observer, let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
         CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes)
         self.observer = nil
         let sorted = times.sorted()
-        guard sorted.count > 10 else { return }
+        guard !sorted.isEmpty else { return }
         let text = String(format: "%d frames, middle %.1f ms, slowest tenth from %.1f ms, slowest %.1f ms, %d over 8.3 ms",
                           sorted.count, sorted[sorted.count / 2], sorted[sorted.count * 9 / 10], sorted[sorted.count - 1], sorted.count { $0 > 8.3 })
-        try? text.write(toFile: folder + "/work.txt", atomically: true, encoding: .utf8)
+        try? text.write(toFile: folder + "/" + file, atomically: true, encoding: .utf8)
     }
 }
 #endif

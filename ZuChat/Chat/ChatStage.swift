@@ -247,6 +247,7 @@ final class StageController: UIViewController {
             set(new)
             return scroll.arrived()
         }
+        Smooth.runs(.box, for: 0.8)
         let animator = UIViewPropertyAnimator(duration: 0, timingParameters: timing)
         animator.isInterruptible = true
         animator.addAnimations { self.set(new, glides: true) }
@@ -370,13 +371,14 @@ final class StageController: UIViewController {
             shot.center.y += way.y
         }
         move.addCompletion { [weak self] _ in if self?.flight?.shot === shot { self?.end() } }
+        Smooth.runs(.message, for: 0.9)
         move.startAnimation()
     }
 
     #if DEBUG
     private var frames: [String] = []
     private var filming: Task<Void, Never>?
-    private let camera = FrameClock()
+    private let camera = FrameClock("camera")
 
     /// Writes down for the tests what is on screen in each frame after a message was sent: the time, the top of the last message
     /// of the user, the top of the text field, where the chat is, and where it is going

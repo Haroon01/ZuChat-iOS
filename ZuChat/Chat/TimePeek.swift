@@ -10,6 +10,7 @@ import SwiftUI
     private static let limit = 130.0
 
     func pull(_ distance: Double) {
+        Smooth.begins(.times)
         // Heavier than the finger from the start, and more so the further it goes
         let new = Self.limit * (1 - 1 / (max(0, distance) * 0.9 / Self.limit + 1))
         var transaction = Transaction(animation: nil)
@@ -17,7 +18,10 @@ import SwiftUI
         withTransaction(transaction) { way = new }
     }
 
-    func end() { withAnimation(.spring(duration: 0.45, bounce: 0)) { way = 0 } }
+    func end() {
+        Smooth.runs(.times, for: 0.6)
+        withAnimation(.spring(duration: 0.45, bounce: 0)) { way = 0 }
+    }
 }
 
 struct Peeking: ViewModifier {

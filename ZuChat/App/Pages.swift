@@ -130,13 +130,16 @@ final class PageController: UINavigationController, UINavigationControllerDelega
         let way = pan.translation(in: view).x, speed = pan.velocity(in: view).x
         switch pan.state {
         case .began:
+            Smooth.begins(.page)
             pan.setTranslation(.zero, in: view)
             pull = PagePull(corner: corner) { [weak self] in self?.pull = nil }
             popViewController(animated: true)
         case .changed: pull?.move(way)
         case .ended:
+            Smooth.runs(.page, for: 0.8)
             pull?.settle(goes: way + speed * 0.18 > view.bounds.width / 2, speed: speed)
         case .cancelled, .failed:
+            Smooth.runs(.page, for: 0.8)
             pull?.settle(goes: false, speed: 0)
         default: break
         }

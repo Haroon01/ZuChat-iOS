@@ -98,7 +98,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     weak var host: UIView?
     weak var motion: BoxMotion?
     var onScroll: () -> Void = {}
-    private let clock = FrameClock()
+    private let clock = FrameClock("chat")
     private var rows: [RowStack.Places.Row] = []
     private var high = 0.0
 
@@ -274,7 +274,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         cover = new
         limit()
         if wasAtEnd, !isMoved, !waitsForBox, arrives < CACurrentMediaTime() { UIView.animate(withDuration: 0.25) { self.move(to: self.last) } }
-        look()
+        tick()
     }
 
     // MARK: Its rows
@@ -322,7 +322,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         }
         showAgain()
         load()
-        look()
+        tick()
     }
 
     private func load() {
@@ -385,6 +385,8 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     func scrollViewDidScroll(_ view: UIScrollView) {
         onScroll()
         guard isPlaced else { return }
+        let wasAtEnd = isAtEnd
+        defer { if isAtEnd, !wasAtEnd { tick() } }
         if isMoved {
             // A little way up is enough to read on in peace
             let isNear = contentOffset.y >= end - 40
@@ -409,6 +411,8 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
     private var grabbed = (y: 0.0, isAtEnd: false)
     /// What is written now comes in below the screen
     var hidesEnd: Bool { isPlaced && !isAtEnd && contentOffset.y + bounds.height - cover - raised < high - RowStack.bottom - 60 }
+
+    func scrollViewDidEndDragging(_ view: UIScrollView, willDecelerate decelerate: Bool) { tick() }
 
     func scrollViewWillEndDragging(_ view: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) { isFlicked = abs(velocity.y) > 0.3 }
 
@@ -436,13 +440,14 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         isAtEnd = false
         isSettling = false
         tick()
+        Smooth.runs(.chat, for: 0.6)
         #if DEBUG
         watch()
         #endif
     }
 
     #if DEBUG
-    private let camera = FrameClock()
+    private let camera = FrameClock("camera")
 
     /// For the tests: how far anything on screen above the finger moves, in any frame, while something opens or closes below it
     private func watch() {
@@ -509,6 +514,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
 
     func ride(_ new: Double, glides: Bool = false) {
         guard new != raised else { return }
+        defer { tick() }
         if glides { (waits, arrives) = (0, CACurrentMediaTime() + 0.5) }
         if isDecelerating, !isFlicked { stopRolling() }
         if glides, !isMoved, let goal = goal(raised: new) {
@@ -543,7 +549,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
 
     func arrived() {
         arrives = 0
-        look()
+        tick()
     }
 
     /// Where the chat belongs with the box at this height: with the sent message at the top, or at its end while something is written.
@@ -635,6 +641,7 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         tick()
     }
 
+    /// Something changed that may move the chat. The clock runs only for as long as it does.
     private func tick() {
         if isRunning || isSettling || isPinning { clock.start { [weak self] in self?.step($0) } } else { clock.stop() }
         look()
@@ -642,15 +649,14 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
 
     private func step(_ seconds: Double) {
         guard isPlaced, !isMoved, !waitsForBox, arrives < CACurrentMediaTime() else { return }
-        guard let goal = pin != nil ? (isPinning ? pinGoal : nil) : isAtEnd ? end : nil else { return }
+        guard let goal = pin != nil ? (isPinning ? pinGoal : nil) : isAtEnd ? end : nil else { return clock.stop() }
         if abs(contentOffset.y - y) > 1.5 { y = contentOffset.y }
         let gap = goal - y
         if abs(gap) < 0.4 {
             if gap != 0 { move(to: goal) }
-            if isPinning {
-                isPinning = false
-                tick()
-            }
+            isPinning = false
+            clock.stop()
+            look()
         } else { move(to: y + gap * (1 - exp(-seconds * 9))) }
     }
 

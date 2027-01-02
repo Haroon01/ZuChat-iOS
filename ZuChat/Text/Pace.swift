@@ -16,7 +16,7 @@ import SwiftUI
     @ObservationIgnored private var letters = 0.0
     @ObservationIgnored private var speed = 60.0
     @ObservationIgnored private var fading = 0.0
-    @ObservationIgnored private let clock = FrameClock()
+    @ObservationIgnored private let clock = FrameClock("letters")
 
     /// Text already long when it is first seen, as in a chat opened during a reply, is shown at once
     private static let head = 300
@@ -36,7 +36,7 @@ import SwiftUI
         self.isWriting = isWriting
         target = text
         show()
-        clock.start { [weak self] in self?.step($0) }
+        run()
     }
 
     func stop() {
@@ -46,8 +46,12 @@ import SwiftUI
         tail = 0
     }
 
+    /// The letters fade in well at this rate. While they also move the chat, that asks for more.
+    private func run() { clock.start(rate: isUnseen() ? 30 : 60) { [weak self] in self?.step($0) } }
+
     private func step(_ seconds: Double) {
         let left = target.utf8.count - end
+        if left > 0 { run() }
         if left > 0, isUnseen() {
             // Now and then is enough: each time, the whole reply is laid out again
             waited += seconds
@@ -83,31 +87,4 @@ import SwiftUI
         let text = String(target[..<target.utf8.index(target.startIndex, offsetBy: end)])
         if text != shown { shown = text }
     }
-}
-
-/// Calls back before each frame until it is stopped
-@MainActor final class FrameClock {
-    private final class Target: NSObject {
-        var onFrame: (Double) -> Void = { _ in }
-        @objc func frame(_ link: CADisplayLink) { onFrame(min(link.targetTimestamp - link.timestamp, 0.05)) }
-    }
-
-    private let target = Target()
-    private var link: CADisplayLink?
-
-    func start(rate: Float = 120, _ onFrame: @escaping (Double) -> Void) {
-        target.onFrame = onFrame
-        guard link == nil else { return }
-        let link = CADisplayLink(target: target, selector: #selector(Target.frame))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, rate / 2), maximum: rate, preferred: rate)
-        link.add(to: .main, forMode: .common)
-        self.link = link
-    }
-
-    func stop() {
-        link?.invalidate()
-        link = nil
-    }
-
-    isolated deinit { link?.invalidate() }
 }

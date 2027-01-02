@@ -419,7 +419,8 @@ struct TypingDots: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
-        TimelineView(.animation(paused: isStill)) { time in
+        // They only fade slowly
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill)) { time in
             let t = time.date.timeIntervalSinceReferenceDate
             HStack(spacing: Bubble.dotGap) {
                 ForEach(0..<3) { index in

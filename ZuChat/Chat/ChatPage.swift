@@ -12,9 +12,11 @@ struct ChatPage: View {
         ChatStage(session: session, motion: motion)
             .ignoresSafeArea()
             .background {
-                Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                    if frame.height > 0 { app.peek.visible = frame.minY...(frame.maxY - 106) }
-                }
+                // Only up and down, as the sidebar moves it sideways in every frame
+                Color.clear.onGeometryChange(for: ClosedRange<Double>.self) { space in
+                    let frame = space.frame(in: .global)
+                    return frame.minY...max(frame.minY, frame.maxY - 106)
+                } action: { if $0.upperBound > $0.lowerBound { app.peek.visible = $0 } }
             }
             .background { ChatBackground(assistant: assistant).ignoresSafeArea() }
             .navigationBarTitleDisplayMode(.inline)

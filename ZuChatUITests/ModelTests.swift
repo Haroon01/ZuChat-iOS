@@ -180,6 +180,10 @@ final class ModelTests: Walk {
         Thread.sleep(forTimeInterval: 0.5)
         picture("models 11 scrolled")
         XCTAssertLessThan(claude.exists ? claude.frame.minY : -1000, top - 50, "The logos did not move")
+        // The same finger moves the sheet as soon as the logos end, which do not spring back first
+        func places(_ which: String) -> [Double] { (written("logos.txt") ?? "").split(separator: "\n").filter { $0.hasPrefix(which) }.compactMap { Double($0.dropFirst(which.count + 1)) } }
+        XCTAssertGreaterThan(places("sheet").last ?? 0, 20, "The finger was not handed on at the end of the logos")
+        XCTAssertEqual(places("logos").max() ?? -1, places("logos").last ?? -2, accuracy: 1, "The logos went beyond their end and back")
         for _ in 0..<3 { drag(bar.exists ? min(bar.frame.minY - 30, low) : low, high) }
         picture("models 12 at the end")
         XCTAssertLessThan(bar.frame.minY, low - 60, "At the end of the logos the sheet does not move")

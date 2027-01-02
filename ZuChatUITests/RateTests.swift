@@ -109,26 +109,52 @@ final class RateTests: Walk {
         XCTAssertEqual(asked(), [:])
     }
 
-    /// Opens the list slowly over chats of different lengths, and prints how long the app works on each frame
+    /// How many frames took longer than 120 in a second allow. On a slow simulator one or two can.
+    private func slow(_ file: String, _ text: String, line: UInt = #line) {
+        let work = written(file) ?? "nothing", numbers = work.split(whereSeparator: { !$0.isNumber && $0 != "." }).compactMap { Double($0) }
+        print("WORK \(text): \(work)")
+        guard numbers.count >= 5 else { return XCTFail("\(text): nothing was measured", line: line) }
+        XCTAssertGreaterThan(numbers[0], 60, "\(text): hardly any frames", line: line)
+        XCTAssertLessThan(numbers[4], numbers[0] * 0.05, "\(text): too many slow frames", line: line)
+    }
+
+    /// Opens the list slowly over chats of different lengths, which must not make it slower
     @MainActor func testWorkWhileTheListOpens() {
         start("--light", "--frames")
-        for chat in ["", "", "Many short messages", "One long reply", "Three long replies"] {
-            if chat.isEmpty { app.buttons["New conversation"].tap() } else {
+        for chat in ["", "One long reply", "Three long replies"] {
+            if !chat.isEmpty {
                 openDrawer()
                 tap(chat)
             }
             Thread.sleep(forTimeInterval: 3)
-            if !chat.isEmpty { picture("use 90 \(chat)") }
             for turn in 1...2 {
                 for name in ["finger.txt", "settle.txt"] { forget(name) }
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.35))
                 from.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.35)), withVelocity: 200, thenHoldForDuration: 0.05)
-                print("WORK \(chat.isEmpty ? "empty" : chat) \(turn), finger: \(written("finger.txt") ?? "nothing")")
-                print("WORK \(chat.isEmpty ? "empty" : chat) \(turn), settle: \(written("settle.txt") ?? "nothing")")
+                slow("finger.txt", "\(chat.isEmpty ? "empty" : chat) \(turn), finger")
+                slow("settle.txt", "\(chat.isEmpty ? "empty" : chat) \(turn), settle")
                 XCTAssertTrue(app.buttons["Statistics"].waitForExistence(timeout: 5))
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
                 Thread.sleep(forTimeInterval: 1.5)
             }
+        }
+    }
+
+    /// A page that is swiped back slowly
+    @MainActor func testWorkWhileAPageGoes() {
+        start("--light")
+        openDrawer()
+        tap("Settings")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        tap("Appearance")
+        XCTAssertTrue(app.navigationBars["Appearance"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        for page in ["Appearance", "Settings"] {
+            forget("page.txt")
+            swipe((0.15, 0.6), (0.9, 0.6), at: 200)
+            slow("page.txt", "\(page) goes")
+            XCTAssertTrue(app.navigationBars[page].waitForNonExistence(timeout: 5), "\(page) did not go")
+            Thread.sleep(forTimeInterval: 1)
         }
     }
 }

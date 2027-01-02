@@ -173,9 +173,10 @@ final class SheetController: UIViewController {
         CATransaction.commit()
     }
 
-    func place(_ progress: Double) {
+    /// Under a finger it only slides, see `slide`
+    func place(_ progress: Double, slides: Bool = false) {
         self.progress = progress
-        carrier.transform = CGAffineTransform(translationX: width * progress, y: 0)
+        if slides { carrier.slide(width * progress) } else { carrier.transform = CGAffineTransform(translationX: width * progress, y: 0) }
         shade.alpha = progress * (isDark ? 0.099 : 0.033)
         edge.alpha = min(1, progress * 4)
     }
@@ -254,7 +255,7 @@ extension UISpringTimingParameters {
 
     func move(_ distance: Double) {
         let new = min(max(origin + distance, 0), 1)
-        sheet?.place(new)
+        sheet?.place(new, slides: true)
         sheet?.focus(new)
     }
 
@@ -268,6 +269,9 @@ extension UISpringTimingParameters {
         guard end != sheet.progress else {
             // Let go exactly at its end. It can also be on the way there still.
             if animator?.state != .active {
+                // So that what is in it knows where it is: the same place again would say nothing
+                sheet.place(end == 0 ? 0.001 : 0.999, slides: true)
+                sheet.place(end)
                 sheet.isMoving = false
                 Smooth.rests(.sidebar)
             }

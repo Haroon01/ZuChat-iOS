@@ -51,6 +51,16 @@ What the app works on each frame under the finger was measured on a simulator of
 
 So there are probably two causes: nothing asks for 120 Hz, and long replies cost extra.
 
+**The second cause was found on 2 January 2027.** `UIView.transform` tells every SwiftUI view inside that it moved, in each frame, and a long reply has thousands of them. Three ways to move the sheet were measured on one simulator (branch `sidebar-work`), frames drawn under the finger over three long replies, two swipes each:
+
+| How it is moved | Frames | Of them over 8.3 ms |
+|---|---|---|
+| `UIView.transform`, as it was | 27, 43 | 9, 13 |
+| The transform of its layer | 302, 250 | 0, 2 |
+| An animator that is paused and moved by hand | 282, 279 | 0, 1 |
+
+The layer is the simplest, so under a finger the sheet and the pages only `slide` (`Smooth.swift`), and `transform` is set once when the finger is gone. `RateTests` fails when more than one frame in twenty takes too long.
+
 To tell them apart on the iPhone: swipe over an empty new chat. If it is as rough there, the length is not the only cause.
 
 ### What moves without asking for 120 Hz

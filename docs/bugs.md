@@ -14,7 +14,7 @@ Reported on the finished build after v0.1.
 | 8 | A chat, message box | Swiping the box up to make it larger, or down to make it smaller, makes the messages behind it jump a little. They should not move at all. Reported on v0.3. See [the chat behind the box](#the-chat-behind-the-box) | Open |
 | 9 | Opening a locked assistant | Face ID comes straight over the list of assistants. Once it is done, a padlock covers the whole screen for about a second and then goes. The padlock should come first, and open when Face ID is done. Reported on v0.3. See [opening a locked assistant](#opening-a-locked-assistant) | Open |
 | 10 | Sidebar, after the settings | Back from the settings, the sidebar is closed: the whole chat stays blurred on its way, and the blur then goes all at once. It should be gone after the first quarter of the way, as it is without a visit to the settings. Reported on v0.3. It does not happen every time. See [the blur after the settings](#the-blur-after-the-settings) | Open, to look into |
-| 11 | Settings, Assistants, deleting one | After the delete is confirmed the app seems to be busy for a while, and nothing shows it. The row's chevron should turn into the spinner of iOS, and more assistants should be deletable meanwhile, without waiting for the one before. See [deleting an assistant](#deleting-an-assistant) | Open |
+| 11 | Settings, Assistants, deleting one | After the delete is confirmed the app seems to be busy for a while, and nothing shows it. The row should go at once and the deleting happen in the background, so that several can be deleted one after another. See [deleting an assistant](#deleting-an-assistant) | Open |
 
 Bugs 6 to 11 are open.
 
@@ -200,12 +200,16 @@ What was seen: in Settings, Assistants, a swipe on an assistant and then Delete.
 
 ### What the owner wants
 
-1. The small chevron of that row turns into the native spinner of iOS (`ProgressView`), so that it is known that something is happening.
-2. If possible, deletes run alongside: the owner can go on swiping and mark more assistants for deletion without waiting for one to finish.
+1. The delete runs on a background thread.
+2. The assistant swipes away and disappears at once.
+3. The deleting goes on in the background.
+4. Deletes stack, so that the owner can swipe several away quickly and get back to what they were doing.
+
+This replaces the first idea, a spinner in place of the row's chevron. No spinner and no other sign of progress is wanted.
 
 Decided by the owner, when asked:
 
-- **Each delete keeps its confirmation** ("Delete “name”? Its chats and memories are deleted too. This cannot be undone."). No selection mode and no deleting without asking. So: swipe, Delete, confirm, the row spins, on to the next.
+- **Each delete keeps its confirmation** ("Delete “name”? Its chats and memories are deleted too. This cannot be undone."). No selection mode and no deleting without asking. So: swipe, Delete, confirm, the row is gone, on to the next.
 - **Only assistants.** Deleting memories, files, chats and other things stays as it is.
 - **A delete that was cut short is finished silently** at the next launch, when the app was closed, or ended by iOS, while it was under way. It was confirmed already.
 
@@ -213,7 +217,7 @@ Decided by the owner, when asked:
 
 Read from the code, not measured or seen on an iPhone.
 
-The button of the alert in `AssistantsPage` calls `Engine.deleteAssistant`, which does all the work at once on the main actor. So the app is not just silent, it is frozen: **a spinner added to today's code would not appear or turn.** The work has to leave the main actor first.
+The button of the alert in `AssistantsPage` calls `Engine.deleteAssistant`, which does all the work at once on the main actor. So the app is frozen until it is done. The row can only go at once, and the next one be swiped, once the work has left the main actor.
 
 `Store.deleteAssistantData` deletes the chats one by one with `Store.deleteChat`, and each of them:
 
@@ -225,21 +229,12 @@ The time therefore grows with the assistant's chats and files, and also with eve
 
 The delay is taken to be the one after the confirmation. If something is also slow between the swipe's Delete and the alert (a locked assistant asks for Face ID there), that is another matter ([bug 9](#opening-a-locked-assistant)).
 
-### The row
-
-- The chevron is the one `NavigationLink` draws itself, and it cannot simply be swapped. Either it is hidden (see whether SwiftUI's `navigationLinkIndicatorVisibility` does it here) or the row draws its own. The other rows must look and behave as before, also while they are pressed.
-- The spinner stands where the chevron was, and nothing else in the row moves.
-- While a row spins it cannot be opened, swiped, held for its menu, duplicated or moved.
-- The other rows stay fully usable, and the page can be scrolled, searched, filtered and left. Back on the page, rows still being deleted still spin.
-- When it is done the row goes with an animation. It must not close a swipe or an alert that is open on another row.
-- For VoiceOver the row says that it is being deleted.
-
 ### Behind it
 
 A proposal; whoever builds it may find a better way.
 
-- The engine keeps which assistants are being deleted, observable, so that the state outlives the page.
-- One queue does the deletes, one after another, off the main actor. That is the parallel part the owner needs: any number can be marked, and nothing waits on screen. Running them really at once gains little, as `Database` has one connection and calls take turns.
+- At the confirmation, on the main actor: stop its replies, move to another assistant if needed, and take it out of everything that is shown. None of this waits for the database.
+- One queue then does the deleting, one after another, off the main actor. Running them really at once gains little, as `Database` has one connection and calls take turns.
 - `Database`'s lock also makes the main actor wait when it reads during a delete (`reload`, opening a chat). No transaction may span a whole assistant; the app has to stay smooth meanwhile.
 - Which ones are waiting is written down before the work starts, and read at launch. Running a delete again after half of it was done must work.
 
@@ -247,16 +242,16 @@ A proposal; whoever builds it may find a better way.
 
 - **The last assistant.** `actions` offers Delete while there are more than one. Those waiting to be deleted no longer count, or all of them can be deleted.
 - **The open or chosen assistant.** Today the app moves to a new chat of another one after the delete. That has to happen at the confirmation, and not to an assistant that is also waiting, nor to one that asks for Face ID.
-- **Elsewhere in the app.** One that is waiting should be gone from the assistants sheet, the drawer, the starters under Chats and moving a chat, so that nothing new is made for it. Only this page shows it, spinning.
+- **Gone everywhere:** this page, the assistants sheet, the drawer, the starters under Chats, moving a chat, and search results with its chats.
 - **Replies and memories.** Replies being written for it are stopped at the confirmation, as now. A memory consolidation under way (`MemoryKeeper`) must not write memories back after they are deleted.
 - **Other work on the same data:** `deleteExpired`, temporary chats, backups and restoring. A backup made meanwhile should not bring back half an assistant.
-- **A failure.** `deleteAssistant` now removes the assistant from the settings even if deleting its data failed. Instead the spinner turns back into the chevron, the assistant stays and the alert says what went wrong. The queue goes on with the next one.
+- **A failure.** `deleteAssistant` now removes the assistant from the settings even if deleting its data failed. Instead the assistant comes back and an alert says what went wrong, on whatever page the owner is by then. Some of its chats may be gone. The queue goes on with the next one.
 - **Staying awake.** If the app goes to the background, ask iOS for the time to finish. What is left is done at the next launch.
 
 ### Tests
 
 - Core (`swift test --package-path Core`): several deletes queued, the last assistant kept, a delete finished after a restart, a failing one, the chosen assistant being deleted.
-- A screen test: delete one with many chats, see the spinner, delete a second one meanwhile. The demo data is too small to show the spinner for long, so it needs a way to make a delete slow.
+- A screen test: delete one with many chats, see the row gone at once, delete a second one and leave the page meanwhile. The demo data is too small for a delete to take long, so it needs a way to make one slow.
 - Try it on the iPhone with an assistant that has many chats and files.
 
 ## Seen once in a test, cause not known

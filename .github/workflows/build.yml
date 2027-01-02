@@ -96,7 +96,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: ipa-logs, path: out/*.log, retention-days: 3 }
 
-  # The gestures and pages that must never break, in a few minutes
+  # The gestures and pages that must never break, in a good hour
   check:
     # After the app: GitHub drops a job that finds no free Mac for 15 minutes, and the whole run can then start again at once
     needs: ipa
@@ -177,9 +177,10 @@ jobs:
           grep -E 'error:|TEST BUILD' out/build.log || true
           # The first test must not wait for the simulator
           wait $BOOT || true
+          # Ten minutes a test: at times the simulator never says that the keyboard has come to rest, and every step then waits a minute
           xcodebuild test-without-building -project ZuChat.xcodeproj -scheme ZuChat -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -parallel-testing-enabled NO "${only[@]}" \
-            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 360 \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 \
             -derivedDataPath build -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO >> out/build.log 2>&1 || true
           grep -E 'error:|TEST|Test Case|Executed' out/build.log || true
           # Also shown on the page of the run

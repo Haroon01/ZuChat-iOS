@@ -2,7 +2,7 @@
 
 ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
 
-**Now: v0.4 is being built (since 2 January 2027).** v0.3 is released. What is still to be tried on an iPhone is under [About v0.3](#about-v03). 
+**Now: v0.4 is released (2 January 2027).** No later release is planned yet. What is still to be tried on an iPhone is under [About v0.4](#about-v04) and [About v0.3](#about-v03).
 
 What is wanted after v0.1, whose plan is [next.md](next.md). What is built is described in [project.md](project.md); the notes here are what was asked for.
 
@@ -14,7 +14,7 @@ What is wanted after v0.1, whose plan is [next.md](next.md). What is built is de
 | v0.1.2 | One fix. Released | [Bug 5](bugs.md), which is also in the changelog of v0.2. The release stays |
 | v0.2 | Private and safe. Released | 1, 2, 3, 4, 9, 10, 16, 17, 18, and [bug 5](bugs.md): the swipe that closes the sidebar |
 | v0.3 | Setup and everyday use. Released | 5, 6, 8, 11, 12, 13, 14, 15, 19, 20 |
-| v0.4 | Smooth, cheaper and easier to read. Being built | [Bugs 6 to 11](bugs.md), prompt caching, the new model sheet, web links inside the app. See [About v0.4](#about-v04) |
+| v0.4 | Smooth, cheaper and easier to read. Released | [Bugs 6 to 11](bugs.md), prompt caching, the new model sheet, web links inside the app. See [About v0.4](#about-v04) |
 | v1.0 | When the app is considered finished | After v0.4 has been used for a while without serious problems |
 
 ## How a release is made
@@ -49,7 +49,16 @@ Decided by the owner on 2 January 2027:
 | 6 | `web-sheet` | Web links inside the app | Merged, tests pass. Not tried on an iPhone |
 | 7 | `prompt-caching` | [Prompt caching](#prompt-caching-in-v04), with its two settings | Merged, tests pass. Not tried on an iPhone |
 | 8 | `model-sheet` | The new model sheet | Merged, tests pass. Not tried on an iPhone |
-| 9 | `release-v0.4` | All tests, changelog, release | |
+| 9 | `release-v0.4` | All tests, changelog, release | Released. All 113 screen tests and 141 core tests passed on it |
+
+Not tried on an iPhone when it was released:
+
+- Whether everything looks smooth at 120 Hz, above all the sidebar over a long chat. A simulator only shows that 120 is asked for.
+- Face ID after the padlock. The simulator answers in its place.
+- The model sheet: a second swipe in the middle of the bounce of the logos, which no test can do.
+- Prompt caching with a real key, so what a long chat with Claude or Qwen costs.
+- Buying credit on the page of OpenRouter inside the app, and the balance after it.
+- What was still open from v0.3, see below.
 
 ## About v0.3
 

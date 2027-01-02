@@ -1,0 +1,112 @@
+import XCTest
+
+/// Web pages open in a sheet of the app. What is on them does not matter, and they can stay empty without a connection.
+final class WebTests: Walk {
+    private var steps: [String] { ((try? String(contentsOf: Self.out.appending(path: "web.txt"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
+
+    private var opened: [String] { steps.filter { $0.hasPrefix("opens ") }.map { String($0.dropFirst(6)) } }
+
+    @MainActor private var done: XCUIElement { app.buttons.matching(NSPredicate(format: "label == 'Done' OR label == 'Close'")).firstMatch }
+
+    /// Opens a page, and closes it again with its button or a finger
+    @MainActor private func visit(_ address: String, pulls: Bool = false, line: UInt = #line, by open: () -> Void) {
+        let before = opened.count, balances = steps.filter { $0 == "balance" }.count
+        open()
+        XCTAssertTrue(done.waitForExistence(timeout: 20), "\(address) has no button to close it", line: line)
+        XCTAssertEqual(Array(opened.dropFirst(before)), [address], line: line)
+        XCTAssertEqual(app.state, .runningForeground, "\(address) left the app", line: line)
+        picture("web \(address.replacing("/", with: " "))")
+        if pulls {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.085)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)), withVelocity: .fast, thenHoldForDuration: 0)
+        } else { done.tap() }
+        XCTAssertTrue(done.waitForNonExistence(timeout: 10), "\(address) did not close", line: line)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(steps.filter { $0 == "closes" }.count, opened.count, "Closing \(address) went unnoticed", line: line)
+        XCTAssertGreaterThan(steps.filter { $0 == "balance" }.count, balances, "The balance was not read again", line: line)
+    }
+
+    @MainActor func testPagesOfTheSettings() {
+        forget("web.txt")
+        start("--light", "--broke")
+        visit("https://openrouter.ai/settings/credits") { tap("Add Credits") }
+        XCTAssertTrue(app.buttons["Add Credits"].isHittable, "It is not back at the chat")
+        openDrawer()
+        tap("Settings")
+        tap("OpenRouter")
+        visit("https://openrouter.ai/settings/keys", pulls: true) { tap("Manage Keys") }
+        visit("https://openrouter.ai/settings/credits") { tap("Credit") }
+        XCTAssertTrue(app.navigationBars["OpenRouter"].isHittable)
+        back()
+        tap("About")
+        visit("https://github.com/Haroon01/ZuChat-iOS") { tap("GitHub") }
+        visit("https://github.com/Haroon01/ZuChat-iOS/blob/master/LICENSE") { tap("Licence") }
+        XCTAssertTrue(app.navigationBars["About"].isHittable)
+    }
+
+    @MainActor func testTheKeyAtTheFirstOpen() {
+        forget("web.txt")
+        launch(["--fresh", "--light"])
+        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 30))
+        tap("Get Started")
+        visit("https://openrouter.ai/settings/keys") { tap("Get a key") }
+        XCTAssertTrue(app.secureTextFields["API Key"].isHittable)
+    }
+
+    /// In a message, in the list of its sources, and where its text is selected
+    @MainActor func testLinksInAChat() {
+        forget("web.txt")
+        start("--dark", "--links")
+        openDrawer()
+        tap("A reply with sources")
+        Thread.sleep(forTimeInterval: 2)
+        let link = app.links["this page"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5), "There is no link")
+        visit("https://example.com/bread") { link.tap() }
+        tap("2 Citations")
+        visit("https://example.com/flour") { tap("2. Flour") }
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The words'")).firstMatch.press(forDuration: 1)
+        tap("Select and Copy")
+        Thread.sleep(forTimeInterval: 1)
+        let word = app.textViews.links["this page"]
+        XCTAssertTrue(word.waitForExistence(timeout: 5), "There is no link in the text to select")
+        visit("https://example.com/bread") { word.tap() }
+        // An address that is not one of the web is left to iOS
+        let mail = app.links["a letter"]
+        if mail.exists { mail.tap() }
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(opened.contains { $0.hasPrefix("mailto") })
+        app.activate()
+    }
+
+    /// The curtain of a private assistant lies over the page too, and it goes when another assistant is used
+    @MainActor func testAPageUnderTheCurtain() {
+        let face = Self.out.appending(path: "face.txt")
+        try? "yes".write(to: face, atomically: true, encoding: .utf8)
+        forget("web.txt")
+        start("--light", "--private", "--faceless", "--impatient", "--broke")
+        openDrawer()
+        app.buttons["assistant"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Assistants"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Diary'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hidden rainfall'")).firstMatch.waitForExistence(timeout: 8))
+        tap("New conversation")
+        Thread.sleep(forTimeInterval: 1)
+        tap("Add Credits")
+        XCTAssertTrue(done.waitForExistence(timeout: 20))
+        forget("face.txt")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        let other = app.buttons["Use Another Assistant"]
+        XCTAssertTrue(other.waitForExistence(timeout: 8), "It is still open")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(other.isHittable, "The page lies over the curtain")
+        XCTAssertFalse(done.isHittable, "The page lies over the curtain")
+        picture("web under the curtain")
+        other.tap()
+        XCTAssertTrue(other.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5), "The page of the private chat is still there")
+        XCTAssertTrue(app.buttons["Conversation list"].isHittable)
+    }
+}

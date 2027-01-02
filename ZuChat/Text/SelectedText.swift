@@ -62,6 +62,12 @@ final class SelectView: UITextView, UITextViewDelegate, UIEditMenuInteractionDel
         return UIMenu(children: [UIAction(title: "Quote", image: UIImage(systemName: "text.quote")) { _ in onQuote(text) }] + suggested)
     }
 
+    /// A link opens in the sheet of the app, as those in other messages
+    func textView(_ view: UITextView, primaryActionFor item: UITextItem, defaultAction: UIAction) -> UIAction? {
+        guard case .link(let url) = item.content else { return defaultAction }
+        return UIAction { _ in WebSheet.open(url) }
+    }
+
     func textView(_ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? { menu(suggestedActions) }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? { menu(suggestedActions) }

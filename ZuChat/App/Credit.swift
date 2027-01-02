@@ -40,6 +40,9 @@ import ZuChatCore
     func update(now: Bool = false) async {
         let key = engine.settings.apiKey
         if key != self.key { (self.key, answer, date) = (key, nil, .distantPast) }
+        #if DEBUG
+        if now { Demo.step("balance", in: "web.txt") }
+        #endif
         guard !key.isBlank, now || date.timeIntervalSinceNow < -120 else { return judge() }
         do {
             let amount = try await engine.client.balance()

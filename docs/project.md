@@ -94,6 +94,9 @@ always needs a line that is there already, so the model cannot begin lists of it
 The first open (`WelcomeView`) is for an app with no key and no chats. `Settings.isWelcomed` is nil until `AppModel` has looked, false while it goes on and true ever after, also after a restored backup.
 Its pages are the parts of the settings: `KeyCheck`, `ModelSections` and `InstructionFields`.
 
+Web pages open in a sheet of the app (`WebSheet`), never in Safari. `ThemeReader` gives its `openURL` to all views, so `Link` and `openURL` need nothing more; UIKit calls `WebSheet.open`.
+Addresses that are not http or https are left to iOS. The sheet closes with the chat it was opened from, and the balance is read again after it.
+
 What went wrong is an alert (`AppModel.say`) and what worked is a tap in the hand (`AppModel.confirm`). The app only asks before
 something is lost that cannot be brought back.
 

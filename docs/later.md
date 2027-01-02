@@ -48,7 +48,7 @@ Decided by the owner on 2 January 2027:
 | 5 | `high-frame-rate` | 120 Hz where things move, nothing at rest (bug 6) | Merged, tests pass. A simulator only shows that 120 is asked for, so how it looks has to be seen on an iPhone |
 | 6 | `web-sheet` | Web links inside the app | Merged, tests pass. Not tried on an iPhone |
 | 7 | `prompt-caching` | [Prompt caching](#prompt-caching-in-v04), with its two settings | Merged, tests pass. Not tried on an iPhone |
-| 8 | `model-sheet` | The new model sheet | |
+| 8 | `model-sheet` | The new model sheet | Merged, tests pass. Not tried on an iPhone |
 | 9 | `release-v0.4` | All tests, changelog, release | |
 
 ## About v0.3

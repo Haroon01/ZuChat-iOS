@@ -400,6 +400,31 @@ final class StageController: UIViewController {
     }
     #endif
 
+    #if DEBUG
+    private var watched: [String] = []
+    private var watching: Task<Void, Never>?
+
+    /// For the tests: in each frame from when a finger takes the box until it is at rest again, the room the chat leaves for the box,
+    /// where the chat is, and how far the box reaches over it
+    func watch(_ on: Bool) {
+        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+        watching?.cancel()
+        if on {
+            watched = []
+            return camera.start { [weak self] _ in
+                guard let self, let shown = scroll.layer.presentation() else { return }
+                watched.append(String(format: "%.1f %.1f %.2f", cover, shown.bounds.origin.y, motion.stretch))
+            }
+        }
+        watching = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            camera.stop()
+            try? watched.joined(separator: "\n").write(toFile: folder + "/steady.txt", atomically: true, encoding: .utf8)
+        }
+    }
+    #endif
+
     private static let spring = (mass: 1.0, stiffness: 190.0, damping: 23.0)
 
     /// The message itself takes over

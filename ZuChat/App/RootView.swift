@@ -121,6 +121,10 @@ private struct Home: View {
 
     private func ended(_ speed: Double) {
         app.isSliding = false
+        #if DEBUG
+        // Stays where the finger left it, for a picture
+        if CommandLine.arguments.contains("--held") { return }
+        #endif
         // A quarter of the way is enough to close the list: a short or slow swipe sprang back, as if it had not been noticed
         let open = slide.progress + speed * 0.18 / width > (app.isDrawerOpen ? 0.75 : 0.5), isNew = open != app.isDrawerOpen
         settle(open, speed: speed / width)

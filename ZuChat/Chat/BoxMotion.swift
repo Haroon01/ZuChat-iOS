@@ -181,6 +181,7 @@ import ZuChatCore
         }
         if on { clock.start { _ in } } else { clock.stop() }
         #if DEBUG
+        stage?.watch(on)
         if on { meter.start() } else {
             Task {
                 try? await Task.sleep(for: .seconds(0.8))

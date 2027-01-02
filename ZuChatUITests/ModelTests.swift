@@ -80,6 +80,7 @@ final class ModelTests: Walk {
         XCTAssertEqual(previous.value as? String, "3 models, open")
         XCTAssertEqual(previous.frame.minY, place, accuracy: 2, "The title moved away from the finger")
         XCTAssertTrue(old.frame.minY >= previous.frame.maxY - 1 && old.frame.maxY <= media.frame.minY + 1, "The models are not under their title")
+        picture("models 18b open")
         // Chosen there, it shows everything there, and nothing comes in above it. What was under the model before is gone, so it may move up.
         let row = old.frame.minY
         old.tap()
@@ -328,7 +329,9 @@ final class ModelTests: Walk {
         }
 
         // One from further down takes the eighth place while the card is closed
-        tap("Moonshot AI")
+        let moonshot = app.buttons["Moonshot AI"].firstMatch
+        for _ in 0..<8 where !(moonshot.exists && moonshot.isHittable && moonshot.frame.maxY < bar.frame.minY) { drag(low, low - 90) }
+        moonshot.tap()
         XCTAssertTrue(app.buttons["Moonshot AI"].firstMatch.isSelected)
         bar.tap()
         XCTAssertTrue(app.buttons["Show all"].waitForExistence(timeout: 3))

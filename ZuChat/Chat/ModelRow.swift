@@ -37,8 +37,7 @@ struct ModelRow: View {
             .accessibilityAddTraits(isChosen ? .isSelected : [])
             if isChosen { more.transition(.opacity) }
         }
-        .onAppear { engine.uptime.appeared(model) }
-        .onDisappear { engine.uptime.disappeared(model) }
+        .modifier(Seen(isLazy: showsIcon) { if $0 { engine.uptime.appeared(model) } else { engine.uptime.disappeared(model) } })
     }
 
     /// What it can do, whether it is a favourite, and how hard it thinks
@@ -78,6 +77,16 @@ struct ModelRow: View {
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
+    }
+}
+
+/// Says when a row can be seen. The long lists only make the rows near the screen; under a company all are there.
+private struct Seen: ViewModifier {
+    let isLazy: Bool
+    let onChange: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        if isLazy { content.onAppear { onChange(true) }.onDisappear { onChange(false) } } else { content.onScrollVisibilityChange(threshold: 0.1, onChange).onDisappear { onChange(false) } }
     }
 }
 

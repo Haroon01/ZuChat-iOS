@@ -190,7 +190,8 @@ struct ModelPicker: View {
     /// What is not among the main models, folded up
     private func groups(_ folder: ModelFolder, _ chosen: Model?) -> some View {
         let starred = Set(favourites.map(\.slug)), first = folder.groups.first?.kind
-        return LazyVStack(spacing: 0) {
+        // Not a lazy one: inside another stack it changes the place of the sheet when it grows
+        return VStack(spacing: 0) {
             ForEach(folder.groups) { group in
                 let isOpen = opened.contains(group.kind)
                 if group.kind != first { ModelLine() }
@@ -227,14 +228,14 @@ struct ModelPicker: View {
 
     private func models(_ title: String, _ items: [ModelFolder.Item], _ chosen: Model?, name: KeyPath<ModelFolder.Item, String>, showsIcon: Bool = false) -> some View {
         let starred = Set(favourites.map(\.slug)), first = items.first?.id
+        let rows = ForEach(items) { item in
+            if item.id != first { ModelLine() }
+            row(item, item[keyPath: name], chosen, starred, showsIcon: showsIcon).background(item.model.slug == chosen?.slug ? ModelSheet.chosen : .clear).modifier(Placed(rest: rest, name: title + item.id))
+        }
         return VStack(alignment: .leading, spacing: 7) {
             heading(title)
-            LazyVStack(spacing: 0) {
-                ForEach(items) { item in
-                    if item.id != first { ModelLine() }
-                    row(item, item[keyPath: name], chosen, starred, showsIcon: showsIcon).background(item.model.slug == chosen?.slug ? ModelSheet.chosen : .clear).modifier(Placed(rest: rest, name: title + item.id))
-                }
-            }
+            // Results can be very many
+            Group { if showsIcon { LazyVStack(spacing: 0) { rows } } else { VStack(spacing: 0) { rows } } }
             .background(theme.card)
             .clipShape(.rect(cornerRadius: ModelSheet.corner))
         }

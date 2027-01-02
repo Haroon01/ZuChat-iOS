@@ -197,7 +197,7 @@ final class ModelTests: Walk {
         picture("models 12 at the end")
         XCTAssertLessThan(bar.frame.minY, low - 60, "At the end of the logos the sheet does not move")
         XCTAssertTrue(title.exists)
-        for _ in 0..<4 { drag(high + 60, min(bar.frame.minY - 20, low)) }
+        for _ in 0..<4 { drag(high + 60, low) }
         Thread.sleep(forTimeInterval: 0.5)
         XCTAssertTrue(title.exists, "The sheet closed with the finger on the logos")
         XCTAssertEqual(claude.frame.minY, top, accuracy: 3, "It is not back at the top")
@@ -249,6 +249,31 @@ final class ModelTests: Walk {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertLessThan(bar.frame.minY, before - 60, "At the end of the logos the finger does not move the sheet")
         picture("models 15 after the bounce")
+    }
+
+    /// A fast finger that reaches the end of the logos on its way takes the sheet with it, which then goes on by itself and comes to rest
+    @MainActor func testTheSheetGoesOnFromTheLogos() {
+        open("--dark", "--grey", "--many-models")
+        tap("Show all")
+        Thread.sleep(forTimeInterval: 1)
+        let x = app.windows.firstMatch.frame.midX, low = app.buttons["Show fewer"].firstMatch.frame.minY - 30, high = app.buttons["Claude"].firstMatch.frame.minY + 20
+        func drag(_ speed: Double, hold: Double) {
+            let zero = app.coordinate(withNormalizedOffset: .zero)
+            zero.withOffset(CGVector(dx: x, dy: low)).press(forDuration: 0.05, thenDragTo: zero.withOffset(CGVector(dx: x, dy: high)), withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: hold)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        func places(_ which: String) -> [Double] { (written("logos.txt") ?? "").split(separator: "\n").filter { $0.hasPrefix(which) }.compactMap { Double($0.dropFirst(which.count + 1)) } }
+        drag(300, hold: 0.3)
+        for name in ["logos.txt", "rates.txt"] { forget(name) }
+        drag(1200, hold: 0)
+        let logos = places("logos"), sheet = places("sheet")
+        print("HAND logos \(logos), sheet \(sheet)")
+        guard let first = logos.first, let end = logos.last, let from = sheet.first, let last = sheet.last else { return XCTFail("The finger was not handed on") }
+        XCTAssertEqual(logos.max() ?? 0, end, accuracy: 1, "The logos went beyond their end")
+        XCTAssertGreaterThan(last - from, low - high - (end - first) + 25, "The sheet stops with the finger")
+        for (old, new) in zip(sheet, sheet.dropFirst()) { XCTAssertLessThan(abs(new - old), 90, "The sheet jumped from \(old) to \(new)") }
+        let rates = (written("rates.txt") ?? "").split(separator: "\n").filter { $0.contains("sheet") }
+        XCTAssertTrue(rates.first?.hasSuffix(" 120") == true && rates.last?.hasSuffix(" 0") == true, "It does not go on smoothly, or the screen cannot rest: \(rates)")
     }
 
     /// Models whose names say no company, prices of every kind, and the closing with a swipe

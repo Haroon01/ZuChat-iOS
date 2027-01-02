@@ -267,7 +267,7 @@ final class ModelTests: Walk {
         }
         XCTAssertEqual(model("Twelve").value as? String ?? "", "", "A price that varies is shown")
         picture("models 14 prices")
-        title.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)), withVelocity: 1500, thenHoldForDuration: 0)
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)), withVelocity: 1500, thenHoldForDuration: 0)
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "A swipe does not close it")
     }
 

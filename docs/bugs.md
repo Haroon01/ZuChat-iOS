@@ -15,8 +15,9 @@ Reported on the finished build after v0.1.
 | 9 | Opening a locked assistant | Face ID comes straight over the list of assistants. Once it is done, a padlock covers the whole screen for about a second and then goes. The padlock should come first, and open when Face ID is done. Reported on v0.3. See [opening a locked assistant](#opening-a-locked-assistant) Tests: `PrivateTests` | v0.4, to be tried on an iPhone |
 | 10 | Sidebar, after the settings | Back from the settings, the sidebar is closed: the whole chat stays blurred on its way, and the blur then goes all at once. It should be gone after the first quarter of the way, as it is without a visit to the settings. Reported on v0.3. It does not happen every time. See [the blur after the settings](#the-blur-after-the-settings) Test: `testTheChatIsSharpAfterTheSettings` | v0.4, to be tried on an iPhone |
 | 11 | Settings, Assistants, deleting one | After the delete is confirmed the app seems to be busy for a while, and nothing shows it. The row should go at once and the deleting happen in the background, so that several can be deleted one after another. See [deleting an assistant](#deleting-an-assistant) | v0.4 |
+| 12 | Opening a private assistant | A change to how [bug 9](#opening-a-locked-assistant) was done, asked for after v0.4. The locked screen should be a blank, still padlock with nothing to tap: it goes when Face ID succeeds, and when it fails it goes too and the assistant stays closed. No padlock animation, no retry or other buttons. See [a still padlock](#a-still-padlock) | Open |
 
-No bug is open. The notes below say what was found out before each was fixed, and what was done.
+Bug 12 is open. The notes below say what was found out before each was fixed, and what was done.
 
 ## 120 Hz
 
@@ -172,6 +173,26 @@ The tests cannot notice it. They answer in place of Face ID (`Demo.face`), so th
 The curtain has the background colour of the app, so it is black in dark mode and light in light mode.
 
 When Face ID fails or is cancelled, the padlock screen stays, with "Unlock" to try again and "Cancel" to go back to where the assistant was tapped (decided by the owner).
+
+## A still padlock
+
+Bug 12, asked for on 2 January 2027. It replaces what was decided for bug 9 about a padlock that clicks open and about "Unlock" and "Cancel", and the lock click (16 in [later.md](later.md)).
+
+What the owner wants:
+
+1. A blank padlock screen comes, with Face ID over it.
+2. It is a still overlay: no name, no buttons, nothing to tap and no movement of the padlock.
+3. Face ID succeeds: the overlay goes and the assistant is there.
+4. Face ID fails or is cancelled: the overlay goes and the assistant is not opened. To try again, the assistant is tapped again.
+
+To take care of when it is built:
+
+- Every way in: the assistants sheet, the settings of a private assistant (`LockedPage`), deleting one, and coming back after five minutes (`CurtainView`, `LockedView`, `Lock.open`).
+- Where nothing was tapped, as after five minutes away with a private chat on screen, there is nothing to go back to. Proposed: a new chat of the default assistant, and only once that is in place does the overlay go, so that nothing private is seen.
+- A settings page of a locked assistant goes back to where it was opened from.
+- The tick that is felt as the padlock opens is taken to go with the animation.
+- The cover in the app switcher stays, and so does the small padlock on the assistant's picture, without its movement.
+- The tests in `PrivateTests` that use the buttons have to change.
 
 ## The blur after the settings
 

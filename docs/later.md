@@ -51,6 +51,15 @@ Decided by the owner on 2 January 2027:
 | 8 | `model-sheet` | The new model sheet | |
 | 9 | `release-v0.4` | All tests, changelog, release | |
 
+Not tried on an iPhone when it was released:
+
+- Whether everything looks smooth at 120 Hz, above all the sidebar over a long chat. A simulator only shows that 120 is asked for.
+- Face ID after the padlock. The simulator answers in its place.
+- The model sheet: a second swipe in the middle of the bounce of the logos, which no test can do.
+- Prompt caching with a real key, so what a long chat with Claude or Qwen costs.
+- Buying credit on the page of OpenRouter inside the app, and the balance after it.
+- What was still open from v0.3, see below.
+
 ## About v0.3
 
 Decided by the owner on 31 December 2026:

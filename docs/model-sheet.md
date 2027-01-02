@@ -1,6 +1,6 @@
 # New model sheet: the agreed design
 
-Not built yet. The batches that build it are in [model-sheet-plan.md](model-sheet-plan.md).
+Built for v0.4, in the batches of [model-sheet-plan.md](model-sheet-plan.md). What was settled on the way is [at the end](#settled-when-it-was-built).
 The rule behind it: **a row shows only what is compared, its name and price.** Everything else appears when it matters.
 
 | At rest | "Show all" open | Favourites |
@@ -131,7 +131,17 @@ Only the chosen row has this, on the same background as the row.
 - Favourites can be put in another order by dragging them.
 - The sheet for trying a reply again has no thinking strength.
 
-## Left to settle, with what is proposed
+## Settled when it was built
+
+- The proposals below are used.
+- The title bar and the search field stay at the top while the rest scrolls, so that the sheet can be closed from anywhere in a long list.
+- Kimi is the fourth company with another name than OpenRouter's, as in the pictures. In the dark looks its mark is white with the blue dot, without the tile.
+- The other companies come by the alphabet, not in OpenRouter's order, so that one can be found.
+- A model that is not called after its company gets the company's own name in favourites and results: "Google Gemma 4", not "Gemini Gemma 4".
+- A choice of the screen's own, such as "Same as Titles", has the thinking strength under it while it is chosen, for the model that it stands for.
+- The prices of the 398 models of 2 January 2027 fall into all steps: 173 in the first, then 84, 71, 24 and 19, with 18 free and 9 that vary. The well-known companies are spread over all five, so the proposed steps stay.
+
+## What was proposed
 
 - A chosen company behind "Show all", with the card closed: it takes the eighth place while it is chosen.
 - The height of the sheet: it opens at full height, as drawn, rather than at 0.7 as today.

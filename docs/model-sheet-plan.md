@@ -1,5 +1,7 @@
 # Building the new model sheet
 
+All batches were built together on the branch `model-sheet`, without the trial branch of batch 0: its question is answered by `testAllCompanies`. What is still open says so.
+
 The design: [model-sheet.md](model-sheet.md). Work is on the branch `model-sheet`, which is merged into `master` once the last batch is done,
 so that `master` never has half a sheet. The version number is agreed before any release.
 

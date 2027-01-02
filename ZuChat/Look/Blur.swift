@@ -12,6 +12,15 @@ final class BlurView: UIVisualEffectView {
         }
     }
 
+    /// A new animation, as the one from before may have been dropped or finished by iOS: then the blur would stay, whatever its strength
+    func begin() {
+        end()
+        effect = nil
+        guard strength > 0 else { return }
+        prepare()
+        animator?.fractionComplete = strength
+    }
+
     /// It stays as it is now. For iOS an animation would otherwise be on its way for as long as the blur can be seen.
     func rest() {
         guard let animator else { return }
@@ -24,17 +33,14 @@ final class BlurView: UIVisualEffectView {
     init() {
         super.init(effect: nil)
         isUserInteractionEnabled = false
-        // iOS ends whatever is on its way when the app is left
-        NotificationCenter.default.addObserver(self, selector: #selector(renew), name: UIApplication.willEnterForegroundNotification, object: nil)
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Self, _) in view.renew() }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        // Nor does it last without a window
-        if window != nil { renew() } else { end() }
+        // It does not last without one. Whoever shows it begins again once it is on screen.
+        if window == nil { end() }
     }
 
     isolated deinit { end() }
@@ -50,12 +56,5 @@ final class BlurView: UIVisualEffectView {
         let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) { [weak self] in self?.effect = UIBlurEffect(style: .regular) }
         animator.pausesOnCompletion = true
         self.animator = animator
-    }
-
-    @objc private func renew() {
-        end()
-        guard strength > 0, window != nil else { return effect = nil }
-        prepare()
-        animator?.fractionComplete = strength
     }
 }

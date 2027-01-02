@@ -41,6 +41,9 @@ import ZuChatCore
         hasAsked.insert(id)
         guard await ask("Open “\(engine.settings.assistant(id).title)”") else { return false }
         opening = id
+        #if DEBUG
+        Demo.step("opens")
+        #endif
         UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
         // The padlock is seen to open first
         try? await Task.sleep(for: .milliseconds(420))
@@ -58,6 +61,8 @@ import ZuChatCore
         isAsking = true
         defer { isAsking = false }
         #if DEBUG
+        Demo.step("asks")
+        defer { Demo.step("answers") }
         if let answer = await Demo.face() { return answer }
         #endif
         return await Self.check(reason)
@@ -247,6 +252,9 @@ private struct CurtainView: View {
 
     func show(_ curtain: Curtain?, in app: AppModel) {
         guard curtain != shown || (curtain != nil && window == nil) else { return }
+        #if DEBUG
+        Demo.step("curtain " + (curtain.map { $0.locked == nil ? "covers" : "locked" } ?? "goes"))
+        #endif
         guard let curtain else {
             shown = nil
             guard let old = window else { return }
@@ -256,6 +264,9 @@ private struct CurtainView: View {
         guard let scene = window?.windowScene ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         shown = curtain
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #if DEBUG
+        Demo.step("new view")
+        #endif
         let host = UIHostingController(rootView: ThemeReader { CurtainView(curtain: curtain) }.environment(app).environment(app.engine))
         if let window { window.rootViewController = host } else {
             let new = UIWindow(windowScene: scene)

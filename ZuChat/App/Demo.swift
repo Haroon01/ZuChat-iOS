@@ -27,6 +27,7 @@ enum Demo {
         // For each chat of an assistant that is deleted, as if it had very many
         if arguments.contains("--slow-deletes") { engine.deletePause = .seconds(1) }
         let app = AppModel(engine)
+        setPhase = { [weak app] in app?.phase = $0 }
         if arguments.contains("--backup") { Task { await tryBackups(app.engine) } }
         return app
     }
@@ -34,9 +35,29 @@ enum Demo {
     /// What Face ID says, a moment later. Without a face until a test gives it one.
     static func face() async -> Bool? {
         guard CommandLine.arguments.contains("--demo") else { return nil }
+        // As on an iPhone: Face ID takes the app aside, and its answer comes a moment before the app is back
+        let isAside = CommandLine.arguments.contains("--aside")
+        if isAside { setPhase(.inactive) }
+        defer {
+            if isAside {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    setPhase(.active)
+                }
+            }
+        }
         try? await Task.sleep(for: .milliseconds(300))
         guard CommandLine.arguments.contains("--faceless") else { return true }
         return ProcessInfo.processInfo.environment["ZUCHAT_OUT"].map { FileManager.default.fileExists(atPath: $0 + "/face.txt") } ?? false
+    }
+
+    private static var setPhase: (ScenePhase) -> Void = { _ in }
+
+    /// What happened around a locked assistant, in order
+    static func step(_ text: String) {
+        guard let folder = ProcessInfo.processInfo.environment["ZUCHAT_OUT"] else { return }
+        let path = folder + "/lock.txt", old = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+        try? (old + text + "\n").write(toFile: path, atomically: true, encoding: .utf8)
     }
 
     /// For the tests, which cannot see it

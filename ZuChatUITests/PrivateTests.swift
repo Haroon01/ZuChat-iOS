@@ -55,6 +55,77 @@ final class PrivateTests: Walk {
         XCTAssertFalse(app.buttons["Unlock"].exists)
     }
 
+    private var steps: [String] { (written("lock.txt") ?? "").split(separator: "\n").map(String.init) }
+
+    /// The screen with the padlock comes first, and Face ID over it. Only once the app is back does the padlock open, and then the screen goes.
+    @MainActor func testThePadlockComesFirst() {
+        start("--light", "--private", "--aside")
+        openDrawer()
+        forget("lock.txt")
+        pick("Diary")
+        XCTAssertTrue(app.buttons["Unlock"].waitForExistence(timeout: 5), "There is no padlock")
+        picture("padlock 1 first")
+        XCTAssertTrue(row("Hidden rainfall").waitForExistence(timeout: 8), "It did not open")
+        Thread.sleep(forTimeInterval: 1.5)
+        print("STEPS tapped: \(steps)")
+        XCTAssertEqual(steps, ["curtain locked", "new view", "asks", "inactive", "answers", "active", "opens", "selects", "curtain goes"])
+        XCTAssertFalse(app.navigationBars["Assistants"].exists, "The sheet is still there")
+        picture("padlock 2 opened")
+    }
+
+    /// The same for its settings, which have a padlock of their own, and for deleting it
+    @MainActor func testThePadlockInTheSettings() {
+        start("--dark", "--private", "--aside")
+        openDrawer()
+        app.buttons["assistant"].firstMatch.tap()
+        let diary = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Diary'")).firstMatch
+        XCTAssertTrue(diary.waitForExistence(timeout: 5))
+        forget("lock.txt")
+        diary.press(forDuration: 1)
+        tap("Assistant Settings")
+        XCTAssertTrue(app.staticTexts["Instructions"].waitForExistence(timeout: 8), "Its settings did not open")
+        Thread.sleep(forTimeInterval: 1)
+        print("STEPS settings: \(steps)")
+        XCTAssertEqual(steps, ["asks", "inactive", "answers", "active", "opens"])
+
+        app.terminate()
+        start("--dark", "--private", "--aside")
+        openDrawer()
+        tap("Settings")
+        tap("Assistants")
+        let row = app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Diary'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        forget("lock.txt")
+        row.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        let sure = app.alerts.buttons["Delete"]
+        XCTAssertTrue(sure.waitForExistence(timeout: 8), "It did not ask")
+        Thread.sleep(forTimeInterval: 1.5)
+        print("STEPS deleting: \(steps)")
+        XCTAssertEqual(steps, ["curtain locked", "new view", "asks", "inactive", "answers", "active", "opens", "curtain goes"])
+        picture("padlock 3 deleting")
+        sure.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+    }
+
+    /// Back after a long time: the screen with the padlock is not swapped for the one of the app switcher before it goes
+    @MainActor func testThePadlockAfterALongTime() {
+        start("--light", "--private", "--aside", "--impatient")
+        openDrawer()
+        pick("Diary")
+        XCTAssertTrue(row("Hidden rainfall").waitForExistence(timeout: 8))
+        Thread.sleep(forTimeInterval: 1.5)
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        forget("lock.txt")
+        app.activate()
+        XCTAssertTrue(app.buttons["Unlock"].waitForExistence(timeout: 6), "It is still open")
+        XCTAssertTrue(app.buttons["Unlock"].waitForNonExistence(timeout: 8), "It did not open")
+        Thread.sleep(forTimeInterval: 1)
+        print("STEPS back: \(steps)")
+        XCTAssertEqual(steps.firstIndex(of: "asks").map { Array(steps[$0...]) }, ["asks", "inactive", "answers", "active", "opens", "curtain goes"])
+    }
+
     @MainActor func testWithoutAFace() {
         forget(Self.face)
         start("--dark", "--private", "--faceless")

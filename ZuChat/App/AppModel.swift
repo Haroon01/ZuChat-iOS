@@ -54,7 +54,14 @@ extension Route {
     let backups: AutoBackups
     let lock: Lock
     let credit: Credit
-    var phase = ScenePhase.active { didSet { drawCurtain() } }
+    var phase = ScenePhase.active {
+        didSet {
+            #if DEBUG
+            if phase != oldValue { Demo.step("\(phase)") }
+            #endif
+            drawCurtain()
+        }
+    }
     @ObservationIgnored private let window = CurtainWindow()
     /// Chats that were just deleted and can come back
     private(set) var undo: Int?
@@ -271,6 +278,9 @@ extension Route {
     // MARK: Chats
 
     func select(assistant id: ID) {
+        #if DEBUG
+        Demo.step("selects")
+        #endif
         engine.settings.assistantID = id
         folder = nil
         // The list stays open, as the next step is to choose one of its chats

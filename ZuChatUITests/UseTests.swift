@@ -88,6 +88,49 @@ final class UseTests: Walk {
         picture("use 7 chat with the cook")
     }
 
+    /// One with many chats, whose deleting takes half a minute here, and then another one. Nothing waits for it, and a restart in the middle does not bring any of it back.
+    @MainActor func testDeletingAssistants() {
+        func row(_ name: String) -> XCUIElement { app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch }
+        func open() {
+            openDrawer()
+            tap("Settings")
+            tap("Assistants")
+            XCTAssertTrue(app.navigationBars["Assistants"].waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        start("--light", "--crowd", "--slow-deletes")
+        open()
+        for name in ["Default Assistant", "Cook"] {
+            XCTAssertTrue(row(name).waitForExistence(timeout: 5), "\(name) is not in the list")
+            row(name).swipeLeft()
+            app.buttons["Delete"].firstMatch.tap()
+            let sure = app.alerts.buttons["Delete"]
+            XCTAssertTrue(sure.waitForExistence(timeout: 5), "It did not ask")
+            sure.tap()
+            XCTAssertTrue(row(name).waitForNonExistence(timeout: 4), "\(name) stayed in the list while it was being deleted")
+            picture("deleting \(name)")
+        }
+        XCTAssertTrue(row("Helper 1").exists)
+        // Back to something else while the work goes on
+        back()
+        back()
+        openDrawer()
+        XCTAssertFalse(app.buttons["Fixing a dripping tap"].exists)
+        app.textFields["search"].tap()
+        app.typeText("rainfall\n")
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["All Assistants"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rainfall chart'")).firstMatch.exists, "A chat of a deleted assistant was found")
+        picture("deleting search")
+        app.terminate()
+        start("--light", "--crowd", "--slow-deletes", "--keep")
+        open()
+        XCTAssertTrue(row("Helper 1").waitForExistence(timeout: 5))
+        for name in ["Default Assistant", "Cook"] { XCTAssertFalse(row(name).exists, "\(name) came back after a restart") }
+        picture("deleting after a restart")
+    }
+
     @MainActor func testRestartKeepsChats() {
         start("--light")
         let box = app.textViews["message"]

@@ -23,7 +23,10 @@ enum Demo {
             // As if it had been loaded a while ago
             try DemoTransport.list.write(to: folder.appending(path: "models.json"))
         }
-        let app = AppModel(try Engine(store: store, device: .phone, transport: DemoTransport()))
+        let engine = try Engine(store: store, device: .phone, transport: DemoTransport())
+        // For each chat of an assistant that is deleted, as if it had very many
+        if arguments.contains("--slow-deletes") { engine.deletePause = .seconds(1) }
+        let app = AppModel(engine)
         if arguments.contains("--backup") { Task { await tryBackups(app.engine) } }
         return app
     }

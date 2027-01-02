@@ -173,13 +173,14 @@ struct DrawerView: View {
         .touchGlass()
         .onTapGesture { isSearching = true }
         .padding(.horizontal, 12)
-        .task(id: Search(query: query, assistant: searchesAll ? nil : engine.settings.assistantID, chats: engine.chats.count)) { await find() }
+        .task(id: Search(query: query, assistant: searchesAll ? nil : engine.settings.assistantID, chats: engine.chats.count, assistants: engine.settings.assistants.count)) { await find() }
     }
 
     private struct Search: Hashable {
         var query: String
         var assistant: ID?
         var chats: Int
+        var assistants: Int
     }
 
     /// Filters the list by titles and by the text of all messages
@@ -192,7 +193,7 @@ struct DrawerView: View {
         try? await Task.sleep(for: .milliseconds(90))
         guard !Task.isCancelled else { return }
         // Those of private assistants are only found in their own list
-        let store = engine.store, query = query, assistants = searchesAll ? engine.settings.searchedAssistants : [engine.settings.assistantID]
+        let store = engine.store, query = query, assistants = searchesAll ? engine.searchedAssistants : [engine.settings.assistantID]
         let (messages, chats) = await Task.detached {
             ((try? store.searchChats(query, assistants: assistants)) ?? [:], (try? store.chats().filter { assistants?.contains($0.assistantID) != false }) ?? [])
         }.value

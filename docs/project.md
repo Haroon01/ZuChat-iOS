@@ -56,6 +56,10 @@ or from selected text, which a double tap starts too. A copied table is put on t
 then the settings say "Unavailable" and everything else leaves it out. When the warning over the message box shows is decided by `CreditWarning` in the core. The line under the box (`FinePrint`) belongs to the
 stage and not to the box, so that it stays where it is while the keyboard comes over it. It is a label of UIKit: iOS fades the chat only below those, not below text of SwiftUI.
 
+A deleted assistant is gone at once, and its chats, files and memories follow in the background, one assistant after another (`Engine.deleteAssistant`, `Store.deleteData`).
+What is still to go is written down first (`leaving.json`, `Departure`), and finished without a word at the next launch if the app ended meanwhile. The store refuses whatever a reply or a memory
+that was under way would still write for it. A backup made meanwhile leaves it out. If the deleting fails, the assistant comes back and the app says so.
+
 Temporary chats (`Chat.isTemporary`) are ordinary sessions that `Engine.save` never writes down. `Engine.close` deletes them with their files as soon as
 another chat is on screen, and `Engine.keep` turns one into a normal chat. Only the names of their files are written down (`temporary.json`), so that
 the next launch can delete them if iOS ended the app. The ghost is a custom symbol in the asset catalogue, drawn in three weights of which iOS makes the others.

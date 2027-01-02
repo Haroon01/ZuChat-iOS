@@ -6,7 +6,7 @@ import Testing
 @MainActor struct DeletingTests {
     private let names = ["One", "Two", "Three", "Four"]
 
-    /// Four assistants with two chats, a folder, a memory and a file of their own each, and a file that all of them have
+    /// Four assistants with two chats, a folder and a memory each. Every chat has a file of its own, and one that all of them have
     private func engine(_ transport: FakeTransport = FakeTransport(), _ change: (inout Settings) -> Void = { _ in }) async throws -> Engine {
         var settings = testSettings()
         settings.assistants = names.map { name in
@@ -19,8 +19,8 @@ import Testing
         let engine = try await testEngine(transport, settings)
         let shared = try engine.store.files.save(Data([0]), extension: "png")
         for name in names {
-            let own = try engine.store.files.save(Data([1]), extension: "png")
             for title in ["First", "Second"] {
+                let own = try engine.store.files.save(Data([1]), extension: "png")
                 var chat = Chat(assistantID: name, title: "\(title) of \(name)")
                 chat.nodes = [Node(Message(role: .user, parts: [.text("A question for \(name)"), .image(own), .image(shared)])), Node(.assistant("An answer"))]
                 try engine.store.save(chat)
@@ -57,7 +57,7 @@ import Testing
         for id in ["Two", "Three"] { #expect(try left(store, of: id) == 0) }
         for id in ["One", "Four"] { #expect(try left(store, of: id) == 4) }
         #expect(gone.count == 4)
-        #expect(try store.files.list().count == 3, "Its own files go, and the one of all stays")
+        #expect(store.files.list().count == 5, "Their own files go, and the one of all stays")
         #expect(try store.unusedFiles().isEmpty)
         #expect(try store.search("question").count == 4)
         #expect(try store.database.rows("SELECT COUNT(*) FROM search.message") { $0.int(0) } == [8], "The index is tidy too")
@@ -100,7 +100,7 @@ import Testing
         #expect(next.settings.assistants.map(\.id) == ["One", "Four"])
         await next.finishDeleting()
         for id in ["Two", "Three"] { #expect(try left(store, of: id) == 0) }
-        #expect(try store.files.list().count == 3, "Also the files of chats that had gone before")
+        #expect(store.files.list().count == 5, "Also the files of chats that had gone before")
         #expect(try store.loadSettings().assistants.map(\.id) == ["One", "Four"])
         #expect(try store.departures().isEmpty)
     }
@@ -122,7 +122,7 @@ import Testing
         #expect(try store.departures().isEmpty)
         #expect(try store.loadSettings().assistants.count == 3)
         // It can be used again
-        #expect(try store.writeMemory("Two", "/topics/new.md", "- New") != .refused(""))
+        try store.writeMemory("Two", "/topics/new.md", "- New")
         #expect(try store.memory("Two", "/topics/new.md") != nil)
     }
 
@@ -132,13 +132,14 @@ import Testing
         let session = engine.newChat()
         engine.send([.text("Hello")], in: session)
         try await wait { session.replyID != nil }
-        let task = try #require(session.task)
+        let task = try #require(session.task), chat = session.chat
         engine.deleteAssistant("One")
         // What was under way ends later, and so does a memory that was being sorted
         await engine.finishDeleting()
         await task.value
         _ = try store.writeMemory("One", "/profile.md", "- Back again")
         try store.addFolder("Late", to: "One")
+        try store.save(chat)
         #expect(try left(store, of: "One") == 0)
     }
 
@@ -157,7 +158,7 @@ import Testing
         #expect(restored.settings?.assistants.map(\.id) == ["One", "Three", "Four"])
         #expect(try left(other, of: "Two") == 0)
         #expect(try left(other, of: "One") == 4)
-        #expect(try other.files.list().count == 4 && other.unusedFiles().isEmpty)
+        #expect(try other.files.list().count == 7 && other.unusedFiles().isEmpty)
     }
 
     @Test func restoringMeanwhileBringsAllOfItBack() async throws {

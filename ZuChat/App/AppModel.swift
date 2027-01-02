@@ -69,6 +69,7 @@ extension Route {
     @ObservationIgnored private var waiting: [ID: String] = [:]
     @ObservationIgnored private var wasLeft = false
     @ObservationIgnored private let background: BackgroundReplies
+    @ObservationIgnored private var deleting = UIBackgroundTaskIdentifier.invalid
 
     init(_ engine: Engine) {
         self.engine = engine
@@ -89,6 +90,8 @@ extension Route {
         Clipboard.staysHere = { [weak self] in self?.isPrivate ?? false }
         background.onEnd = { [weak self] in self?.finished($0, failed: $1) }
         credit.chat = { [weak self] in self?.session.id ?? "" }
+        engine.onDeleted = { [weak self] in self?.forget($0) }
+        engine.onDeleteFailed = { [weak self] in self?.say("“\($0.title)” could not be deleted: \($1.localizedDescription)") }
         self.drafts = drafts
         forget(expired)
         waiting = drafts.held ?? [:]
@@ -105,6 +108,8 @@ extension Route {
         if engine.settings.isWelcomed == nil { engine.settings.isWelcomed = !engine.settings.apiKey.isBlank || (try? engine.store.count("ConversationEntity")) != 0 }
         isWelcoming = engine.settings.isWelcomed == false
         Task { await engine.memory.resume() }
+        // Some may have been on their way out when the app ended
+        finishDeleting()
         Task { [weak self] in
             while let self {
                 if phase == .active { deleteOldChats(withOpen: false) }
@@ -272,6 +277,36 @@ extension Route {
         if newChatOnLaunch { show(engine.newChat(), keepsDrawer: true) } else if let last = engine.chats.max(by: { $0.updatedAt < $1.updatedAt }) {
             Task { await open(last.id, keepsDrawer: true) }
         } else { show(engine.newChat(), keepsDrawer: true) }
+    }
+
+    /// It is gone at once, and its chats, files and memories follow in the background
+    func deleteAssistant(_ id: ID) {
+        let isHere = here.contains(id)
+        if isHere, editing != nil { endEditing() }
+        engine.deleteAssistant(id)
+        guard !engine.settings.assistants.contains(where: { $0.id == id }) else { return }
+        waiting[id] = nil
+        if isHere {
+            folder = nil
+            session = engine.newChat()
+        }
+        finishDeleting()
+    }
+
+    /// Asks iOS for a little time should the app be left meanwhile. What is not done by then is done at the next launch.
+    private func finishDeleting() {
+        guard !engine.leavingIDs.isEmpty, deleting == .invalid else { return }
+        deleting = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.endDeleting() } }
+        Task {
+            await engine.finishDeleting()
+            endDeleting()
+        }
+    }
+
+    private func endDeleting() {
+        guard deleting != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(deleting)
+        deleting = .invalid
     }
 
     /// Deletes chats from a list, which stays open. For a few seconds they can come back.

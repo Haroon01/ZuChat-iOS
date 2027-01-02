@@ -11,7 +11,17 @@ import ZuChatCore
     private(set) var expired: Set<ID> = []
     /// Its padlock snaps open now
     private(set) var opening: ID?
+    /// From the question until the app is active again: Face ID takes it aside, and gives its answer a moment before it is back
     private(set) var isAsking = false
+    /// Tapped somewhere while it was locked, and what to do once it is open. The curtain comes for it, and Face ID over that.
+    private var wanted: (id: ID, action: () -> Void)?
+    /// Open already, but the curtain stays until its padlock is seen to be open, and hides what changes below it
+    private var covered: ID?
+    /// What the curtain is for, besides what is on screen
+    var curtained: ID? { covered ?? wanted?.id }
+    /// The curtain came for a tap, and can go again
+    var isWanted: Bool { wanted != nil }
+    @ObservationIgnored var phase = ScenePhase.active
     /// Asked once by itself. After that a button does, or it would ask again and again.
     @ObservationIgnored private var hasAsked: Set<ID> = []
     @ObservationIgnored private var left: ContinuousClock.Instant?
@@ -33,31 +43,58 @@ import ZuChatCore
     /// Goes on at once unless the assistant is locked, and not at all when it stays so
     func open(_ id: ID, then action: @escaping () -> Void) {
         guard isLocked(id) else { return action() }
-        Task { if await open(id) { action() } }
+        hasAsked.remove(id)
+        wanted = (id, action)
     }
 
-    @discardableResult func open(_ id: ID) async -> Bool {
-        guard isLocked(id) else { return true }
+    func giveUp() { wanted = nil }
+
+    /// On the curtain, or on a page that has a padlock of its own
+    func open(_ id: ID, onPage: Bool = false) async {
+        guard isLocked(id) else { return }
         hasAsked.insert(id)
-        guard await ask("Open “\(engine.settings.assistant(id).title)”") else { return false }
+        guard await ask("Open “\(engine.settings.assistant(id).title)”") else { return }
         opening = id
+        #if DEBUG
+        Demo.step("opens")
+        #endif
         UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
-        // The padlock is seen to open first
-        try? await Task.sleep(for: .milliseconds(420))
+        if onPage {
+            // The padlock is seen to open first
+            try? await Task.sleep(for: .milliseconds(420))
+            return withAnimation(.smooth(duration: 0.25)) {
+                unlock(id)
+                opening = nil
+            }
+        }
+        // Under the curtain everything changes at once, and has the time until the padlock is open to come to rest
+        covered = id
         unlock(id)
-        opening = nil
-        return true
+        let isWanted = wanted?.id == id
+        if isWanted { wanted?.action() }
+        try? await Task.sleep(for: .milliseconds(isWanted ? 600 : 420))
+        if isWanted { wanted = nil }
+        (opening, covered) = (nil, nil)
     }
 
     /// When something locked comes on screen
-    func openOnce(_ id: ID) async { if !hasAsked.contains(id) { await open(id) } }
+    func openOnce(_ id: ID, onPage: Bool = false) async { if !hasAsked.contains(id) { await open(id, onPage: onPage) } }
 
     /// Also when it is open: for the switch itself
     func ask(_ reason: String) async -> Bool {
         guard !isAsking else { return false }
         isAsking = true
         defer { isAsking = false }
+        let answer = await answer(reason)
+        while phase == .inactive { try? await Task.sleep(for: .milliseconds(16)) }
+        // Whoever left the app right after that is asked again
+        return answer && phase == .active
+    }
+
+    private func answer(_ reason: String) async -> Bool {
         #if DEBUG
+        Demo.step("asks")
+        defer { Demo.step("answers") }
         if let answer = await Demo.face() { return answer }
         #endif
         return await Self.check(reason)
@@ -178,7 +215,7 @@ struct LockedPage: View {
     let id: ID
 
     var body: some View {
-        LockedView(id: id)
+        LockedView(id: id, onPage: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.page.ignoresSafeArea())
             .navigationTitle("")
@@ -186,7 +223,7 @@ struct LockedPage: View {
             .task {
                 // Once the page is there
                 try? await Task.sleep(for: .milliseconds(400))
-                if !Task.isCancelled { Task { await app.lock.openOnce(id) } }
+                if !Task.isCancelled { Task { await app.lock.openOnce(id, onPage: true) } }
             }
     }
 }
@@ -195,12 +232,13 @@ struct LockedView: View {
     @Environment(AppModel.self) private var app
     @Environment(Engine.self) private var engine
     let id: ID
+    var onPage = false
 
     var body: some View {
         VStack(spacing: 18) {
             Padlock(isOpen: app.lock.isOpen(id)).font(.system(size: 54, weight: .semibold)).frame(height: 70).accessibilityHidden(true)
             Text(engine.settings.assistant(id).title).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-            Button("Unlock") { Task { await app.lock.open(id) } }
+            Button("Unlock") { Task { await app.lock.open(id, onPage: onPage) } }
                 .font(.body.weight(.semibold))
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
@@ -214,59 +252,101 @@ struct LockedView: View {
 struct Curtain: Equatable {
     /// What has to be opened. nil only covers.
     var locked: ID?
+    /// It was tapped, and nothing of it is on screen yet
+    var isWanted = false
+}
+
+@MainActor @Observable private final class CurtainState {
+    var curtain = Curtain()
+    /// Goes up each time it comes, as it can be for the same one again
+    var times = 0
 }
 
 private struct CurtainView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
-    let curtain: Curtain
+    let state: CurtainState
 
     var body: some View {
+        let curtain = state.curtain
         ZStack {
             theme.page.ignoresSafeArea()
             if let id = curtain.locked {
                 LockedView(id: id)
-                if app.canLeavePrivate {
-                    Button("Use Another Assistant") { app.leavePrivate() }.padding(.bottom, 24).frame(maxHeight: .infinity, alignment: .bottom)
+                Group {
+                    if curtain.isWanted { Button("Cancel") { app.lock.giveUp() } } else if app.canLeavePrivate { Button("Use Another Assistant") { app.leavePrivate() } }
                 }
+                .disabled(app.lock.isAsking)
+                .opacity(app.lock.opening == nil ? 1 : 0)
+                .padding(.bottom, 24)
+                .frame(maxHeight: .infinity, alignment: .bottom)
             } else { Image(systemName: "lock.fill").font(.system(size: 54, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true) }
         }
         // Not in a task of the view, which would end when Face ID takes the app aside
-        .onChange(of: Ask(id: curtain.locked, isActive: app.phase == .active), initial: true) {
-            if let id = curtain.locked, app.phase == .active { Task { await app.lock.openOnce(id) } }
+        .onChange(of: Ask(id: curtain.locked, times: state.times, isActive: app.phase == .active), initial: true) {
+            guard let id = curtain.locked, app.phase == .active else { return }
+            Task {
+                // Once it is there
+                if curtain.isWanted { try? await Task.sleep(for: .milliseconds(350)) }
+                if app.curtain?.locked == id { await app.lock.openOnce(id) }
+            }
         }
     }
 
-    private struct Ask: Equatable { var id: ID?, isActive: Bool }
+    private struct Ask: Equatable { var id: ID?, times: Int, isActive: Bool }
 }
 
 /// A window of its own, as sheets lie above everything in the window of the app
 @MainActor final class CurtainWindow {
     private var window: UIWindow?
     private var shown: Curtain?
+    /// Read by one and the same view from the first moment to the last, as another one would cut off the movement of the padlock
+    private let state = CurtainState()
 
     func show(_ curtain: Curtain?, in app: AppModel) {
-        guard curtain != shown || (curtain != nil && window == nil) else { return }
+        guard curtain != shown else { return }
+        #if DEBUG
+        Demo.step("curtain " + (curtain.map { $0.locked == nil ? "covers" : "locked" } ?? "goes"))
+        #endif
         guard let curtain else {
             shown = nil
-            guard let old = window else { return }
-            window = nil
-            return UIView.animate(withDuration: 0.2) { old.alpha = 0 } completion: { _ in old.isHidden = true }
+            guard let window else { return }
+            window.isUserInteractionEnabled = false
+            return UIView.animate(withDuration: 0.25, delay: 0, options: .beginFromCurrentState) { window.alpha = 0 } completion: { [weak self] _ in if self?.shown == nil { window.isHidden = true } }
         }
-        guard let scene = window?.windowScene ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        guard let window = window ?? make(app) else { return }
+        // The cover for the app switcher has to be there at once
+        let wasHidden = window.isHidden, comes = curtain.isWanted && shown == nil
+        if shown == nil { state.times += 1 }
         shown = curtain
+        state.curtain = curtain
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        let host = UIHostingController(rootView: ThemeReader { CurtainView(curtain: curtain) }.environment(app).environment(app.engine))
-        if let window { window.rootViewController = host } else {
-            let new = UIWindow(windowScene: scene)
-            new.windowLevel = .alert + 1
-            new.rootViewController = host
-            // The colours the user chose for the tests, which are set on the views of the app
-            #if DEBUG
-            if let scheme = Demo.scheme { new.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light }
-            #endif
-            new.isHidden = false
-            window = new
+        window.isUserInteractionEnabled = true
+        if wasHidden { window.alpha = comes ? 0 : 1 }
+        window.isHidden = false
+        if comes {
+            window.layoutIfNeeded()
+            UIView.animate(withDuration: 0.25, delay: 0, options: .beginFromCurrentState) { window.alpha = 1 }
+        } else {
+            window.layer.removeAllAnimations()
+            window.alpha = 1
         }
+    }
+
+    private func make(_ app: AppModel) -> UIWindow? {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return nil }
+        #if DEBUG
+        Demo.step("new view")
+        #endif
+        let new = UIWindow(windowScene: scene)
+        new.windowLevel = .alert + 1
+        new.rootViewController = UIHostingController(rootView: ThemeReader { CurtainView(state: state) }.environment(app).environment(app.engine))
+        new.rootViewController?.view.backgroundColor = .clear
+        // The colours the user chose for the tests, which are set on the views of the app
+        #if DEBUG
+        if let scheme = Demo.scheme { new.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light }
+        #endif
+        window = new
+        return new
     }
 }

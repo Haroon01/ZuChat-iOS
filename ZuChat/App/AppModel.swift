@@ -54,7 +54,15 @@ extension Route {
     let backups: AutoBackups
     let lock: Lock
     let credit: Credit
-    var phase = ScenePhase.active { didSet { drawCurtain() } }
+    var phase = ScenePhase.active {
+        didSet {
+            #if DEBUG
+            if phase != oldValue { Demo.step("\(phase)") }
+            #endif
+            lock.phase = phase
+            drawCurtain()
+        }
+    }
     @ObservationIgnored private let window = CurtainWindow()
     /// Chats that were just deleted and can come back
     private(set) var undo: Int?
@@ -201,6 +209,7 @@ extension Route {
     }
 
     var curtain: Curtain? {
+        if let id = lock.curtained { return Curtain(locked: id, isWanted: lock.isWanted) }
         // A page that was never opened asks by itself, and can be left
         let pages = path.compactMap(\.owner).filter { lock.expired.contains($0) }
         if let id = (here + pages).first(where: { lock.isLocked($0) }) { return Curtain(locked: id) }
@@ -271,6 +280,9 @@ extension Route {
     // MARK: Chats
 
     func select(assistant id: ID) {
+        #if DEBUG
+        Demo.step("selects")
+        #endif
         engine.settings.assistantID = id
         folder = nil
         // The list stays open, as the next step is to choose one of its chats

@@ -16,7 +16,7 @@ Reported on the finished build after v0.1.
 | 10 | Sidebar, after the settings | Back from the settings, the sidebar is closed: the whole chat stays blurred on its way, and the blur then goes all at once. It should be gone after the first quarter of the way, as it is without a visit to the settings. Reported on v0.3. It does not happen every time. See [the blur after the settings](#the-blur-after-the-settings) Test: `testTheChatIsSharpAfterTheSettings` | v0.4, to be tried on an iPhone |
 | 11 | Settings, Assistants, deleting one | After the delete is confirmed the app seems to be busy for a while, and nothing shows it. The row should go at once and the deleting happen in the background, so that several can be deleted one after another. See [deleting an assistant](#deleting-an-assistant) | v0.4 |
 | 12 | Opening a private assistant | A change to how [bug 9](#opening-a-locked-assistant) was done, asked for after v0.4. The locked screen should be a blank, still padlock with nothing to tap: it goes when Face ID succeeds, and when it fails it goes too and the assistant stays closed. No padlock animation, no retry or other buttons. See [a still padlock](#a-still-padlock) | Open |
-| 13 | Model sheet, companies and names | A change to the [model sheet](model-sheet.md) of v0.4: its layout stays, its organisation changes. The top level is a list of companies under their own names (Google, not Gemini), and under one the models have their full names ("Gemini 4", not "4"). See [companies and model names](#companies-and-model-names) | Open |
+| 13 | Model sheet, companies and names | A change to the [model sheet](model-sheet.md) of v0.4: its layout stays, its organisation changes. The top level is a list of companies under their own names (Google, not Gemini), and under one the models have their full names ("Gemini 4", not "4"). See [companies and model names](#companies-and-model-names) Tests: `ModelGroupTests`, `ModelNameTests`, `ModelTests` | v0.4.1 |
 
 Bugs 12 and 13 are open. The notes below say what was found out before each was fixed, and what was done.
 
@@ -196,6 +196,12 @@ To take care of when it is built:
 - The tests in `PrivateTests` that use the buttons have to change.
 
 ## Companies and model names
+
+**Done in v0.4.1,** with the grouping. What came out of the notes below:
+
+- "(Hydrogen)" was not OpenRouter's: its name is "Gemini 4 Hydrogen", and the app put the brackets there. Rows have none now.
+- The names outside the sheet, as on the model's button, stay as they were: "Gemini 4 (Hydrogen)".
+- A long name takes a second line beside the price.
 
 Bug 13, asked for on 2 January 2027. The owner likes the layout of the new model sheet, but not how it is organised: Google appears as "Gemini",
 and the models under it read oddly, such as only "4 (Hydrogen)".

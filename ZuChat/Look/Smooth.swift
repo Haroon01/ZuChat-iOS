@@ -72,3 +72,9 @@ import SwiftUI
 
     isolated deinit { stop() }
 }
+
+extension UIView {
+    /// Moves it sideways under a finger. `transform` tells every SwiftUI view in it that it moved, in each frame, and with a few long replies
+    /// that left a tenth of the frames. Its layer tells nobody. So whoever ends the movement has to set `transform`.
+    func slide(_ way: Double) { layer.setAffineTransform(CGAffineTransform(translationX: way, y: 0)) }
+}

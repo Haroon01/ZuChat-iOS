@@ -125,7 +125,7 @@ private struct PriceSigns: View {
         Group {
             if step == 0 { Text("Free").foregroundStyle(.secondary) } else {
                 HStack(spacing: 0) {
-                    ForEach(1...5, id: \.self) { Text("$").foregroundStyle($0 <= step ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary.opacity(0.2))).frame(width: width) }
+                    ForEach(1...5, id: \.self) { Text("$").foregroundStyle($0 <= step ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.primary.opacity(0.2))).frame(width: width) }
                 }
                 .fontWeight(.medium)
                 .fontDesign(.rounded)

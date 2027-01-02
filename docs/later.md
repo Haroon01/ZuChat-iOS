@@ -37,7 +37,7 @@ Decided by the owner on 2 January 2027:
 - The version is v0.4.
 - Everything open is in it: bugs 6 to 11, with the moving colours and the haptics while writing removed, prompt caching, the new model sheet, and web links inside the app. Where a note says "proposed", the proposal is used.
 - Trial builds (`[app]`) are made after the risky milestones, and the work goes on without waiting for them. It is released once all tests pass; what was never tried on an iPhone is listed here.
-- Where the cache's expiry is shown is not decided, see [the design discussion](#design-discussion-needed-where-the-caches-expiry-is-shown).
+- The cache's expiry is not shown anywhere. Caching works in the background, with a setting for all assistants and one for each, see [Prompt caching](#prompt-caching-in-v04).
 
 | Milestone | Branch | What | State |
 |---|---|---|---|
@@ -47,7 +47,7 @@ Decided by the owner on 2 January 2027:
 | 4 | `padlock-first` | Opening a locked assistant (bug 9) | |
 | 5 | `high-frame-rate` | 120 Hz where things move, nothing at rest (bug 6) | |
 | 6 | `web-sheet` | Web links inside the app | |
-| 7 | `prompt-caching` | Prompt caching, without the display of the expiry | |
+| 7 | `prompt-caching` | [Prompt caching](#prompt-caching-in-v04), with its two settings | |
 | 8 | `model-sheet` | The new model sheet | |
 | 9 | `release-v0.4` | All tests, changelog, release | |
 
@@ -261,44 +261,36 @@ Then a new chat with the chosen model.
 Chats with Claude cost too much: the whole history goes out again with every message, and no `cache_control` marker is sent,
 which [OpenRouter requires](https://openrouter.ai/docs/guides/best-practices/prompt-caching) for Claude and some Qwen models. Most others cache by themselves.
 
-Agreed:
+Caching is automatic and in the background. Only the settings for it are shown.
+
+<img src="images/prompt-caching.png" width="760" alt="The row in Settings, the row of an assistant, and its menu">
+
+Drawn in the grey dark look with made-up data.
+
+Agreed on 2 January 2027:
 
 - For Claude and the Qwen models that need the marker.
-- On by default, with a switch for each assistant.
-- The cache lasts 5 minutes by default; an assistant can have 1 hour, for chats that are returned to slowly.
-- Beside the switch, the catch: writing to the cache costs a little more than ordinary input, and an unused cache never pays that back.
-  Switching it off is recommended only for assistants with short chats, such as single questions.
-- The chat shows when its cache expires, so that it is known before sending whether the cache is still warm.
-- Nothing else new is shown: the usage line and Statistics already have the cached tokens.
+- One row, "Prompt Caching", on the main page of the settings, for all assistants: a menu of Off, 5 minutes and 1 hour. It starts at 5 minutes.
+  Below it: "Makes longer chats cheaper with Claude and some Qwen models. Each assistant can have its own."
+- One row on the page of each assistant, below Context Window: Default, Off, 5 minutes and 1 hour. Default follows the settings, and the menu
+  says what that is, as "Default (5 minutes)". New assistants and those there already have Default.
+  Below it: "Default follows Settings, now 5 minutes. Turn off for one-off questions. 1 hour suits slow chats, but costs more to start."
+  With another choice in the settings, the line names that one.
+- The app does not guess whether a chat will be short.
+- The cached tokens in the usage panel and in Statistics stay as they are. Nothing else is shown.
+
+Turned down, as too much: the time until the cache expires, or "cold", anywhere in a chat, written tokens, the money saved, and cache figures in the model sheet.
+This replaces the earlier wish to see when the cache expires, and ends the design discussion about where.
 
 To settle or check when it is built:
 
-- OpenRouter's rules then: which models need the marker, the prices of writing and reading, the shortest prompt that is cached, and which providers honour the 1 hour.
+- OpenRouter's rules then: which models need the marker, the prices of writing and reading (on 2 January 2027 for Claude: writing 1.25 times the
+  input for 5 minutes and 2 times for 1 hour, reading 0.1 times), the shortest prompt that is cached, and which providers honour the 1 hour.
 - Where the markers go, so that instructions, tools and history are reused. A chat must start the same in every request (`Turn.request`):
   a memory that was written changes the instructions, and with them the whole cache.
-
-### Design discussion needed: where the cache's expiry is shown
-
-**Open. The owner is drafting this design (2 January 2027).** Nothing of it is drawn or built until it is agreed and written down here; the rest of prompt caching is built without it.
-
-What is settled: the chat shows when its cache expires, so that it is known before sending whether the cache is still warm.
-
-What the design has to answer:
-
-- **Where.** Two places were looked at, neither chosen:
-  - The bar over the chat, in the line under the assistant's name: "12K / 200K · $0.42 · 4 min" (`ContextLabel`). It can be seen while typing. The line can be turned off in the settings, and is short of room on a small iPhone.
-  - The line under the message box: "AI can make mistakes · $3.98 left · Cached 4 min" (`FinePrint`). It is hidden while the keyboard is open, so it cannot be seen while typing.
-- **What it says** while the cache is warm, when little time is left, and once it is cold. Whether a cold cache shows anything at all.
-- **How exact.** Minutes, or seconds near the end. With a cache of 1 hour, minutes only would do.
-- **Whether it counts while the screen is at rest.** A number that changes each second keeps the screen awake, which [bug 6](bugs.md#120-hz) is meant to end. Once a minute costs next to nothing.
-- **Whether a tap explains it**, as the usage line under a reply does.
-- What a chat shows whose model caches by itself, and one whose assistant has caching turned off.
-
-What limits it:
-
-- The time is an estimate. It is counted from the last request, as each use starts the time again, and the provider may drop the cache earlier. The wording should not promise more.
-- The time is 5 minutes, or 1 hour where the assistant has that.
-- Notifications and the progress card stay without it, as they never show anything from a chat.
+- The input and output costs of a reply are split by the listed prices, which take written tokens for ordinary input (`Costs.swift`).
+  The total is OpenRouter's own and stays right.
+- Both settings are kept in backups. A backup without them means 5 minutes and Default.
 
 ## New model sheet, in v0.4
 

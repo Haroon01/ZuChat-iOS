@@ -26,6 +26,8 @@ struct ModelPicker: View {
     @State private var company: String?
     @State private var showsFavourites = false
     @State private var showsAll = false
+    /// Of the height under the title bar, without the lowest quarter of the sheet, which stays for the models
+    @State private var room = 0.0
     @State private var problem: String?
 
     var body: some View {
@@ -110,7 +112,7 @@ struct ModelPicker: View {
                         .background(theme.card, in: .rect(cornerRadius: ModelSheet.corner))
                 }
                 ForEach(choices) { choice($0, model) }
-                CompaniesCard(companies: companies, chosen: folder?.id, isOpen: $showsAll) { company = $0 }
+                CompaniesCard(companies: companies, chosen: folder?.id, room: room - 8, isOpen: $showsAll) { company = $0 }
                 if let folder { models(folder.name, folder.items, chosen, name: \.short).id(folder.id) }
             }
             .padding(.horizontal, 16)
@@ -118,6 +120,11 @@ struct ModelPicker: View {
             .padding(.bottom, 24)
         }
         .filmed("sheet")
+        // The keyboard takes from one what it adds to the other
+        .onGeometryChange(for: Double.self) { view in
+            let below = view.size.height + view.safeAreaInsets.bottom
+            return (below - (below + view.safeAreaInsets.top) / 4).rounded()
+        } action: { room = $0 }
     }
 
     private func choice(_ choice: ModelChoice, _ model: Model?) -> some View {

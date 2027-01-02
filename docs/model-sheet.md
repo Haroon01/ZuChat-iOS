@@ -73,7 +73,8 @@ Neutral greys only, with no blue in them. No gradients, and no shadows but the r
 - A bar across the foot of the card, 48 pt high, 12 pt below the logos, with a line above it from edge to edge.
 - "Show all" in 15 pt, 8 pt, a chevron down of 14 pt (line 3 pt), all in the accent colour.
 - Open, the card grows downwards. The words become "Show fewer". 0.4 s, curve (0.32, 0.72, 0, 1), and the chevron turns over in the same time.
-- The logos stop growing at 515 pt, where **the sixth row half shows**, and scroll from there, the first eight with the rest.
+- The open card ends at about three quarters of the screen at most, so that the models stay in sight. The pictures show it larger, as it was drawn first.
+  The logos stop growing where **a row half shows**, and scroll from there, the first eight with the rest: after three and a half rows (331 pt), or four and a half on the largest iPhones.
   The bar stays under them, with no gap above its line while open (12 pt while closed).
 - What is below moves with it.
 - The other companies follow in the same grid, 14 pt below the first eight and 4 pt above the bar, as OpenRouter's list has them.

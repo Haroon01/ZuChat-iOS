@@ -166,24 +166,32 @@ final class ModelTests: Walk {
         picture("models 10 all")
         XCTAssertEqual(claude.frame.minY, top, accuracy: 1)
         let row = app.buttons["Qwen"].firstMatch.frame.minY - top, bar = app.buttons["Show fewer"].firstMatch
-        XCTAssertEqual(bar.frame.minY, top + 5.5 * row - 7, accuracy: 3, "The sixth row does not show its half")
-        XCTAssertGreaterThan(heading.frame.minY, closed + 200)
+        let rows = (bar.frame.minY - top + 7) / row
+        XCTAssertGreaterThan(rows, 3.4, "Hardly more companies than before")
+        XCTAssertEqual(rows - rows.rounded(.down), 0.5, accuracy: 0.04, "The last row does not show its half")
+        XCTAssertLessThan(bar.frame.maxY, app.windows.firstMatch.frame.height * 0.78, "The open card leaves no room for the models")
+        XCTAssertGreaterThan(heading.frame.minY, closed + 100)
 
-        // Slowly through the whole card and on, in one go
-        forget("logos.txt")
+        // Slowly through the whole card and on
         func drag(_ from: Double, _ to: Double) {
             let window = app.windows.firstMatch.frame, start = app.coordinate(withNormalizedOffset: .zero)
             start.withOffset(CGVector(dx: window.midX, dy: from)).press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: window.midX, dy: to)), withVelocity: 300, thenHoldForDuration: 0.3)
         }
+        func places(_ which: String) -> [Double] { (written("logos.txt") ?? "").split(separator: "\n").filter { $0.hasPrefix(which) }.compactMap { Double($0.dropFirst(which.count + 1)) } }
+        func way(_ which: String) -> Double { (places(which).max() ?? 0) - (places(which).min() ?? 0) }
         let low = bar.frame.minY - 30, high = top + 20
-        drag(low, high)
-        Thread.sleep(forTimeInterval: 0.5)
+        // The same finger moves the sheet as soon as the logos end, which do not spring back first. Where they end depends on the iPhone.
+        var wentOn = false
+        for _ in 0..<2 {
+            forget("logos.txt")
+            drag(low, high)
+            Thread.sleep(forTimeInterval: 0.5)
+            wentOn = wentOn || way("logos") > 20 && way("sheet") > 20
+            XCTAssertEqual(places("logos").max() ?? 0, places("logos").last ?? 0, accuracy: 1, "The logos went beyond their end and back")
+        }
+        XCTAssertTrue(wentOn, "The finger was not handed on at the end of the logos")
         picture("models 11 scrolled")
         XCTAssertLessThan(claude.exists ? claude.frame.minY : -1000, top - 50, "The logos did not move")
-        // The same finger moves the sheet as soon as the logos end, which do not spring back first
-        func places(_ which: String) -> [Double] { (written("logos.txt") ?? "").split(separator: "\n").filter { $0.hasPrefix(which) }.compactMap { Double($0.dropFirst(which.count + 1)) } }
-        XCTAssertGreaterThan(places("sheet").last ?? 0, 20, "The finger was not handed on at the end of the logos")
-        XCTAssertEqual(places("logos").max() ?? -1, places("logos").last ?? -2, accuracy: 1, "The logos went beyond their end and back")
         for _ in 0..<3 { drag(bar.exists ? min(bar.frame.minY - 30, low) : low, high) }
         picture("models 12 at the end")
         XCTAssertLessThan(bar.frame.minY, low - 60, "At the end of the logos the sheet does not move")

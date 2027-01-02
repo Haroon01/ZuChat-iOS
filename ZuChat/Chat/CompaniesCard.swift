@@ -8,21 +8,24 @@ struct CompaniesCard: View {
     @Environment(\.accessibilityReduceMotion) private var isCalm
     let companies: [ModelFolder]
     let chosen: String?
+    /// How far down the sheet the open card may reach
+    let room: Double
     @Binding var isOpen: Bool
     let onChoose: (String) -> Void
     @State private var position = ScrollPosition(edge: .top)
     /// A line of the name
     @ScaledMetric(relativeTo: .caption) private var line = 16.0
 
-    private static let gap = 14.0, top = 16.0, circle = 56.0, few = 8
+    private static let gap = 14.0, top = 16.0, circle = 56.0, bar = 48.0, few = 8
 
     var body: some View {
         let hasMore = companies.count > Self.few, shown = isOpen ? companies : first
         let columns = size >= .accessibility4 ? 2 : size >= .accessibility1 ? 3 : 4
         let cell = Self.circle + 6 + line, rows = (shown.count + columns - 1) / columns
         let all = Self.top + Double(rows) * (cell + Self.gap) - Self.gap
-        // The sixth row shows its half, which says that there is more
-        let height = isOpen ? min(all + 4, Self.top + 5 * (cell + Self.gap) + cell / 2) : all + (hasMore ? 12 : Self.top)
+        // The last row shows its half, which says that there is more. Never fewer than three before it, or opening the card shows hardly anything.
+        let full = max(3, ((room - Self.bar - Self.top - cell / 2) / (cell + Self.gap)).rounded(.down))
+        let height = isOpen ? min(all + 4, Self.top + full * (cell + Self.gap) + cell / 2) : all + (hasMore ? 12 : Self.top)
         VStack(spacing: 0) {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: columns), spacing: Self.gap) {
@@ -92,7 +95,7 @@ struct CompaniesCard: View {
             }
             .font(.subheadline)
             .foregroundStyle(theme.accent)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: Self.bar)
             .contentShape(.rect)
         }
         .buttonStyle(Bare())

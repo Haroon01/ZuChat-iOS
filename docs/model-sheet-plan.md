@@ -41,7 +41,7 @@ The riskiest part, so it comes first. On a branch `model-sheet-scroll-test`, whi
 
 - [ ] The bar, the growth downwards and the turning chevron; no movement with Reduce Motion.
 - [ ] The other companies and "Other".
-- [ ] The cap with the sixth row half showing, worked out from the row's height so that larger text keeps the half row.
+- [ ] The cap at three quarters of the screen with the last row half showing, worked out from the row's height so that larger text keeps the half row.
 - [ ] Scrolling as found in batch 0. Closing goes back to the top.
 - [ ] A chosen company from further down takes the eighth place while the card is closed.
 

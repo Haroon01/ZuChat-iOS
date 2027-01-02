@@ -25,6 +25,8 @@ struct ModelRow: View {
                     ModelTick(isShown: isChosen)
                 }
                 .padding(.horizontal, 16)
+                // A long name takes two lines
+                .padding(.vertical, 6)
                 .frame(minHeight: 52)
                 .contentShape(.rect)
             }
@@ -76,6 +78,35 @@ struct ModelRow: View {
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
+    }
+}
+
+/// Opens and closes a group of models
+struct GroupRow: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    let count: Int
+    let isOpen: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 10) {
+                Text(title).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(count)").monospacedDigit().foregroundStyle(.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(isOpen ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.secondary))
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    .frame(width: 20)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue("\(count) models, \(isOpen ? "open" : "closed")")
     }
 }
 

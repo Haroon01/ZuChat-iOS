@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// A chat in a list, without its messages
 public struct ChatSummary: Sendable, Hashable, Identifiable {
@@ -37,7 +38,9 @@ public enum UsageSource: String, Sendable { case chat = "CHAT", compression = "C
 public final class Store: Sendable {
     public let database: Database
     public let files: Files
-    private let folder: URL
+    let folder: URL
+    /// Assistants that were deleted, for which nothing is written any more
+    let refused = Mutex<Set<ID>>([])
 
     public init(_ folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -137,6 +140,7 @@ public final class Store: Sendable {
     /// Writes the chat and those messages that differ from `old`
     public func save(_ chat: Chat, replacing old: Chat? = nil) throws {
         try database.transaction {
+            guard !refuses(chat.assistantID) else { return }
             try database.run(
                 """
                 INSERT INTO ConversationEntity (id, assistant_id, title, nodes, create_at, update_at, is_pinned,
@@ -177,7 +181,7 @@ public final class Store: Sendable {
         }
     }
 
-    private func nodeIDs(of chatID: ID) throws -> [ID] {
+    func nodeIDs(of chatID: ID) throws -> [ID] {
         try database.rows("SELECT id FROM message_node WHERE conversation_id = ?", [.text(chatID)]) { $0.string(0) }
     }
 
@@ -313,6 +317,7 @@ public final class Store: Sendable {
     }
 
     public func save(_ folder: Folder) throws {
+        guard !refuses(folder.assistantID) else { return }
         try database.run(
             "INSERT OR REPLACE INTO conversation_folder (id, assistant_id, name, sort_index, create_at) VALUES (?, ?, ?, ?, ?)",
             [.text(folder.id), .text(folder.assistantID), .text(folder.name), .int(folder.order), .int(folder.createdAt.millis)]
@@ -327,11 +332,6 @@ public final class Store: Sendable {
         }
     }
 
-    public func deleteAssistantData(_ id: ID) throws {
-        for chat in try chats(of: id) { try deleteChat(chat.id) }
-        try database.run("DELETE FROM conversation_folder WHERE assistant_id = ?", [.text(id)])
-        try database.run("DELETE FROM memory_file WHERE assistant_id = ?", [.text(id)])
-    }
 }
 
 extension [Node] {

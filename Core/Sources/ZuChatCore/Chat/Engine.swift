@@ -84,12 +84,29 @@ public struct Failure: Identifiable, Sendable, Hashable {
     var measured = 0
     @ObservationIgnored var isMeasuring = false
     @ObservationIgnored private var tracked: Set<String> = []
+    /// Assistants the user deleted whose chats, files and memories are still going, in the order in which they go
+    private var leaving: [Departure] = []
+    @ObservationIgnored private var deleting: Task<Void, Never>?
+    @ObservationIgnored private var isRestoring = false
+    /// Chats went with their assistant
+    @ObservationIgnored public var onDeleted: ([ID]) -> Void = { _ in }
+    /// An assistant could not be deleted and is back
+    @ObservationIgnored public var onDeleteFailed: (Assistant, any Error) -> Void = { _, _ in }
+    /// For the tests: how long the work waits before each chat
+    @ObservationIgnored public var deletePause = Duration.zero
 
     public init(store: Store, device: Device = Device(), transport: any Transport = URLSessionTransport()) throws {
         self.store = store
         self.device = device
         self.transport = transport
-        let settings = try store.loadSettings()
+        var settings = try store.loadSettings()
+        // A list that cannot be read must not keep the app from starting
+        let departures = (try? store.departures()) ?? []
+        if !departures.isEmpty {
+            settings.assistants.removeAll { assistant in departures.contains { $0.id == assistant.id } }
+            settings = settings.normalized()
+            for departure in departures { store.refuse(departure.id) }
+        }
         self.settings = settings
         uptime = Uptime(transport)
         let box = Box()
@@ -104,6 +121,8 @@ public struct Failure: Identifiable, Sendable, Hashable {
             try? FileManager.default.removeItem(at: file.deletingLastPathComponent().appending(path: "prices.json"))
             if let self, let list, self.models.isEmpty { self.models = list }
         }
+        leaving = departures
+        goOnDeleting()
     }
 
     @MainActor private final class Box { weak var engine: Engine? }
@@ -201,6 +220,7 @@ public struct Failure: Identifiable, Sendable, Hashable {
         if let session = sessions[id] { return session }
         guard let chat = await background({ [store] in try store.chat(id) }) ?? nil else { return nil }
         if let session = sessions[id] { return session }
+        guard !leavingIDs.contains(chat.assistantID) else { return nil }
         let session = Session(chat, saved: chat)
         sessions[id] = session
         return session
@@ -703,19 +723,83 @@ public struct Failure: Identifiable, Sendable, Hashable {
 
     // MARK: Assistants
 
+    /// Those that are gone for the user while the work goes on
+    public var leavingIDs: Set<ID> { Set(leaving.map(\.id)) }
+
+    /// Whose chats a search across all assistants looks at. nil is all of them.
+    public var searchedAssistants: [ID]? { settings.searchedAssistants ?? (leaving.isEmpty ? nil : settings.assistants.map(\.id)) }
+
+    /// It is gone at once. Its chats, files and memories follow in the background, after those of any deleted before.
     public func deleteAssistant(_ id: ID) {
-        guard settings.assistants.count > 1 else { return }
+        guard settings.assistants.count > 1, let index = settings.assistants.firstIndex(where: { $0.id == id }) else { return }
+        let assistant = settings.assistants[index], all = leaving + [Departure(assistant: assistant.raw, index: index)]
+        // Written down first: from here on it goes, whatever happens to the app
+        do { try store.write(all) } catch { return onDeleteFailed(assistant, error) }
+        leaving = all
+        store.refuse(id)
         for session in sessions.values where session.chat.assistantID == id {
             if session.isTemporary { discard(session) }
             session.task?.cancel()
             sessions[session.id] = nil
+            failures.removeAll { $0.chatID == session.id }
         }
-        attempt("Failed to delete the assistant") { try store.deleteAssistantData(id) }
-        settings.assistants.removeAll { $0.id == id }
+        settings.assistants.remove(at: index)
         settings = settings.normalized()
         // Not on one that asks for Face ID next
         if settings.isPrivate(settings.assistantID) { settings.assistantID = settings.startAssistant.id }
+        saveSettings()
         reload()
+        goOnDeleting()
+    }
+
+    /// Returns when nothing is being deleted any more
+    public func finishDeleting() async { while let deleting { await deleting.value } }
+
+    /// What is under way ends at its next step, and is taken up again by `goOnDeleting`
+    func interruptDeleting() async {
+        deleting?.cancel()
+        await deleting?.value
+    }
+
+    private func goOnDeleting() {
+        guard deleting == nil, !isRestoring, !leaving.isEmpty else { return }
+        deleting = Task {
+            while !Task.isCancelled, let next = leaving.first { await finish(next) }
+            deleting = nil
+        }
+    }
+
+    private func finish(_ departure: Departure) async {
+        let id = departure.id
+        do {
+            let work = Task.detached(priority: .userInitiated) { [store, pause = deletePause] in
+                try await store.deleteData(of: id, files: departure.files, pause: pause) { await self.note($0, of: id) }
+            }
+            let chats = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            forget(departure)
+            onDeleted(chats)
+        } catch is CancellationError {
+            return
+        } catch {
+            let assistant = Assistant(raw: departure.assistant)
+            store.accept(id)
+            if !settings.assistants.contains(where: { $0.id == id }) { settings.assistants.insert(assistant, at: min(departure.index, settings.assistants.count)) }
+            forget(departure)
+            onDeleteFailed(assistant, error)
+        }
+    }
+
+    private func note(_ files: Set<String>, of id: ID) {
+        guard let index = leaving.firstIndex(where: { $0.id == id }) else { return }
+        leaving[index].files = files
+        try? store.write(leaving)
+    }
+
+    /// The settings are written before the note is gone. The other way round, an app that ends in between would show the assistant again without its chats.
+    private func forget(_ departure: Departure) {
+        saveSettings()
+        leaving.removeAll { $0.id == departure.id }
+        try? store.write(leaving)
     }
 
     /// A copy with the same settings, without the chats
@@ -738,9 +822,20 @@ public struct Failure: Identifiable, Sendable, Hashable {
         for session in sessions.values { session.task?.cancel() }
         sessions = [:]
         saveTask?.cancel()
+        // What is being deleted may be in the backup
+        isRestoring = true
+        await interruptDeleting()
+        defer {
+            isRestoring = false
+            goOnDeleting()
+        }
         let current = settings
         let result = try await Task.detached { [store] in try store.restore(archive, contents, keeping: current) }.value
-        if let new = result.settings { settings = new }
+        if let new = result.settings {
+            settings = new
+            leaving.removeAll { departure in new.assistants.contains { $0.id == departure.id } }
+        }
+        store.refuse(only: leavingIDs)
         reload()
         return result
     }

@@ -360,3 +360,4 @@ What the owner wants:
 1. Typing stays as fast in a long text as in a short one.
 2. No button for the full screen.
 3. While nobody types in it, the field has a fixed height. While someone does, it is as high as all of its text and grows along.
+4. The keyboard goes with a swipe down, as everywhere in iOS. It did not here: the field scrolled by itself, so the swipe never reached the page, which closes the keyboard.

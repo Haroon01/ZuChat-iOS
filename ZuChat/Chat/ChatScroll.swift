@@ -671,17 +671,4 @@ final class ChatScroll: UIScrollView, UIScrollViewDelegate, UIContextMenuInterac
         }
     }
     #endif
-
-    // MARK: Haptics
-
-    private let haptics = UIImpactFeedbackGenerator(style: .soft)
-    private var pulsed = 0.0
-
-    /// Letters of the reply appeared on screen
-    func pulse() {
-        let now = CACurrentMediaTime()
-        guard now - pulsed > 0.075, window != nil else { return }
-        pulsed = now
-        haptics.impactOccurred(intensity: 0.4)
-    }
 }

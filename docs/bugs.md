@@ -10,13 +10,13 @@ Reported on the finished build after v0.1.
 | 4 | A chat, opening "Thought for" | The whole chat jumps down about 72 points and slides back, and the thought text is drawn over the heading while it opens. Closing is smooth. From a screen recording. The list was taller than its host until `ChatScroll.grew()`, and iOS centres what is too tall, so the chat moved by half the growth of the block. It is never taller now (`MessageList`). Measured in each frame: 43 points before, 0 now. Test: `testThinkingOpensDownwards` | v0.1.1 |
 | 5 | Sidebar | A swipe to the left sometimes does not close it. Reported on the selected chat and after a chat's menu, but it was the same everywhere: a short or slow swipe sprang back, as it had to come about half the way. A quarter is enough now. Still as iOS has it: a finger that rests on a chat for about 0.4 seconds opens its menu, and a swipe on a chat that shows its pin only puts that chat back. Test: `testClosingTheListWithASwipe` | v0.1.2 |
 | 6 | Everywhere, seen on the sidebar | Swiping the sidebar open drops frames and is clearly not at 120 Hz. Reported on v0.3, with a long chat or a long reply on screen. **The whole app has to reach 120 Hz, in every interaction, and let the screen drop to 1 Hz when nothing moves.** See [120 Hz](#120-hz) | Open |
-| 7 | A chat, while a reply is written | The iPhone taps along with the words, up to 13 times a second, which is annoying. Remove it altogether, with its switch "Haptics While Writing" under Settings, Chats (`ChatScroll.pulse`, `isFelt` and `onLetters` in `MarkdownView`, `Pace` and `MessageRow`, `display.haptics`). A backup that still has the setting must restore as before. The other haptics stay, such as those of the sidebar and of holding Send. Until then the switch turns it off | Open |
+| 7 | A chat, while a reply is written | The iPhone taps along with the words, up to 13 times a second, which is annoying. Remove it altogether, with its switch "Haptics While Writing" under Settings, Chats (`ChatScroll.pulse`, `isFelt` and `onLetters` in `MarkdownView`, `Pace` and `MessageRow`, `display.haptics`). A backup that still has the setting must restore as before. The other haptics stay, such as those of the sidebar and of holding Send. A setting from an older backup is kept but does nothing. Test: `settingsOfRemovedFeaturesAreKept` | v0.4 |
 | 8 | A chat, message box | Swiping the box up to make it larger, or down to make it smaller, makes the messages behind it jump a little. They should not move at all. Reported on v0.3. See [the chat behind the box](#the-chat-behind-the-box) | Open |
 | 9 | Opening a locked assistant | Face ID comes straight over the list of assistants. Once it is done, a padlock covers the whole screen for about a second and then goes. The padlock should come first, and open when Face ID is done. Reported on v0.3. See [opening a locked assistant](#opening-a-locked-assistant) | Open |
 | 10 | Sidebar, after the settings | Back from the settings, the sidebar is closed: the whole chat stays blurred on its way, and the blur then goes all at once. It should be gone after the first quarter of the way, as it is without a visit to the settings. Reported on v0.3. It does not happen every time. See [the blur after the settings](#the-blur-after-the-settings) | Open, to look into |
 | 11 | Settings, Assistants, deleting one | After the delete is confirmed the app seems to be busy for a while, and nothing shows it. The row should go at once and the deleting happen in the background, so that several can be deleted one after another. See [deleting an assistant](#deleting-an-assistant) | Open |
 
-Bugs 6 to 11 are open.
+Bugs 6 and 8 to 11 are open.
 
 ## 120 Hz
 
@@ -77,7 +77,7 @@ Scrolling, sheets, menus and the keyboard are moved by iOS itself. Whether they 
 
 An ordinary chat at rest should have none of these. That is to be checked too.
 
-None of these may hold the screen at 120 Hz (decided by the owner). The moving colours behind a chat are one of them, and are to be removed altogether, with their switch "Moving Colours" (also decided): `MovingGradient` in `ChatPage.swift`, the switch in `AssistantPage.swift`, and `testTheBarOverMovingColours`. They draw 20 times a second for as long as the chat is open.
+None of these may hold the screen at 120 Hz (decided by the owner). The moving colours behind a chat were one of them; they are removed.
 
 Rates that are proposed. A finger on the screen still gets 120 Hz meanwhile, as the highest rate that is asked for counts:
 

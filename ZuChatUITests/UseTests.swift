@@ -85,7 +85,7 @@ final class UseTests: Walk {
         picture("use 6 new chat with the cook")
         openDrawer()
         tap("Pancakes for four")
-        picture("use 7 chat with a gradient")
+        picture("use 7 chat with the cook")
     }
 
     @MainActor func testRestartKeepsChats() {
@@ -375,18 +375,6 @@ final class UseTests: Walk {
             send(text)
             picture("bar new chat \(text)")
         }
-    }
-
-    @MainActor func testTheBarOverMovingColours() {
-        start("--light")
-        openDrawer()
-        app.buttons["Default Assistant"].firstMatch.tap()
-        tap("Cook")
-        Thread.sleep(forTimeInterval: 1)
-        openDrawer()
-        tap("Pancakes for four")
-        send("And for eight?")
-        picture("bar moving colours")
     }
 
     @MainActor private func send(_ text: String) {

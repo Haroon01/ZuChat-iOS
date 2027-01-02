@@ -2,7 +2,7 @@
 
 ZuChat is a general app: nothing in its wording, examples or formats is particular to one country.
 
-**Now: v0.4 is released (2 January 2027).** No later release is planned yet. What is still to be tried on an iPhone is under [About v0.4](#about-v04) and [About v0.3](#about-v03).
+**Now: v0.4.1 is released (2 January 2027).** No later release is planned yet. What is still to be tried on an iPhone is under [About v0.4.1](#about-v041), [About v0.4](#about-v04) and [About v0.3](#about-v03).
 
 What is wanted after v0.1, whose plan is [next.md](next.md). What is built is described in [project.md](project.md); the notes here are what was asked for.
 
@@ -15,7 +15,8 @@ What is wanted after v0.1, whose plan is [next.md](next.md). What is built is de
 | v0.2 | Private and safe. Released | 1, 2, 3, 4, 9, 10, 16, 17, 18, and [bug 5](bugs.md): the swipe that closes the sidebar |
 | v0.3 | Setup and everyday use. Released | 5, 6, 8, 11, 12, 13, 14, 15, 19, 20 |
 | v0.4 | Smooth, cheaper and easier to read. Released | [Bugs 6 to 11](bugs.md), prompt caching, the new model sheet, web links inside the app. See [About v0.4](#about-v04) |
-| v1.0 | When the app is considered finished | After v0.4 has been used for a while without serious problems |
+| v0.4.1 | Two changes to v0.4. Released | [Bugs 12 and 13](bugs.md): a still padlock, and companies, full model names and folded groups in the model sheet. See [About v0.4.1](#about-v041) |
+| v1.0 | When the app is considered finished | After v0.4.1 has been used for a while without serious problems |
 
 ## How a release is made
 
@@ -29,6 +30,20 @@ What is wanted after v0.1, whose plan is [next.md](next.md). What is built is de
 - The app shows its true version in About. Each release, fixes included, sets `MARKETING_VERSION` to its number, so the app, the tag and the release title agree.
 - The agent keeps the plan and notes what is done, so that a fresh session can take over.
 - A build can be tried without a release: `[app]` in the message of a commit keeps the app with its run for a week.
+
+## About v0.4.1
+
+Asked for and agreed by the owner on 2 January 2027, after v0.4.
+
+| Branch | What | State |
+|---|---|---|
+| `still-padlock` | A blank, still padlock, and the assistant stays closed when Face ID fails ([bug 12](bugs.md#a-still-padlock)) | Merged, tests pass |
+| `grouped-models` | Companies under their own names, full model names, folded groups ([bug 13](bugs.md#companies-and-model-names), [model-grouping.md](model-grouping.md)) | Merged, tests pass |
+
+Not tried on an iPhone when it was released:
+
+- Face ID itself, above all when it fails or is cancelled. The simulator answers in its place.
+- The model sheet with the real list of OpenRouter. Its rules were checked against that list, the screens only with sample models.
 
 ## About v0.4
 

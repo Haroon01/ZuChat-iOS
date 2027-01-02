@@ -187,6 +187,7 @@ struct ModelPicker: View {
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(theme.card.overlay(model.slug == chosen?.slug ? ModelSheet.chosen : .clear))
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 16 }
+                        .alignmentGuide(.listRowSeparatorTrailing) { $0.width }
                 }
                 .onMove { from, to in
                     var ids = favourites.map(\.id)
@@ -194,7 +195,7 @@ struct ModelPicker: View {
                     engine.settings.favourites = ids + engine.settings.favourites.filter { !ids.contains($0) }
                 }
             } header: {
-                heading("Favourites").textCase(nil)
+                heading("Favourites").textCase(nil).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 7, trailing: 0))
             } footer: { if favourites.isEmpty { Text("The star under the model in use adds it here.") } }
         }
         .listStyle(.insetGrouped)
@@ -205,7 +206,7 @@ struct ModelPicker: View {
     }
 
     private func heading(_ title: String) -> some View {
-        Text(title).font(.headline).foregroundStyle(.secondary).padding(.leading, 16).accessibilityAddTraits(.isHeader)
+        Text(title).font(.headline).foregroundStyle(Color.secondary).padding(.leading, 16).accessibilityAddTraits(.isHeader)
     }
 
     private func row(_ item: ModelFolder.Item, _ name: String, _ chosen: Model?, _ starred: Set<String>, showsIcon: Bool) -> some View {

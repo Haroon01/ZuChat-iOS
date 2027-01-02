@@ -126,7 +126,8 @@ final class ModelTests: Walk {
         XCTAssertTrue(second.isSelected && list.isSelected)
         picture("models 7 favourites")
         XCTAssertLessThan(first.frame.minY, second.frame.minY)
-        second.press(forDuration: 1, thenDragTo: first, withVelocity: 200, thenHoldForDuration: 0.5)
+        // iOS needs a moment before a lifted row follows the finger
+        second.press(forDuration: 1, thenDragTo: first, withVelocity: 40, thenHoldForDuration: 2)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertLessThan(second.frame.minY, first.frame.minY, "The order did not change")
         star.tap()

@@ -29,13 +29,14 @@ struct ModelNameTests {
         #expect(folders.map(\.name) == ["Meta", "NewLab"])
         #expect(folders.map { $0.items.map(\.title) } == [["Llama 4 (Scout)", "Muse 1"], ["ABC 2", "Abc 1"]])
         #expect(others.map(\.title) == ["home-model", "a/"])
-        #expect(ModelFolder.matching("meta scout", folders[0].items, in: "Meta").count == 1)
+        #expect(folders[0].matching("meta scout").count == 1)
     }
 
     /// Two models never look the same
     @Test func doubles() {
         let folder = ModelFolder.sort([Model(slug: "lab/one-1", name: "Lab: One 1"), Model(slug: "lab/one-1.0", name: "Lab: One 1")]).folders[0]
         #expect(folder.items.map(\.title) == ["Lab: One 1", "Lab: One 1"])
+        #expect(folder.items.map(\.short) == ["Lab: One 1", "Lab: One 1"] && folder.items.map(\.full) == folder.items.map(\.short))
     }
 
     /// The best known companies come first, whatever OpenRouter calls them, and then the alphabet
@@ -43,10 +44,54 @@ struct ModelNameTests {
         let models = [("zeta/z-1", "Zeta: Z 1"), ("meta-llama/llama-4", "Meta: Llama 4"), ("x-ai/grok-4.6", "SpaceXSI: Grok 4.6"), ("alpha/a-1", "Alpha: A 1"), ("google/gemini-5", "Google: Gemini 5"),
                       ("anthropic/claude-6", "Anthropic: Claude 6"), ("meta/muse-1", "Meta: Muse 1"), ("openai/gpt-5", "OpenAI: GPT-5"), ("beta/b-1", "Beta: B 1")].map { Model(slug: $0.0, name: $0.1) }
         let folders = ModelFolder.sort(models).folders
-        #expect(folders.map(\.name) == ["OpenAI", "Anthropic", "Google", "xAI", "Meta", "Alpha", "Beta", "Zeta"])
+        #expect(folders.map(\.name) == ["Claude", "OpenAI", "Gemini", "Grok", "Meta", "Alpha", "Beta", "Zeta"])
         #expect(folders[4].items.count == 2)
-        // Found by the raw name and the id as well
-        #expect(ModelFolder.matching("spacexsi", folders[3].items, in: "xAI").count == 1 && ModelFolder.matching("x-ai/grok", folders[3].items).count == 1)
+        // Found by the raw name and the id as well, and by both names of the company
+        #expect(folders[3].matching("spacexsi").count == 1 && folders[3].matching("x-ai/grok").count == 1)
+        #expect(folders[0].matching("anthropic").count == 1 && folders[0].matching("anthropic claude 6").count == 1 && folders[0].matching("openai").isEmpty)
+    }
+
+    /// The eight that are always there, whatever order they come in
+    @Test func theFirstEight() {
+        let keys = ["cohere", "meta", "x-ai", "mistralai", "qwen", "moonshotai", "deepseek", "google", "openai", "anthropic"]
+        let names = ModelFolder.sort(keys.map { Model(slug: "\($0)/thing-1") }).folders.map(\.name)
+        #expect(names == ["Claude", "OpenAI", "Gemini", "DeepSeek", "Qwen", "Mistral", "Grok", "Meta", "Cohere", "Kimi"])
+    }
+
+    /// The company stands above its models, so their names go without it. Where companies are mixed, the whole name is there.
+    @Test(arguments: [
+        ("anthropic/claude-opus-5", "Anthropic: Claude Opus 5", "Opus 5", "Claude Opus 5"), ("google/gemini-2.5-pro", "Google: Gemini 2.5 Pro", "2.5 Pro", "Gemini 2.5 Pro"),
+        ("google/gemma-4-31b-it", "Google: Gemma 4 31B", "Gemma 4 31B", "Google Gemma 4 31B"), ("openai/gpt-5-mini", "OpenAI: GPT-5 Mini", "GPT 5 Mini", "OpenAI GPT 5 Mini"),
+        ("x-ai/grok-4", "SpaceXSI: Grok 4", "4", "Grok 4"), ("mistralai/mistral-large", "Mistral: Mistral Large", "Large", "Mistral Large"),
+        ("minimax/minimax-m2", "MiniMax: MiniMax M2", "M2", "MiniMax M2"), ("qwen/qwen3-coder:free", "Qwen: Qwen3 Coder (free)", "3 Coder (Free)", "Qwen 3 Coder (Free)"),
+        ("meta-llama/llama-4-scout", "Meta: Llama 4 Scout", "Llama 4 Scout", "Meta Llama 4 Scout"), ("cohere/command-a", "Cohere: Command A", "Command A", "Cohere Command A"),
+        // Only whole words, and something has to be left
+        ("mistralai/mistralish-1", "Mistral: Mistralish 1", "Mistralish 1", "Mistral Mistralish 1"), ("sakana/sakana", "Sakana: Sakana", "Sakana", "Sakana"),
+    ])
+    func namesInTheSheet(_ slug: String, _ name: String, _ short: String, _ full: String) throws {
+        let item = try #require(ModelFolder.sort([Model(slug: slug, name: name)]).folders.first?.items.first)
+        #expect(item.short == short && item.full == full)
+    }
+
+    /// Favourites have the same names as in the list, also with an ending that only chooses a server
+    @Test func itemsOfAList() throws {
+        let list = ModelList([Model(slug: "google/gemini-2.5-pro", name: "Google: Gemini 2.5 Pro"), Model(slug: "lab/one-1", name: "Lab: One 1"), Model(slug: "lab/one-1.0", name: "Lab: One 1"), Model(slug: "home")], checked: .now)
+        #expect(list.item(try #require(list.model("google/gemini-2.5-pro"))).full == "Gemini 2.5 Pro")
+        #expect(list.item(try #require(list.model("google/gemini-2.5-pro:nitro"))).full == "Gemini 2.5 Pro (Nitro)")
+        #expect(list.item(Model(slug: "lab/one-1")).full == "Lab: One 1" && list.item(Model(slug: "home")).full == "home")
+        #expect(list.folder(of: Model(slug: "google/gemini-2.5-pro:nitro"))?.name == "Gemini" && list.folder(of: Model(slug: "home"))?.name == "Other")
+        #expect(list.folder(of: Model(slug: "nobody/x-1")) == nil)
+        // Those whose names say no company come at the end
+        #expect(list.companies.map(\.name) == ["Gemini", "Lab", "Other"] && list.companies.last?.isOther == true)
+        #expect(ModelList([Model(slug: "lab/one-1")], checked: .now).companies.count == 1)
+    }
+
+    /// Every word, in the names and in the company; in the order of the companies
+    @Test func results() {
+        let list = ModelList([("minimax/minimax-m2", "MiniMax: MiniMax M2"), ("google/gemini-2.5-pro", "Google: Gemini 2.5 Pro"), ("openai/gpt-5-mini", "OpenAI: GPT-5 Mini"), ("openai/gpt-5", "OpenAI: GPT-5"), ("mini", "")].map { Model(slug: $0.0, name: $0.1) }, checked: .now)
+        #expect(list.matching("mini").map(\.full) == ["OpenAI GPT 5 Mini", "Gemini 2.5 Pro", "MiniMax M2", "mini"])
+        #expect(list.matching(" openai  MINI ").map(\.full) == ["OpenAI GPT 5 Mini"])
+        #expect(list.matching("nothing").isEmpty)
     }
 
     @Test func friendlyNames() {

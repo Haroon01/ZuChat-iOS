@@ -10,14 +10,20 @@ public final class ModelList: Sendable {
     public let folders: [ModelFolder]
     /// Those whose names say no company
     public let others: [ModelFolder.Item]
+    /// The folders, and one more for the others
+    public let companies: [ModelFolder]
     public let checked: Date
     /// All of them, also what is not shown
     private let all: [String: Model]
+    /// In `companies`, by slug: which folder, and where in it
+    private let places: [String: (Int, Int)]
 
     public init(_ models: [Model], checked: Date) {
         all = Dictionary(models.map { ($0.slug, $0) }) { first, _ in first }
         self.models = models.filter(\.isShown)
         (folders, others) = ModelFolder.sort(self.models)
+        companies = folders + [ModelFolder.others(others)].compactMap(\.self)
+        places = Dictionary(companies.enumerated().flatMap { place, folder in folder.items.enumerated().map { ($1.model.slug, (place, $0)) } }) { first, _ in first }
         self.checked = checked
     }
 
@@ -47,6 +53,18 @@ public final class ModelList: Sendable {
         new.price = model.price
         return new
     }
+
+    /// The company of a model, also with an ending that is not in the list
+    public func folder(of model: Model) -> ModelFolder? { (places[model.slug] ?? Self.base(model.slug).flatMap { places[$0] }).map { companies[$0.0] } }
+
+    /// With the names it has in the list
+    public func item(_ model: Model) -> ModelFolder.Item {
+        if let (folder, item) = places[model.slug] { return companies[folder].items[item] }
+        return ModelFolder.Item(model, of: folder(of: model).flatMap { $0.isOther ? nil : $0 })
+    }
+
+    /// In the order of the companies
+    public func matching(_ query: String) -> [ModelFolder.Item] { companies.flatMap { $0.matching(query) } }
 
     func price(of slug: String) -> Price? { all[slug]?.price ?? Self.base(slug).flatMap { all[$0]?.price } }
 }

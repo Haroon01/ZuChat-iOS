@@ -87,7 +87,8 @@ import Testing
     @Test func finishedAtTheNextLaunch() async throws {
         let engine = try await engine(), store = engine.store
         let before = engine.settings
-        engine.deletePause = .milliseconds(30)
+        // Long enough to be seen in between, also while other tests keep the main thread busy
+        engine.deletePause = .milliseconds(700)
         engine.deleteAssistant("Two")
         engine.deleteAssistant("Three")
         try await wait { try store.chats(of: "Two").count == 1 }

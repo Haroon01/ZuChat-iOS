@@ -45,7 +45,9 @@ extension Client {
                 ]]
             })
         }
-        return .object(body)
+        var result = JSON.object(body)
+        result.markForCache(model, p.caching)
+        return result
     }
 
     private func chatMessages(_ message: Message, _ model: Model) -> [JSON] {

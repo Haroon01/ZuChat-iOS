@@ -5,6 +5,8 @@ public struct Price: Sendable, Hashable {
     public var input: Double
     public var output: Double
     public var cached: Double
+    /// The provider asks for keeping a prompt, which some only do when it is marked
+    var writesCache = false
 
     init?(_ json: JSON) {
         // -1 marks models that pass requests on at changing prices
@@ -12,6 +14,7 @@ public struct Price: Sendable, Hashable {
         self.input = input
         self.output = output
         cached = json["input_cache_read"].double ?? input
+        writesCache = json["input_cache_write"].double ?? 0 > 0
     }
 }
 

@@ -79,11 +79,11 @@ func testModel(_ slug: String = "test/model", _ name: String = "Test Model", abi
 }
 
 /// An entry of OpenRouter's list
-func entry(_ slug: String, _ name: String, context: Int = 200_000, output: [JSON] = ["text"], endpoints: [JSON] = ["/api/v1/chat/completions"]) -> JSON {
+func entry(_ slug: String, _ name: String, context: Int = 200_000, output: [JSON] = ["text"], endpoints: [JSON] = ["/api/v1/chat/completions"], pricing: JSON = [:]) -> JSON {
     [
         "id": .string(slug), "name": .string(name), "context_length": .int(context), "endpoints": .array(endpoints),
         "architecture": ["input_modalities": ["text", "image"], "output_modalities": .array(output)],
-        "supported_parameters": ["tools", "reasoning"], "pricing": ["prompt": "0.000003", "completion": "0.000015"],
+        "supported_parameters": ["tools", "reasoning"], "pricing": js(["prompt": "0.000003", "completion": "0.000015"]).merging(pricing),
     ]
 }
 

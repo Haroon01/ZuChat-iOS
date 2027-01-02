@@ -41,6 +41,8 @@ public final class Store: Sendable {
     let folder: URL
     /// Assistants that were deleted, for which nothing is written any more
     let refused = Mutex<Set<ID>>([])
+    /// How often the user changed the memories of an assistant, and not a model
+    let ownChanges = Mutex<[ID: Int]>([:])
 
     public init(_ folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

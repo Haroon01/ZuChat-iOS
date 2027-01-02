@@ -13,7 +13,7 @@ struct Turn: Sendable {
     var store: Store
     var device: Device
 
-    init(_ settings: Settings, _ models: ModelList, _ chat: Chat, _ store: Store, _ device: Device, _ transport: any Transport) throws {
+    init(_ settings: Settings, _ models: ModelList, _ chat: Chat, _ store: Store, _ device: Device, _ transport: any Transport, memories: [MemoryFile]? = nil) throws {
         assistant = settings.assistant(of: chat)
         guard let model = settings.model(of: chat, in: models) else { throw APIError("No model is selected. Choose one in the text field.") }
         self.settings = settings
@@ -24,7 +24,7 @@ struct Turn: Sendable {
         client = try Self.client(settings, store, device, transport)
         window = settings.contextWindow(of: chat, model)
         tools = Self.tools(assistant, chat, model, store, device)
-        instructions = Self.instructions(assistant, chat, assistant.memory ? try store.memories(assistant.memoryID) : [], tools)
+        instructions = Self.instructions(assistant, chat, assistant.memory ? try memories ?? store.memories(assistant.memoryID) : [], tools)
     }
 
     static func instructions(_ assistant: Assistant, _ chat: Chat, _ memories: [MemoryFile], _ tools: [Tool]) -> String {
@@ -61,7 +61,7 @@ struct Turn: Sendable {
     var parameters: Parameters {
         Parameters(
             model: model, temperature: assistant.temperature, topP: assistant.topP, maxTokens: assistant.maxTokens,
-            reasoning: assistant.reasoning, tools: tools, sessionID: chat.id, streams: assistant.streams
+            reasoning: assistant.reasoning, tools: tools, sessionID: chat.id, streams: assistant.streams, caching: settings.caching(of: assistant)
         )
     }
 

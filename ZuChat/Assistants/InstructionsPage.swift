@@ -33,6 +33,7 @@ struct InstructionsPage: View {
                 } header: { Text("Messages to Start With") } footer: { Text("Each new chat begins with these.") }
             }
         }
+        .closesKeyboard()
     }
 
     private func preset<T>(_ message: Message, _ assistant: Binding<Assistant>, _ field: WritableKeyPath<Message, T>) -> Binding<T> {

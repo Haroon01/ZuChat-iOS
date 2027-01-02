@@ -212,12 +212,24 @@ final class SetupTests: Walk {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertGreaterThan(text.frame.height, closed + 40, "It does not grow")
         picture("own 2 grown")
-        // Another way of leaving, in the middle of typing
-        text.typeText("\nEnd")
+        // The tick closes the keyboard, and goes with it
+        let done = app.navigationBars.buttons["Done"].firstMatch
+        XCTAssertTrue(done.exists, "There is no tick")
+        done.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stays")
+        XCTAssertTrue(done.waitForNonExistence(timeout: 3), "The tick stays")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(text.frame.height, closed, accuracy: 1)
+        picture("own 3 closed")
+        // Leaving in the middle of typing. A cut off text opens at the place that was tapped, which is a line of its own here.
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 1)
+        text.typeText(" End")
         back()
         tap("Instructions")
         XCTAssertTrue(text.waitForExistence(timeout: 5))
-        XCTAssertTrue((text.value as? String ?? "").hasSuffix("\nEnd"), "The end is gone")
+        XCTAssertTrue((text.value as? String ?? "").contains("More End\n"), "The last words are gone: \(text.value ?? "")")
         XCTAssertEqual(text.frame.height, closed, accuracy: 1)
         text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         text.typeText("Z")

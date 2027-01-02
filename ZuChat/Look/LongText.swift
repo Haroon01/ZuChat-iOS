@@ -36,6 +36,24 @@ struct LongText: View {
     static func close() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 }
 
+extension View {
+    /// A tick at the top while the keyboard is there, as in Notes. It can be swiped down as well.
+    func closesKeyboard() -> some View { modifier(ClosesKeyboard()) }
+}
+
+private struct ClosesKeyboard: ViewModifier {
+    @State private var isTyping = false
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                if isTyping { ToolbarItem(placement: .topBarTrailing) { Button("Done", systemImage: "checkmark") { Keyboard.close() } } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in withAnimation { isTyping = true } }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation { isTyping = false } }
+    }
+}
+
 private struct LongTextView: UIViewRepresentable {
     @Environment(\.theme) private var theme
     @Environment(\.autocorrectionDisabled) private var isPrivate

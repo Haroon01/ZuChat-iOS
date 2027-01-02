@@ -116,6 +116,7 @@ struct AddAssistantSheet: View {
                     Button("Import Tavern Character Card", systemImage: "person.text.rectangle") { imports = true }
                 } footer: { Text(error ?? "A PNG or JSON file").foregroundStyle(error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)) }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Add")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

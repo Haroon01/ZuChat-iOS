@@ -22,7 +22,7 @@ Drawn in the grey dark look. The models, prices and counts in the picture are ma
 
 The first of these that fits:
 
-1. **Image and Audio:** it makes pictures or sound (`Model.output`), such as Nano Banana or GPT Image. Models that make no text are not shown at all, as before.
+1. **Image and Audio:** it makes pictures, sound or video as well as text (`Model.output`), such as Nano Banana, Lyria or Gemini Omni. Models that make no text are not shown at all, as before.
 2. **Other Models:** it is not of the company's main family (Gemma, gpt-oss, Llama), or it is an alias ("Latest"), a model that only decides or sorts
    ("Decision"), an open model named by its size ("27B"), or one without a version number.
 3. **Main** or **Previous Versions**, by its line and version.
@@ -51,22 +51,23 @@ A short list in the app says which family is a company's main one. It is the onl
 | Z.ai | GLM | No |
 | MiniMax | MiniMax | Yes |
 
-Every other company, and any with fewer than 8 models, has one plain list with no groups.
+Every other company, and any with fewer than 6 models, has one plain list with no groups. On that day this made MiniMax a plain list.
+Meta's Llama comes under another id (`meta-llama`) and is in Meta's "Other Models".
 
 ## What that gives
 
-The rules were tried in a script on 2 January 2027, on the list in the npm package `@earendil-works/pi-ai` 1.12.0 (25 December 2026), which has only
-models that can use tools and does not say what a model makes. So it is a check of the names, not of OpenRouter's full list.
+The rules were tried in a script on 2 January 2027 on OpenRouter's own list (`https://openrouter.ai/api/v1/models`, which needs no key): 490 models,
+all of which make text. Batch variants were left out.
 
 | Company | Main list |
 |---|---|
 | Anthropic | Claude Fable 5.2, Haiku 5.5, Mythos 5.2, Opus 5.6, Sonnet 5.6 |
-| OpenAI | GPT-6.3 Astra, 6.2 Astra Pro, 6.2 Sol, 6.2 Sol Pro, 6.1 Terra, 6.1 Terra Pro, 6 Luna, 6 Luna Pro |
+| OpenAI | GPT-6.3 Astra, 6.2 Astra Pro, 6.2 Cyber, 6.2 Sol, 6.2 Sol Pro, 6.1 Terra, 6.1 Terra Pro, 6 Luna, 6 Luna Pro |
 | Google | Gemini 4 Argon, 4 Carbon, 4 Hydrogen, 4 Neon, 3.8 Flash, 3.5 Flash Lite, 3.1 Pro |
 | DeepSeek | DeepSeek V4.1 Flash, V4 Flash Vision, V4 Pro |
 | Qwen | Qwen4 Max, Qwen3.8 Flash, 3.8 Max Prime, 3.8 Omni Flash, 3.7 Plus, Qwen3 Coder Flash, Coder Next |
 | Mistral | Mistral 5 Flash, 5 Nano, Large 4, Medium 3.5, Small 4 |
-| xAI | Grok 4.7 |
+| xAI | Grok 4.7, 4.20 Multi-Agent |
 | Meta | Muse Ember 1.1, Glimmer 1.5, Spark 1.3 |
 | Moonshot AI | Kimi K3, K3.1 Pro, K3.2 Flash |
 | Z.ai | GLM 5.4, 5.3 Flash, 5.3 FlashX, 5.3 FlashX Legal, 5.3 Prime |
@@ -76,5 +77,5 @@ models that can use tools and does not say what a model makes. So it is a check 
 
 - The order within the main list: the largest model first. The price per message (`Model.price`) is the proposed measure, as the app cannot know
   the sizes of names such as Argon and Neon.
-- The rules against OpenRouter's whole list of that day, with tests on real names.
+- Tests of the rules on real names from OpenRouter's list.
 - Names without a version that are a company's newest, such as "Gemini Helium", land under "Other Models".

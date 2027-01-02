@@ -39,7 +39,7 @@ Swipes that end by themselves use `UISpringTimingParameters.arriving`, which nev
 So are the assistants (`AssistantsSheet`), as tall as their list up to three quarters of the screen, and pulled up they fill it.
 `ModelName` in the core takes a model's name apart, and `ModelFolder` sorts by company. Neither knows any models; they go by OpenRouter's
 own names and by the ids. Only which companies come first, and four names that people know better (Claude, Gemini, Grok, Kimi), are written down. Under its company a model is `Item.short`, among others `Item.full`.
-The sheet with the models is `ModelPicker`, its design [model-sheet.md](model-sheet.md). The logos (`CompaniesCard`) scroll by themselves inside it: a scroll view that does not stretch hands the finger on to the one around it.
+The sheet with the models is `ModelPicker`, its design [model-sheet.md](model-sheet.md). The logos (`CompaniesCard`) scroll by themselves inside it, and `HandsOn` gives the finger on to the sheet where they end, which iOS does not do.
 The dollar signs of a model are `Price.step`. Names that make no sense to them stay as they are. The interface only ever shows `Model.title`, or `ModelName.title` for a name
 saved with a message; a test goes through its source for that.
 The model's pill in the text field is a `Menu` with a primary action: a tap opens the models, holding it the menu for thinking. The strength belongs to the assistant or the chat,

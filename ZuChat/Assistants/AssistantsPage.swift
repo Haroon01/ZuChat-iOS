@@ -111,7 +111,7 @@ struct AddAssistantSheet: View {
                 }
                 .listRowBackground(Color.clear)
                 Section { TextField("Assistant Name", text: $assistant.name).focused($isFocused) }
-                InstructionFields(assistant: $assistant, isAdvanced: $isAdvanced)
+                InstructionFields(assistant: $assistant, isAdvanced: $isAdvanced).environment(\.savesAtOnce, true)
                 Section {
                     Button("Import Tavern Character Card", systemImage: "person.text.rectangle") { imports = true }
                 } footer: { Text(error ?? "A PNG or JSON file").foregroundStyle(error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)) }
@@ -121,7 +121,7 @@ struct AddAssistantSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", systemImage: "checkmark") { Keyboard.close(); finish(assistant) }.disabled(assistant.name.isBlank) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", systemImage: "checkmark") { finish(assistant) }.disabled(assistant.name.isBlank) }
             }
             .fileImporter(isPresented: $imports, allowedContentTypes: [.png, .json]) { result in
                 guard let url = try? result.get() else { return }

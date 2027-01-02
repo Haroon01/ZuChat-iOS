@@ -32,7 +32,7 @@ struct AdvancedPage: View {
                     : "Private Keyboard turns off autocorrect and suggestions for this assistant, which should keep the keyboard from learning what you type.")
             }
             Section {
-                TextField("{{ message }}", text: assistant.template, axis: .vertical).font(.callout.monospaced()).lineLimit(2...10).plainInput()
+                LongText("Message Template", prompt: "{{ message }}", lines: 2...10, text: assistant.template).font(.callout.monospaced()).plainInput()
                 if value.template != "{{ message }}" { Button("Reset") { assistant.wrappedValue.template = "{{ message }}" } }
                 if value.template.firstMatch(of: /\{\{-?\s*message/) == nil {
                     Label("Without {{ message }}, what you write is not sent", systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.red)
@@ -58,6 +58,7 @@ struct AdvancedPage: View {
                 Button("Add", systemImage: "plus") { withAnimation { assistant.wrappedValue.regexes.append(RegexRule()) } }
             } header: { Text("Replacement Rules") } footer: { Text("Regular expressions that change messages before they are sent or shown.") }
         }
+        .endsWriting()
     }
 
     private func optional(_ title: String, _ value: Binding<Double?>, _ range: ClosedRange<Double>, _ step: Double) -> some View {

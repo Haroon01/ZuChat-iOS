@@ -161,7 +161,7 @@ struct MemoryFilePage: View {
 
     var body: some View {
         Page(isEditing ? (path == nil ? "New memory" : "Edit") : file?.title ?? "Memory", isInline: isEditing) {
-            if isEditing { editor } else if let file { detail(file) } else { Text("This memory no longer exists").foregroundStyle(.secondary) }
+            if isEditing { editor.environment(\.savesAtOnce, true) } else if let file { detail(file) } else { Text("This memory no longer exists").foregroundStyle(.secondary) }
         }
         .navigationBarBackButtonHidden(isEditing)
         .toolbar {
@@ -203,7 +203,7 @@ struct MemoryFilePage: View {
             FieldRow(title: "Summary", axis: .vertical, text: $summary)
             FieldRow(title: "Also known as", prompt: "Names, separated by commas", text: $aliases)
         } header: { Text("Try not to edit memories by hand. Ask the AI in chat to remember or change things for you instead.").textCase(nil) }
-        Section("Details") { TextField("Details", text: $details, axis: .vertical).lineLimit(8...40) }
+        Section("Details") { LongText("Details", prompt: "Details", lines: 8...40, text: $details) }
     }
 
     private func edit() {

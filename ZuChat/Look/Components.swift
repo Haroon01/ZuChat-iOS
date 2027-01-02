@@ -201,7 +201,7 @@ struct FieldRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.footnote).foregroundStyle(.secondary)
-            TextField(prompt, text: $text, axis: axis).accessibilityLabel(title)
+            if axis == .vertical { LongText(title, prompt: prompt, lines: 1...10, text: $text) } else { TextField(prompt, text: $text).accessibilityLabel(title) }
         }
         .padding(.vertical, 2)
     }

@@ -96,8 +96,9 @@ keeps it, so nothing in a backup or from Android is rewritten. "What should I ke
 `Proposal`: a card in the chat, and nothing happens until the user approves. The app makes the change itself and does not ask the model again (`Engine.decide`, `Message.endsWithProposals`). A change
 always needs a line that is there already, so the model cannot begin lists of its own: that is what memory is for. A change that makes no sense goes back to the model instead of to the user.
 
-The own text is typed in `LongText` (`Look/`): eight lines high, and as high as all of its text while someone types in it. It hands the text on in a pause of two seconds, at the end of typing and before the app goes to the
-background, not with each letter: everything that reads the settings is drawn anew then. Whatever needs the text at once calls `Keyboard.close()` first.
+Text that can get long is typed in `LongText` (`Look/`), the `TextField` of iOS with a limit to its lines that goes with the first tap and comes back with the tick at the top (`endsWriting`). Swiping the keyboard
+down leaves the text open, for reading. It hands the text on in a pause of two seconds, when the keyboard goes, and when the page or the app is left, not with each letter: everything that reads the settings is drawn anew
+then. Where a button of the page saves (`savesAtOnce`), it does so with each letter.
 
 The first open (`WelcomeView`) is for an app with no key and no chats. `Settings.isWelcomed` is nil until `AppModel` has looked, false while it goes on and true ever after, also after a restored backup.
 Its pages are the parts of the settings: `KeyCheck`, `ModelSections` and `InstructionFields`.

@@ -84,9 +84,10 @@ private struct PromptPage: View {
         Page(title, isInline: true) {
             Section {
                 Button("Reset") { text = usual }.disabled(text == usual)
-                TextField("Prompt", text: $text, axis: .vertical).font(.callout).lineLimit(5...30)
+                LongText("Prompt", lines: 8...8, text: $text).font(.callout)
             } footer: { Text(note) }
         }
+        .endsWriting()
     }
 }
 

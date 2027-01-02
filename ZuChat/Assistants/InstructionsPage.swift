@@ -23,7 +23,7 @@ struct InstructionsPage: View {
                                 .pickerStyle(.segmented)
                                 Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { assistant.wrappedValue.presets.removeAll { $0.id == message.id } } }.iconInRow()
                             }
-                            TextField("Content", text: Binding { message.text } set: { preset(message, assistant, \.parts).wrappedValue = [.text($0)] }, axis: .vertical).lineLimit(1...10)
+                            LongText("Content", prompt: "Content", lines: 1...10, text: Binding { message.text } set: { preset(message, assistant, \.parts).wrappedValue = [.text($0)] })
                         }
                         .padding(.vertical, 4)
                     }
@@ -33,7 +33,7 @@ struct InstructionsPage: View {
                 } header: { Text("Messages to Start With") } footer: { Text("Each new chat begins with these.") }
             }
         }
-        .closesKeyboard()
+        .endsWriting()
     }
 
     private func preset<T>(_ message: Message, _ assistant: Binding<Assistant>, _ field: WritableKeyPath<Message, T>) -> Binding<T> {

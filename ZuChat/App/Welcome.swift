@@ -83,6 +83,7 @@ private struct StepPage<Content: View>: View {
             content
         }
         .safeAreaBar(edge: .bottom) { BigButton(button, action: onDone).disabled(!canGoOn) }
+        .endsWriting()
         .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 }

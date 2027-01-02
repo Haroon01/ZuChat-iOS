@@ -4,10 +4,12 @@ import ZuChatCore
 /// The questions that the instructions are made of, or the instructions themselves
 struct InstructionFields: View {
     @Environment(\.theme) private var theme
+    @Environment(\.writing) private var writing
     @Binding var assistant: Assistant
     @Binding var isAdvanced: Bool
     @State private var showsSent = false
-    @State private var cursor = LongText.Cursor()
+    /// What was tapped, for the end of the text
+    @State private var added = ""
 
     var body: some View {
         if assistant.writesOwn { own } else { questions }
@@ -49,7 +51,7 @@ struct InstructionFields: View {
 
     private func question(_ title: String, _ text: Binding<String>, note: String? = nil, lines: Int = 1) -> some View {
         Section {
-            TextField("", text: text, axis: .vertical).lineLimit(lines...12).accessibilityLabel(title)
+            LongText(title, lines: lines...12, text: text)
         } header: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
@@ -63,28 +65,28 @@ struct InstructionFields: View {
 
     @ViewBuilder private var own: some View {
         Section {
-            LongText(title: "Instructions", prompt: "What the assistant is for and how it replies", text: Binding { assistant.systemPrompt } set: { write($0) }, cursor: cursor)
+            LongText("Instructions", prompt: "What the assistant is for and how it replies", lines: 8...8, text: Binding { assistant.systemPrompt } set: { write($0) }, added: $added)
             Text("Tap to insert:").font(.footnote).foregroundStyle(.secondary)
             FlowLayout(spacing: 6) {
                 ForEach(Placeholders.names, id: \.key) { name in
-                    Button { cursor.insert("{{\(name.key)}}") } label: { Badge(text: "\(name.title): {{\(name.key)}}", color: theme.accent) }.buttonStyle(.plain)
+                    Button { added = "{{\(name.key)}}" } label: { Badge(text: "\(name.title): {{\(name.key)}}", color: theme.accent) }.buttonStyle(.plain)
                 }
             }
         }
         Section {
             Button("Use the Questions") {
-                Keyboard.close()
                 // Text that nobody changed is not worth keeping
                 if assistant.systemPrompt == assistant.setup.text { assistant.systemPrompt = "" }
                 withAnimation { assistant.writesOwn = false }
+                writing?.isOpen = false
             }
         } footer: { Text("Your text is kept, but the answers to a few questions are sent instead.") }
     }
 
-    /// Stays its own text also once it is empty
+    /// Stays its own text also once it is empty. What was typed last can come when the questions are back already, which stay then.
     private func write(_ text: String) {
         var new = assistant
-        new.writesOwn = true
+        new.writesOwn = assistant.writesOwn
         new.systemPrompt = text
         assistant = new
     }
